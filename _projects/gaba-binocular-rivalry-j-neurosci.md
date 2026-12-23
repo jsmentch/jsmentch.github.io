@@ -11,6 +11,9 @@ stats:
     value: Co-first author
   - label: Venue
     value: Journal of Neuroscience
+links:
+  - label: Paper (Journal of Neuroscience)
+    url: "https://doi.org/10.1523/JNEUROSCI.0836-19.2019"
 ---
 
 ## Overview

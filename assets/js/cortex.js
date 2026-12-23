@@ -1119,11 +1119,29 @@
     c.inhib = inhib;
   }
 
+  // Things a visitor can discover by playing. Each is announced once per page
+  // as a "cortex:find" event; assets/js/finds.js keeps the list and the count.
+  var noted = {};
+  var typesSeen = {};
+  function note(name) {
+    if (noted[name]) return;
+    noted[name] = 1;
+    try {
+      window.dispatchEvent(new CustomEvent("cortex:find", { detail: name }));
+    } catch (e) {}
+  }
+
+  window.addEventListener("cortex:finds-reset", function () {
+    noted = {};
+    typesSeen = {};
+  });
+
   // An inhibitory spike arriving: the target is held quiet for a moment.
   // In a storm everything fires regardless.
   function inhibit(n, from) {
     if (storming() || !P.inhibition) return;
     if (from && from.type === "bipolar" && !n.inhib) return; // bipolar cells target other interneurons
+    if (n.layer === 1) note(from && from.type === "bipolar" ? "disinhibition" : "inhibition");
     n.ref = Math.max(n.ref, time + 0.9 * P.inhibition);
     n.hush = 1;
     n.glow *= 0.3;
@@ -1133,6 +1151,14 @@
     if (time < n.ref || gen > 7) return false;
     n.ref = time + P.refractory * (storming() ? 0.2 : 1);
     n.glow = 1;
+    // How many synapses this signal has crossed since something set it off.
+    var hops = from ? (from.hops || 0) + 1 : 0;
+    if (n.layer === 1 && !storming()) {
+      if (!from && gen === 0) note("spike");
+      if (hops >= 3) note("chain");
+      var sender = from ? (from.a === n ? from.b : from.a) : null;
+      if (sender && sender.net != null && sender.net !== n.net) note("bridge");
+    }
     // A physical twitch: the dendrites flick outward.
     for (var i = 1; i < n.nodes.length; i++) {
       var nd = n.nodes[i];
@@ -1151,6 +1177,7 @@
       later.push({
         at: time + 0.05 + Math.random() * 0.07,
         run: function () {
+          c.hops = hops;
           sendPulse(c, n, gen + 1, hue, false);
         }
       });
@@ -1550,6 +1577,12 @@
     if (best !== tagFor) {
       tagFor = best;
       if (best) {
+        typesSeen[best.type] = 1;
+        var unmet = 0;
+        for (var t = 0; t < neurons.length; t++) {
+          if (neurons[t].layer === 1 && !typesSeen[neurons[t].type]) unmet++;
+        }
+        if (!unmet) note("types");
         var about = ABOUT[best.type];
         tagName.textContent = about[0];
         tagWhat.textContent = about[1];
@@ -1636,6 +1669,7 @@
         }
       });
     });
+    if (charge > 0.35 && P.storm) note("storm");
     storm.t0 = time;
     storm.until = time + (0.9 + 2.8 * charge) * P.storm;
     storm.rate = 2 + 9 * charge;

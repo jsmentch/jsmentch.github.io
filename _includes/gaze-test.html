@@ -1,0 +1,35 @@
+<section class="flip gaze" data-gaze data-gaze-base="{{ '/assets/gaze/' | relative_url }}" aria-labelledby="gaze-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/gaze.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="gaze-title">Where did you look?</h2>
+<p class="flip-intro">An eye tracker records where attention lands in a scene. Without one, a blurred picture and a small sharp window do a similar job: detail only appears where you point, so your pointer shows what you went looking for. Explore the scene for 20 seconds, then compare your path with what a simple salience model expected.</p>
+<div class="gaze-stage" data-gaze-stage>
+<canvas class="gaze-canvas" data-gaze-canvas role="img" aria-label="A blurred photograph"></canvas>
+<div class="gaze-cover" data-gaze-cover>
+<button class="btn btn-primary" type="button" data-gaze-start>Start</button>
+<p data-gaze-hint>Then move your pointer, or drag a finger, to look around.</p>
+</div>
+<div class="gaze-clock" data-gaze-clock aria-hidden="true"></div>
+</div>
+<div class="gaze-views" data-gaze-views hidden role="group" aria-label="What to show on the picture">
+<button type="button" data-gaze-view="both" aria-pressed="true">Both</button>
+<button type="button" data-gaze-view="you" aria-pressed="false"><span class="flip-swatch flip-swatch--l"></span>You</button>
+<button type="button" data-gaze-view="model" aria-pressed="false"><span class="flip-swatch gaze-swatch--model"></span>Model</button>
+<button type="button" data-gaze-view="photo" aria-pressed="false">Photo</button>
+<button class="gaze-next" type="button" data-gaze-next>Next scene</button>
+</div>
+<div class="flip-results" data-gaze-results hidden aria-live="polite">
+<p class="flip-headline" data-gaze-headline></p>
+<dl class="flip-stats">
+<div><dt>On the model's hot spots</dt><dd data-gaze-stat="overlap">0%</dd></div>
+<div><dt>By chance</dt><dd>20%</dd></div>
+<div><dt>Scene explored</dt><dd data-gaze-stat="explored">0%</dd></div>
+</dl>
+<p class="flip-note" data-gaze-note></p>
+<p class="flip-note">Salience models score contrast, colour and edges. People also go looking for meaning: faces, text, animals, anything that might matter. The gap between the two is what gaze research like this measures.</p>
+<p class="flip-note flip-note--quiet">The model here is a simple contrast model written for this page, not the one used in the research, and a pointer is a slower stand-in for the eyes. The photos are from my <a href="{{ '/projects/infrared-camera-conversion/' | relative_url }}">infrared camera project</a>.</p>
+</div>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/gaze.js' | relative_url }}" defer></script>
+</section>

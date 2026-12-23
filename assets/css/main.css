@@ -1211,7 +1211,8 @@ img {
   text-transform: uppercase;
 }
 
-.project-body h2 {
+.project-body h2,
+.project-body h3 {
   margin-top: 0;
   margin-bottom: 0.55rem;
   font-size: 1.45rem;
@@ -2467,9 +2468,407 @@ html.has-cortex body.is-home::after {
   transform: scaleY(0.18);
 }
 
+/* ---- Discoveries: a quiet count in the console, a list on demand ---- */
+
+.cortex-console {
+  position: relative;
+  z-index: 6;
+}
+
+/* The list replaces the message while it is open. */
+.cortex-console.is-listing .cortex-find-toast.is-shown {
+  opacity: 0;
+}
+
+.cortex-finds {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.cortex-finds[hidden] {
+  display: none;
+}
+
+.cortex-finds:hover,
+.cortex-finds[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.cortex-finds:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.cortex-finds-count {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cortex-finds.is-new .cortex-finds-count {
+  color: var(--accent);
+}
+
+.cortex-finds-list,
+.cortex-find-toast {
+  position: absolute;
+  bottom: calc(100% + 0.7rem);
+  left: 50%;
+  z-index: 45;
+  width: max-content;
+  max-width: min(21rem, calc(100vw - 2rem));
+  margin: 0;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  border-radius: 12px;
+  background: rgba(10, 10, 9, 0.78);
+  color: var(--text);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform: translateX(-50%);
+}
+
+.cortex-finds-list {
+  width: 21rem;
+  max-height: min(62vh, 27rem);
+  overflow-y: auto;
+  padding: 0.9rem 1rem 0.8rem;
+  background: rgba(12, 12, 11, 0.96);
+  overscroll-behavior: contain;
+}
+
+.cortex-finds-list[hidden] {
+  display: none;
+}
+
+.cortex-finds-title {
+  margin: 0 0 0.6rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.cortex-finds-list ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cortex-finds-list li {
+  display: grid;
+  grid-template-columns: 0.6rem 1fr;
+  gap: 0 0.6rem;
+  align-items: baseline;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.cortex-finds-list li::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: 1px solid var(--text-faint);
+  border-radius: 50%;
+}
+
+.cortex-finds-list li.is-found::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.cortex-finds-list b {
+  display: block;
+  font-weight: 650;
+}
+
+.cortex-finds-list li:not(.is-found) b {
+  color: var(--text-faint);
+}
+
+.cortex-finds-list span {
+  color: var(--text-muted);
+}
+
+.cortex-finds-reset {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 0.76rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.cortex-finds-reset:hover {
+  color: var(--text);
+}
+
+.cortex-find-toast {
+  padding: 0.55rem 0.8rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0.4rem);
+  transition:
+    opacity 0.3s ease,
+    transform 0.4s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.cortex-find-toast.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.cortex-find-toast b {
+  color: var(--accent);
+  font-weight: 650;
+}
+
 .cortex-sound:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
+}
+
+/* ==========================================================================
+   Home sections below the hero
+   ========================================================================== */
+
+.home-section {
+  margin: 0 0 5rem;
+}
+
+.hero--cortex + .home-section {
+  margin-top: 3.5rem;
+}
+
+.section-lead {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+}
+
+.section-more {
+  margin: 1.25rem 0 0;
+}
+
+.section-more a {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.section-more a::after {
+  content: " \2192";
+}
+
+.section-more a:hover {
+  color: var(--text);
+}
+
+.home-section .project-grid {
+  margin-top: 0;
+}
+
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.play-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(17, 18, 15, 0.76);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.play-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(110, 231, 183, 0.42);
+  background: rgba(23, 24, 18, 0.88);
+}
+
+.play-visual {
+  position: relative;
+  min-height: 11.5rem;
+  overflow: hidden;
+  background: #000;
+}
+
+.play-visual canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.play-visual--gaze img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(6px) brightness(0.55);
+  transform: scale(1.1);
+}
+
+/* A sharp window in a blurred scene, like the demo itself. */
+.play-visual--gaze .play-visual-sharp {
+  filter: none;
+  -webkit-mask-image: radial-gradient(circle 2.5rem at var(--gx, 50%) var(--gy, 50%), #000 62%, transparent 100%);
+  mask-image: radial-gradient(circle 2.5rem at var(--gx, 50%) var(--gy, 50%), #000 62%, transparent 100%);
+}
+
+.play-body {
+  padding: 1.1rem;
+}
+
+.play-kicker {
+  margin: 0 0 0.7rem;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.play-card h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.3rem;
+  line-height: 1.15;
+}
+
+.play-card p {
+  margin: 0 0 0.9rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.play-go {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.play-go::after {
+  content: " \2192";
+  color: var(--accent);
+}
+
+.play-more {
+  margin-top: 1.25rem;
+}
+
+.project-visual--figure {
+  display: grid;
+  place-items: center;
+  padding: 0.9rem;
+  background: #fff;
+}
+
+.project-visual--figure img,
+.project-card:hover .project-visual--figure img {
+  filter: none;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 17rem;
+  object-fit: contain;
+  transform: none;
+}
+
+.paper-list .work-row {
+  grid-template-columns: 3rem 1.45fr 0.75fr;
+}
+
+.home-contact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(17, 18, 15, 0.6);
+}
+
+.home-contact-photo {
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.home-contact h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.8rem;
+}
+
+.home-contact p {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 820px) {
+  .play-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .home-section {
+    margin-bottom: 3.5rem;
+  }
+
+  .play-card {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+
+  .play-visual {
+    min-height: 9rem;
+  }
+
+  .home-contact {
+    grid-template-columns: 1fr;
+    padding: 1.25rem;
+  }
+
+  .home-contact-photo {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  /* On a phone the stats only push the cortex further down. */
+  .hero--cortex .hero-stats {
+    display: none;
+  }
 }
 
 @media (max-width: 920px) {
@@ -3188,4 +3587,21 @@ html.radio-playing .nav-radio {
 /* Leave room so the radio never covers the footer links. */
 .site-footer {
   padding-bottom: 4.75rem;
+}
+
+/* Projects page: the compact list under the featured cards. */
+.earlier-work {
+  max-width: none;
+  margin-top: 4rem;
+}
+
+.earlier-list .work-row {
+  grid-template-columns: 5.5rem 0.9fr 1.3fr;
+}
+
+@media (max-width: 700px) {
+  .earlier-list .work-row,
+  .paper-list .work-row {
+    grid-template-columns: 4.6rem 1fr;
+  }
 }

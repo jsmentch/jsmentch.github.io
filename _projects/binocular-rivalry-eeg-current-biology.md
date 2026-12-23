@@ -11,6 +11,9 @@ stats:
     value: 86.5% LOO accuracy
   - label: Venue
     value: Current Biology
+links:
+  - label: Paper (Current Biology)
+    url: "https://doi.org/10.1016/j.cub.2019.07.026"
 ---
 
 ## Overview

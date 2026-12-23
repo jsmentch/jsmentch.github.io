@@ -21,9 +21,9 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Radio stops when navigating to another page (each page reloads the player). Keeping it playing needs in-page navigation
 - [ ] Add more stations in `_data/radio.yml` (currently the six Spotify top tracks)
 - [ ] Remove the now-unused encoding-diagram CSS from `assets/css/main.css` (`.hero-visual`, `.instrument-*`, `.encoding-diagram`, `.feature-*`, `.weight-*`, `.cortex-map` rules)
-- [ ] Cut the repeated "speech, audio, movies, gaze, behavior, brain data" list (appears in eyebrow, tagline, stats, ticker, cards)
-- [ ] Replace the three generic cards (Signal modeling / Human data / Research Tools) with real work: figures, audio, a face
-- [ ] Add a contact call to action and a publications strip
+- [x] Cut the repeated "speech, audio, movies, gaze, behavior, brain data" list (ticker and cards removed; eyebrow, tagline and stats remain)
+- [x] Replace the three generic cards (Signal modeling / Human data / Research Tools) with real work: figures, audio, a face
+- [x] Add a contact call to action and a publications strip
 - [ ] Optional second interactive module: Image2Reverb "hear this room" demo (needs audio clips we are allowed to host)
 
 ## Content that is thin or stale (needs input from Jeff)
@@ -43,7 +43,7 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 
 ## Content to trim
 
-- [ ] Projects index: 13 equal cards. Feature 4-5, move the rest to a compact "earlier work" list
+- [x] Projects index: 13 equal cards. Feature 4-5, move the rest to a compact "earlier work" list
 - [ ] Project cards: 12 of 13 use a word in a box instead of an image
 - [ ] Encoding page: the same seven links appear three times; "Technical approach" restates "What I built"
 - [ ] ReadNet page: role is described three times; collaborator links include Citadel's homepage
@@ -73,8 +73,16 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [x] `sitemap.xml` and `robots.txt` were missing
 - [x] Share image 600 KB PNG, now a 178 KB JPG (it still shows the old pre-cortex artwork)
 - [x] Perception flip test on the two rivalry pages (`_includes/flip-test.html`, `assets/js/flip.js`, `assets/css/flip.css`)
-- [ ] Try the flip test on a real phone, and the red/cyan glasses mode with real glasses
+- [x] Home page below the hero rebuilt: playable demos, selected work with a real figure, papers, contact with portrait (`_layouts/home.html`, `assets/js/home.js`)
+- [x] Projects page: seven cards plus a compact "Earlier and side work" list
+- [x] Paper links added to the GABA, EEG and gaze pages (DOIs checked against Crossref)
+- [x] "Where did you look?" gaze demo (`_includes/gaze-test.html`, `assets/js/gaze.js`, `assets/css/gaze.css`, scenes in `assets/gaze/`)
+- [x] Discoveries in the cortex: six things to find plus one rare one (`assets/js/finds.js`, "cortex:find" events from `assets/js/cortex.js`)
+- [ ] Try the flip test and gaze demo on a real phone, and the red/cyan glasses mode with real glasses
 - [ ] Footer: replace Twitter with LinkedIn and Google Scholar (needs the URLs)
-- [ ] Rebuild the home page below the hero: current role, real figures, contact (needs input from Jeff)
-- [ ] Next playable pieces: "Hear this room" (Image2Reverb), "Where did you look?" (gaze), a goal for the cortex
+- [ ] Home page: say what Jeff does now (needs input)
+- [ ] Home papers list spells the eLife title "Preregistered"; the published record says "Pregistered"
+- [ ] The gaze demo uses three infrared photos, one showing Jeff's mom and François. Swap if unwanted
+- [ ] Reward for finding everything in the cortex (idea: reveal the link to `/lab/`)
+- [ ] "Hear this room" for Image2Reverb (needs impulse responses we are allowed to host)
 - [ ] Later: excitation/inhibition balance game on its own `/play/` page
