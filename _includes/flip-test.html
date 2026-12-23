@@ -1,0 +1,44 @@
+<section class="flip" data-flip aria-labelledby="flip-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="flip-title">Watch your own perception flip</h2>
+<p class="flip-intro">In binocular rivalry, each eye is shown a different image. The brain cannot merge them, so awareness switches between the two every few seconds while the picture itself never changes. The lab version needs mirrors or special glasses. This one works on any screen: a cloud of dots that can be seen turning either way.</p>
+<div class="flip-body">
+<div class="flip-stage" data-flip-stage>
+<canvas class="flip-canvas" data-flip-canvas role="img" aria-label="A sphere of dots that can be seen turning left or right"></canvas>
+<div class="flip-count" data-flip-count aria-hidden="true"></div>
+</div>
+<div class="flip-side">
+<ol class="flip-steps" data-flip-steps>
+<li>Keep your eyes on the centre dot.</li>
+<li data-flip-step-report>Say which way the front of the sphere is moving: press <kbd>←</kbd> or <kbd>→</kbd>, or tap a button.</li>
+<li>Press again every time it flips. It runs for one minute.</li>
+</ol>
+<div class="flip-keys">
+<button class="flip-key" type="button" data-flip-key="L" disabled><span aria-hidden="true">←</span> <span data-flip-label="L">Left</span></button>
+<button class="flip-key" type="button" data-flip-key="R" disabled><span data-flip-label="R">Right</span> <span aria-hidden="true">→</span></button>
+</div>
+<div class="flip-actions">
+<button class="btn btn-primary" type="button" data-flip-start>Start</button>
+<label class="flip-mode"><input type="checkbox" data-flip-glasses> I have red/cyan 3D glasses</label>
+</div>
+</div>
+</div>
+<div class="flip-track" aria-hidden="true">
+<canvas class="flip-strip" data-flip-strip></canvas>
+<div class="flip-legend"><span class="flip-swatch flip-swatch--l"></span><span data-flip-legend="L">Left</span><span class="flip-swatch flip-swatch--r"></span><span data-flip-legend="R">Right</span><span class="flip-clock" data-flip-clock>1:00</span></div>
+</div>
+<div class="flip-results" data-flip-results hidden aria-live="polite">
+<p class="flip-headline" data-flip-headline></p>
+<dl class="flip-stats">
+<div><dt>Flips</dt><dd data-flip-stat="flips">0</dd></div>
+<div><dt>Average hold</dt><dd data-flip-stat="hold">0 s</dd></div>
+<div><dt data-flip-stat-label="share">Left / right</dt><dd data-flip-stat="share">0 / 0</dd></div>
+</dl>
+<p class="flip-note" data-flip-note></p>
+<p class="flip-note">{{ include.finding }}</p>
+<p class="flip-note flip-note--quiet" data-flip-caveat></p>
+</div>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/flip.js' | relative_url }}" defer></script>
+</section>

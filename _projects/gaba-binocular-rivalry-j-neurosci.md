@@ -19,6 +19,8 @@ This project tested whether increasing **GABAergic inhibition** in the human bra
 
 In a **double-blind crossover** pharmacology design, we compared placebo against two different GABA-modulating interventions and measured their effects on **binocular rivalry**. The main finding was that both **clobazam (GABA_A)** and **arbaclofen (GABA_B)** increased **perceptual suppression** relative to placebo, providing causal evidence that inhibitory signaling shapes rivalry dynamics. These effects were not explained by response latency or response criterion changes, and the **GABA_B** result was replicated in an **independent sample**.
 
+{% include flip-test.html finding="In this study, drugs that strengthen GABA, the brain's main inhibitory signal, increased perceptual suppression during rivalry: for more of the time, one image fully pushed the other out of awareness." %}
+
 ## Why it matters
 
 This work helped move the story from **correlation to causation**. It also has translational relevance because binocular rivalry has been studied as a noninvasive perceptual marker of altered inhibitory signaling in **autism** and related conditions.

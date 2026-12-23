@@ -65,3 +65,16 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Editor backup files are tracked in git (`_includes/analytics.html~`, `_layouts/default.html~`, `assets/css/style.scss~`)
 - [ ] `theme: jekyll-swiss` is still declared although every layout is overridden
 - [ ] `_posts/` is empty, so `feed.xml` is an empty feed
+
+## December 2026 review
+
+- [x] Radio hint bubble covered the footer links (now sits beside the radio button)
+- [x] Project pages: title was pushed down by the facts column
+- [x] `sitemap.xml` and `robots.txt` were missing
+- [x] Share image 600 KB PNG, now a 178 KB JPG (it still shows the old pre-cortex artwork)
+- [x] Perception flip test on the two rivalry pages (`_includes/flip-test.html`, `assets/js/flip.js`, `assets/css/flip.css`)
+- [ ] Try the flip test on a real phone, and the red/cyan glasses mode with real glasses
+- [ ] Footer: replace Twitter with LinkedIn and Google Scholar (needs the URLs)
+- [ ] Rebuild the home page below the hero: current role, real figures, contact (needs input from Jeff)
+- [ ] Next playable pieces: "Hear this room" (Image2Reverb), "Where did you look?" (gaze), a goal for the cortex
+- [ ] Later: excitation/inhibition balance game on its own `/play/` page

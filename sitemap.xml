@@ -1,0 +1,15 @@
+---
+layout: null
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  {%- assign main_pages = "/,/projects,/about" | split: "," -%}
+  {%- for path in main_pages %}
+  <url><loc>{{ path | absolute_url }}</loc></url>
+  {%- endfor -%}
+  {%- for project in site.projects -%}
+  {%- unless project.layout == "redirect" %}
+  <url><loc>{{ project.url | absolute_url }}</loc></url>
+  {%- endunless -%}
+  {%- endfor %}
+</urlset>

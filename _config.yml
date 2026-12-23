@@ -44,7 +44,7 @@ defaults:
   - scope:
       path: ""
     values:
-      image: /assets/img/share.png
+      image: /assets/img/share.jpg
 
 # Radio: Jeff XR on Spotify (tracks live in _data/radio.yml)
 spotify_artist_url: "https://open.spotify.com/artist/690EwgYpY3YkC3iAGs63QX"

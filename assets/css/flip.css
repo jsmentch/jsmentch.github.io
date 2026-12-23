@@ -1,0 +1,292 @@
+/* Perception flip test: a playable cousin of binocular rivalry.
+   Loaded only on the pages that include _includes/flip-test.html. */
+
+.flip {
+  --flip-l: var(--accent);
+  --flip-r: var(--accent-2);
+  margin: 2.75rem 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(12, 13, 11, 0.82);
+}
+
+.flip .eyebrow {
+  margin: 0 0 0.4rem;
+}
+
+.project-detail-content .flip h2,
+.flip h2 {
+  margin: 0 0 0.6rem;
+}
+
+.flip-intro {
+  max-width: 40rem;
+  margin: 0 0 1.4rem;
+  color: var(--text-muted);
+}
+
+.flip-body {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.flip-stage {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.flip-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flip-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  font-size: 3.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.flip-count.is-shown {
+  opacity: 1;
+}
+
+.flip-steps {
+  margin: 0 0 1.1rem;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.flip-steps li + li {
+  margin-top: 0.3rem;
+}
+
+.flip kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.flip-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.flip-key {
+  min-height: 3.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.flip-key:disabled {
+  color: var(--text-faint);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.flip-key:focus-visible,
+.flip-mode input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.flip-key[data-flip-key="L"].is-on {
+  border-color: var(--flip-l);
+  background: rgba(110, 231, 183, 0.14);
+  color: var(--flip-l);
+}
+
+.flip-key[data-flip-key="R"].is-on {
+  border-color: var(--flip-r);
+  background: rgba(247, 178, 103, 0.14);
+  color: var(--flip-r);
+}
+
+.flip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.1rem;
+}
+
+.flip-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.flip-mode input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.flip-track {
+  margin-top: 1.4rem;
+}
+
+.flip-strip {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.flip-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.flip-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+}
+
+.flip-swatch--l {
+  background: var(--flip-l);
+}
+
+.flip-swatch--r {
+  margin-left: 0.6rem;
+  background: var(--flip-r);
+}
+
+.flip-clock {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip-results {
+  margin-top: 1.5rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.flip-results[hidden] {
+  display: none;
+}
+
+.flip-headline {
+  margin: 0 0 1rem;
+  color: var(--text);
+  font-size: 1.3rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.flip-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0 0 1.1rem;
+}
+
+.flip-stats div {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.flip-stats dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.flip-stats dd {
+  margin: 0.15rem 0 0;
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip-note {
+  max-width: 40rem;
+  margin: 0 0 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.flip-note:empty {
+  display: none;
+}
+
+.flip-note--quiet {
+  color: var(--text-faint);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .flip {
+    padding: 1.1rem;
+  }
+
+  .flip-body {
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
+  }
+
+  .flip-stage {
+    width: min(100%, 19rem);
+    margin: 0 auto;
+  }
+
+  .flip-stats dd {
+    font-size: 1.05rem;
+  }
+}
+
+.flip .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -154,6 +154,7 @@ wide: true
         <li>Pharmacology</li>
         <li>Autism</li>
         <li>Clinical Studies</li>
+        <li>Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -172,6 +173,7 @@ wide: true
         <li>SSVEP</li>
         <li>Autism</li>
         <li>Perception</li>
+        <li>Try it yourself</li>
       </ul>
     </div>
   </a>
