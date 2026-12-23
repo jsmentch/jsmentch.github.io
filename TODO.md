@@ -86,3 +86,40 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Reward for finding everything in the cortex (idea: reveal the link to `/lab/`)
 - [ ] "Hear this room" for Image2Reverb (needs impulse responses we are allowed to host)
 - [ ] Later: excitation/inhibition balance game on its own `/play/` page
+
+## Audit and build, 22 December 2026
+
+Done
+- [x] Full audit: every internal link, anchor and asset resolves; all 55 external links checked (only `robertsonlab.com` fails, and only from this machine's DNS)
+- [x] Stylesheet: 106 unused rules and 5 unused animations removed (68 KB to 54 KB)
+- [x] Faint text colour raised to pass contrast (was 4.2:1, now about 5.5:1)
+- [x] Long bare links wrap on phones (the sonification page scrolled sideways)
+- [x] 404 page had no `#main` target for the skip link; page title on the home page now says what the site is
+- [x] Page shows even if the site script fails to run (4 s fallback)
+- [x] Backup files (`*~`, `.DS_Store`) removed from the repository
+- [x] Two heavy figures recompressed (encoding fig3 639 to 311 KB, tensor temporal overview 1152 to 966 KB)
+- [x] Copy: repeated teardown photos on the infrared page, repeated link lists on the speech, encoding and sonification pages, Title Case headings, UK spellings, `GABA_A` subscripts, bold stripped from running prose (149 phrases)
+- [x] "Hear what an impulse response does" on the Image2Reverb page (`_includes/reverb-test.html`, `assets/js/reverb.js`, `assets/css/reverb.css`); impulse responses are synthesized, not model outputs
+- [x] "Hold the balance" game at `/play/` (`play.md`, `assets/js/balance.js`, `assets/css/balance.css`), linked from home, the discoveries list and the 404 page
+
+Copy that needs Jeff (from the content audit)
+- [ ] About: "I recently completed my PhD" is going stale; add the year and the current role
+- [ ] Gaze page: 40 words, no result, no "My role"; is "autism-relevant" right for the 2020 Scientific Reports paper?
+- [ ] Tensor page never states a finding; Image2Reverb "My role" is vague; deep-sea and thesis pages have no where, when or what
+- [ ] Self-justifying lines to cut: deep-sea "I like including this project because it shows range", infrared "Why this project is on my portfolio" and "What this project taught me", About's two closing summary sentences
+- [ ] Speech page: role described three times; "What I built" and "Technical focus" say the same things. Encoding page: pipeline listed three times
+- [ ] Infrared page: `screenshot.jpg` looks like other photographers' work and needs a credit or removal; five sample photos share one alt text
+- [ ] Speech page: "Citadel" links to the company homepage for a personal gift
+- [ ] About: the full stop after "François" is a link to whisperwindows.com. Intended?
+- [ ] Project pages other than encoding and speech have no `description` for search and link previews
+
+Next to build (brainstorm)
+- [ ] Share image: still the pre-cortex artwork. Render a new one from the cortex scene
+- [ ] Results you can share: a small card image for flip rate, gaze score and balance time
+- [ ] Balance game: a second inhibition type (slow and wide versus fast and local), daily seed, gentle sound
+- [ ] "Decode the movie": pick a brain region, see which movie features its activity follows (needs a small exported slice of the encoding results)
+- [ ] Reading-level speech demo for ReadNet: hear the task a child does, see what the screening model listens for (needs example audio we may publish)
+- [ ] Publications page with BibTeX and a one-line plain summary per paper
+- [ ] Short "Now" line on the home page; newsletter or RSS for new projects
+- [ ] Field notes: a few short write-ups (how the cortex scene works, how the salience model works)
+- [ ] Dim cortex backdrop on inner pages

@@ -1,5 +1,5 @@
 /*
- * Home page: the two small moving previews on the "Play" cards.
+ * Home page: the small moving previews on the "Play" cards.
  * Each one runs only while it is on screen.
  */
 (function () {
@@ -65,6 +65,115 @@
         ctx.arc(x, y, d, 0, Math.PI * 2);
       }
       ctx.fill();
+    });
+  }
+
+  // The balance game in miniature: spikes spreading through a small network,
+  // with a puff of inhibition now and then.
+  var net = document.querySelector("[data-mini-balance]");
+  if (net && net.getContext) {
+    var nctx = net.getContext("2d");
+    var cells = [];
+    var COLS = 9;
+    var ROWS = 4;
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        cells.push({
+          x: (c + 0.5 + (r % 2 ? 0.25 : -0.25) + (Math.random() - 0.5) * 0.4) / COLS,
+          y: (r + 0.5 + (Math.random() - 0.5) * 0.4) / ROWS,
+          nb: [],
+          rest: 0,
+          quiet: 0,
+          flash: 0
+        });
+      }
+    }
+    cells.forEach(function (a, i) {
+      cells.forEach(function (b, j) {
+        if (i !== j && Math.hypot((a.x - b.x) * COLS, (a.y - b.y) * ROWS) < 1.5) a.nb.push(j);
+      });
+    });
+    var sparks = [];
+    var puff = null;
+    var lastT = 0;
+    var nextPuff = 3;
+    var spark = function (i, t) {
+      var n = cells[i];
+      if (n.rest > 0 || n.quiet > 0) return;
+      n.rest = 0.45;
+      n.flash = 1;
+      n.nb.forEach(function (j) {
+        if (Math.random() < 1.25 / n.nb.length) sparks.push({ to: j, at: t + 0.22 });
+      });
+    };
+    whileVisible(net, function (t) {
+      var dt = Math.min(0.05, t - lastT || 0);
+      lastT = t;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = Math.round(net.clientWidth * dpr);
+      var hgt = Math.round(net.clientHeight * dpr);
+      if (!w || !hgt) return;
+      if (net.width !== w || net.height !== hgt) {
+        net.width = w;
+        net.height = hgt;
+      }
+      var i;
+      for (i = 0; i < cells.length; i++) {
+        cells[i].rest -= dt;
+        cells[i].quiet -= dt;
+        cells[i].flash *= Math.exp(-dt * 5);
+        if (Math.random() < 0.05 * dt) spark(i, t);
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        if (t >= sparks[i].at) {
+          spark(sparks[i].to, t);
+          sparks.splice(i, 1);
+        }
+      }
+      if (t > nextPuff) {
+        // Inhibition lands on the busiest cell.
+        var hot = 0;
+        for (i = 1; i < cells.length; i++) if (cells[i].flash > cells[hot].flash) hot = i;
+        puff = { x: cells[hot].x, y: cells[hot].y, t: t };
+        cells.forEach(function (n) {
+          if (Math.hypot((n.x - puff.x) * COLS, (n.y - puff.y) * ROWS) < 1.7) n.quiet = 1.1;
+        });
+        nextPuff = t + 2.5 + Math.random() * 2;
+      }
+      nctx.clearRect(0, 0, w, hgt);
+      var pad = 0.08;
+      var X = function (v) {
+        return (pad + v * (1 - 2 * pad)) * w;
+      };
+      var Y = function (v) {
+        return (pad + v * (1 - 2 * pad)) * hgt;
+      };
+      nctx.strokeStyle = "rgba(244, 240, 232, 0.08)";
+      nctx.lineWidth = dpr;
+      nctx.beginPath();
+      cells.forEach(function (a, ai) {
+        a.nb.forEach(function (j) {
+          if (j > ai) {
+            nctx.moveTo(X(a.x), Y(a.y));
+            nctx.lineTo(X(cells[j].x), Y(cells[j].y));
+          }
+        });
+      });
+      nctx.stroke();
+      if (puff && t - puff.t < 1.1) {
+        var age = (t - puff.t) / 1.1;
+        nctx.beginPath();
+        nctx.ellipse(X(puff.x), Y(puff.y), ((1.7 / COLS) * w * (1 - 2 * pad)) * Math.min(1, age * 6), ((1.7 / ROWS) * hgt * (1 - 2 * pad)) * Math.min(1, age * 6), 0, 0, Math.PI * 2);
+        nctx.fillStyle = "rgba(143, 180, 217, " + (0.16 * (1 - age)).toFixed(3) + ")";
+        nctx.fill();
+      }
+      var rad = Math.max(2, Math.min(w, hgt) * 0.022);
+      cells.forEach(function (n) {
+        nctx.beginPath();
+        nctx.arc(X(n.x), Y(n.y), rad * (1 + 0.7 * n.flash), 0, Math.PI * 2);
+        nctx.fillStyle = n.quiet > 0 ? "rgba(143, 180, 217, 0.8)" : n.flash > 0.05 ? "rgba(255, 226, " + Math.round(160 + 80 * n.flash) + ", 1)" : "rgba(244, 240, 232, 0.4)";
+        nctx.fill();
+      });
     });
   }
 

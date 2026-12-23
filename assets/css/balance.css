@@ -1,0 +1,201 @@
+/* "Hold the balance" (markup in play.md, logic in assets/js/balance.js).
+   Shares the box and results styles with the flip test (flip.css). */
+
+.balance-lead {
+  max-width: 44rem;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+
+.balance {
+  --balance-inh: #8fb4d9;
+  max-width: 46rem;
+  margin-top: 1.75rem;
+}
+
+.balance-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0 0 0.9rem;
+}
+
+.balance-hud dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+}
+
+.balance-hud dd {
+  margin: 0.1rem 0 0;
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.balance-stage.is-running {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.balance-stage.is-seizing {
+  animation: balance-shake 0.5s linear;
+}
+
+@keyframes balance-shake {
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.balance-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.balance-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.62);
+  text-align: center;
+}
+
+.balance-overlay[hidden] {
+  display: none;
+}
+
+.balance-overlay p {
+  max-width: 26rem;
+  margin: 0;
+  color: var(--text);
+}
+
+.balance-overlay .balance-keys {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.balance-meter {
+  position: relative;
+  height: 0.6rem;
+  margin-top: 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08) 55%, rgba(239, 111, 108, 0.45));
+}
+
+.balance-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.4);
+}
+
+.balance-needle {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  left: 0;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.balance-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+}
+
+.balance-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.9rem;
+}
+
+.balance-label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+}
+
+.balance-bar {
+  flex: 1;
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.balance-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.balance-bar i.is-low {
+  background: var(--accent-3);
+}
+
+.balance-charges {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.balance-charges i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid var(--balance-inh);
+  border-radius: 50%;
+  background: var(--balance-inh);
+  transform-origin: center;
+}
+
+@media (max-width: 600px) {
+  .balance-stage {
+    aspect-ratio: 4 / 5;
+  }
+
+  .balance-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .balance .flip-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balance-stage.is-seizing {
+    animation: none;
+  }
+}

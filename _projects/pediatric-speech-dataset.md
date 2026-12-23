@@ -79,18 +79,6 @@ My role was to make the data usable, reliable, and safe for modeling. I owned th
 
 The resulting dataset supported the Goodnight Moon, Hello Early Literacy Screening challenge on DrivenData. Participants generated 315 submissions, and the winning solutions achieved 0.97 AUROC on the competition test set. The prize-winning solutions and write-ups were released openly, creating a public reference point for future work on automated literacy screening.
 
-<nav class="project-link-list" aria-label="Challenge links">
-  <a href="https://www.drivendata.org/competitions/298/literacy-screening/" target="_blank" rel="noopener noreferrer">DrivenData Challenge</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://drivendata.co/blog/goodnight-moon-winners" target="_blank" rel="noopener noreferrer">Winners Blog</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://drivendata.co/blog/literacy-screening-benchmark" target="_blank" rel="noopener noreferrer">Benchmark Blog</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://github.com/drivendataorg/goodnight-moon" target="_blank" rel="noopener noreferrer">Winners GitHub</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://drivendata.co/case-studies/crowdsourcing-solutions-for-ai-assisted-early-literacy-screening" target="_blank" rel="noopener noreferrer">Case Study</a>
-</nav>
-
 > Public ML challenges are only as strong as the datasets behind them. This project required turning sensitive, messy, real-world child speech data into a benchmark that external teams could actually use.
 
 ## Why this matters

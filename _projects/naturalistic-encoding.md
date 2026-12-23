@@ -29,7 +29,7 @@ links:
   - label: bioRxiv
     url: "https://www.biorxiv.org/content/10.64898/2026.03.23.713749v1"
   - label: Dissertation
-    url: "https://www.proquest.com/docview/3308462552?pq-origsite=gscholar&fromopenview=true&sourcetype=Dissertations%20&%20Theses"
+    url: "https://www.proquest.com/docview/3308462552"
   - label: Preregistration (primary)
     url: "https://osf.io/h92gr"
   - label: Preregistration (revision)
@@ -162,18 +162,3 @@ This project is the central empirical work from my Harvard PhD dissertation and 
 - Mentch J, Chen Y, Vanderwal T, Ghosh SS. “Pregistered movie-fMRI analyses reveal altered visual feature encoding in autism in pSTS.” eLife reviewed preprint. DOI: [10.7554/eLife.111008.1](https://doi.org/10.7554/eLife.111008.1).
 - Mentch JS. “Sensory Feature Representation in Autism: Insights From Naturalistic Neuroimaging.” Harvard University dissertation, 2026.
 
-<nav class="project-link-list" aria-label="Publication links">
-  <a href="https://elifesciences.org/reviewed-preprints/111008" target="_blank" rel="noopener noreferrer">eLife reviewed preprint</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://doi.org/10.7554/eLife.111008.1" target="_blank" rel="noopener noreferrer">DOI</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://pubmed.ncbi.nlm.nih.gov/41929098/" target="_blank" rel="noopener noreferrer">PubMed</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://www.biorxiv.org/content/10.64898/2026.03.23.713749v1" target="_blank" rel="noopener noreferrer">bioRxiv</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://www.proquest.com/docview/3308462552?pq-origsite=gscholar&fromopenview=true&sourcetype=Dissertations%20&%20Theses" target="_blank" rel="noopener noreferrer">Dissertation / ProQuest</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://osf.io/h92gr" target="_blank" rel="noopener noreferrer">Preregistration (primary)</a>
-  <span class="project-link-sep" aria-hidden="true">|</span>
-  <a href="https://osf.io/47kj6" target="_blank" rel="noopener noreferrer">Preregistration (revision)</a>
-</nav>

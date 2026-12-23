@@ -339,13 +339,13 @@
       headline = pct + "% of your looking landed on the model's hot spots.";
       if (r.overlap >= 0.45) {
         note =
-          "That is well above the 20% expected by chance: in this scene, simple contrast and colour predicted a good share of where you went.";
+          "That is well above the 20% expected by chance: in this scene, simple contrast and color predicted a good share of where you went.";
       } else if (r.overlap >= 0.27) {
         note =
           "That is above the 20% expected by chance, but most of your looking went somewhere the model did not rate highly.";
       } else {
         note =
-          "That is close to the 20% expected by chance: whatever guided you here, it was not mainly contrast and colour.";
+          "That is close to the 20% expected by chance: whatever guided you here, it was not mainly contrast and color.";
       }
     }
     $("[data-gaze-headline]").textContent = headline;

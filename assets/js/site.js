@@ -1,4 +1,5 @@
 (function () {
+  window.__siteReady = true;
   var root = document.documentElement;
   var header = document.querySelector(".site-header");
   var motionAllowed = root.classList.contains("motion-init");

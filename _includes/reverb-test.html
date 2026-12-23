@@ -1,0 +1,21 @@
+<section class="flip reverb" data-reverb aria-labelledby="reverb-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/reverb.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="reverb-title">Hear what an impulse response does</h2>
+<p class="flip-intro">An impulse response is a room's acoustic fingerprint: what is left in the air after a single click. Combine any dry sound with it and the sound seems to happen in that room. Image2Reverb predicts one from a photograph. Pick a sound, then put it in a space.</p>
+<p class="reverb-label" id="reverb-sounds">Sound</p>
+<div class="reverb-row" role="group" aria-labelledby="reverb-sounds">
+<button type="button" data-reverb-sound="clap" aria-pressed="true">Clap</button>
+<button type="button" data-reverb-sound="knock" aria-pressed="false">Knock</button>
+<button type="button" data-reverb-sound="notes" aria-pressed="false">Plucked notes</button>
+<button type="button" data-reverb-sound="voice" aria-pressed="false" data-reverb-record>Record your voice</button>
+</div>
+<p class="reverb-label" id="reverb-spaces">Space</p>
+<div class="reverb-row reverb-spaces" role="group" aria-labelledby="reverb-spaces" data-reverb-spaces></div>
+<canvas class="reverb-wave" data-reverb-wave role="img" aria-label="The impulse response of the chosen space, drawn as a decaying waveform"></canvas>
+<p class="reverb-caption" data-reverb-caption>Choose a space to hear it and see its impulse response.</p>
+<p class="flip-note flip-note--quiet">These impulse responses are synthesized on this page from a target decay time; they are not outputs of the model. Recording your voice stays in your browser and is never uploaded.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/reverb.js' | relative_url }}" defer></script>
+</section>

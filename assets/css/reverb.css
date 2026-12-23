@@ -1,0 +1,74 @@
+/* "Hear what an impulse response does" (markup in _includes/reverb-test.html).
+   Shares the box, heading and note styles with the flip test (flip.css). */
+
+.reverb-label {
+  margin: 0 0 0.45rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.reverb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1.2rem;
+}
+
+.reverb-row button {
+  min-height: 2.6rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease,
+    background 0.12s ease;
+}
+
+.reverb-row button small {
+  margin-left: 0.4rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.reverb-row button:hover {
+  color: var(--text);
+}
+
+.reverb-row button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgba(110, 231, 183, 0.1);
+  color: var(--text);
+}
+
+.reverb-row button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reverb-row button.is-recording {
+  border-color: var(--accent-3);
+  color: var(--accent-3);
+}
+
+.reverb-wave {
+  display: block;
+  width: 100%;
+  height: 7rem;
+  border-radius: 10px;
+  background: #000;
+}
+
+.reverb-caption {
+  margin: 0.55rem 0 1.1rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}

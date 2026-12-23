@@ -1,8 +1,9 @@
 ---
 layout: project
 title: Naturalistic gaze and salience
+description: "VR eye-tracking and salience modeling workflows for studying attention in immersive 360° scenes."
 kicker: VR · Eye-tracking · Visual attention
-subtitle: VR eye-tracking and salience modeling workflows for studying attention in immersive 360 degree scenes.
+subtitle: VR eye-tracking and salience modeling workflows for studying attention in immersive 360° scenes.
 stats:
   - label: Domain
     value: Visual attention
@@ -17,7 +18,7 @@ links:
 
 ## Project snapshot
 
-This project used immersive 360 degree scenes, high-resolution eye-tracking, and salience modeling to study how people allocate attention in naturalistic visual environments. The broader research connected gaze behavior, perceptual load, visual salience, and autism-relevant behavioral markers.
+This project used immersive 360° scenes, high-resolution eye-tracking, and salience modeling to study how people allocate attention in naturalistic visual environments. The broader research connected gaze behavior, perceptual load, visual salience, and autism-relevant behavioral markers.
 
 {% include gaze-test.html %}
 

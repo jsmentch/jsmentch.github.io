@@ -31,7 +31,7 @@ wide: true
     <div class="project-body">
       <p class="project-type">eLife reviewed preprint · PhD thesis · Multimodal fMRI</p>
       <h2>Naturalistic neural encoding in autism</h2>
-      <p>Built a preregistered multimodal encoding pipeline linking naturalistic movie features to whole-brain fMRI in 171 youth, revealing altered visual feature weighting in autism-related pSTS and social/integration cortex.</p>
+      <p>Built a preregistered multimodal encoding pipeline linking naturalistic movie features to whole-brain fMRI in 171 youth, revealing altered visual feature weighting in autism in pSTS and nearby social cortex.</p>
       <ul class="project-tags">
         <li>Python</li>
         <li>Predictive modeling</li>
@@ -95,7 +95,7 @@ wide: true
     <div class="project-body">
       <p class="project-type">VR · Eye-tracking · Visual attention</p>
       <h2>Naturalistic gaze and salience</h2>
-      <p>End-to-end VR eye-tracking and salience modeling workflows for studying attention in immersive 360 degree scenes, including autism-relevant behavioral markers.</p>
+      <p>End-to-end VR eye-tracking and salience modeling workflows for studying attention in immersive 360° scenes, including autism-relevant behavioral markers.</p>
       <ul class="project-tags">
         <li>VR</li>
         <li>Eye-tracking</li>
@@ -113,7 +113,7 @@ wide: true
     <div class="project-body">
       <p class="project-type">Psychophysics × Pharmacology · GABA</p>
       <h2>GABAergic inhibition and perceptual awareness</h2>
-      <p>Co-first-author pharmacology study showing that both GABA_A and GABA_B modulation increased perceptual suppression during binocular rivalry, providing causal evidence linking inhibition to perceptual awareness.</p>
+      <p>Co-first-author pharmacology study showing that both GABA<sub>A</sub> and GABA<sub>B</sub> modulation increased perceptual suppression during binocular rivalry, providing causal evidence linking inhibition to perceptual awareness.</p>
       <ul class="project-tags">
         <li>Psychophysics</li>
         <li>Pharmacology</li>

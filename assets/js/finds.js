@@ -32,14 +32,14 @@
     {
       id: "inhibition",
       name: "Inhibition",
-      what: "An inhibitory cell held its neighbour quiet.",
-      hint: "Watch what the blue-grey pulses do."
+      what: "An inhibitory cell held its neighbor quiet.",
+      hint: "Watch what the blue-gray pulses do."
     },
     {
       id: "bridge",
       name: "Crosstalk",
       what: "A signal crossed from one network into another.",
-      hint: "Follow a signal out of its own colour."
+      hint: "Follow a signal out of its own color."
     },
     {
       id: "storm",
@@ -114,6 +114,7 @@
       "</p><ul>" +
       items +
       "</ul>" +
+      (t.have === t.total ? '<p class="cortex-finds-next"><a href="/play/">Now try holding it in balance</a></p>' : "") +
       (t.have || t.rare ? '<button class="cortex-finds-reset" type="button" data-cortex-finds-reset>Start over</button>' : "");
   }
 

@@ -55,9 +55,20 @@ layout: default
       <div class="section-heading motion-reveal">
         <p class="eyebrow">Play</p>
         <h2 id="play-title">Try the science yourself</h2>
-        <p class="section-lead">Small playable versions of things I have studied. Each takes about a minute.</p>
+        <p class="section-lead">Small playable versions of things I have studied. Each takes a minute or two.</p>
       </div>
       <div class="play-grid motion-reveal-stagger">
+        <a class="play-card play-card--wide" href="{{ '/play/' | relative_url }}">
+          <div class="play-visual" aria-hidden="true">
+            <canvas data-mini-balance></canvas>
+          </div>
+          <div class="play-body">
+            <p class="play-kicker">Game · 1 to 2 minutes</p>
+            <h3>Hold the balance</h3>
+            <p>A small network of neurons that wants to either fade out or run away. You are the inhibition. Keep it alive without letting it seize.</p>
+            <span class="play-go">Play</span>
+          </div>
+        </a>
         <a class="play-card" href="{{ '/projects/binocular-rivalry-eeg-current-biology/' | relative_url }}#flip-title">
           <div class="play-visual play-visual--sphere" aria-hidden="true">
             <canvas data-mini-sphere></canvas>
@@ -75,7 +86,7 @@ layout: default
             <img class="play-visual-sharp" src="{{ '/assets/gaze/sign.jpg' | relative_url }}" alt="" loading="lazy" decoding="async">
           </div>
           <div class="play-body">
-            <p class="play-kicker">Attention · 30 seconds</p>
+            <p class="play-kicker">Attention · 20 seconds</p>
             <h3>Where did you look?</h3>
             <p>Explore a scene through a small window, then see your path next to what a salience model predicted.</p>
             <span class="play-go">Play</span>
@@ -83,6 +94,11 @@ layout: default
         </a>
       </div>
       <div class="work-list play-more motion-reveal-stagger">
+        <a class="work-row" href="{{ '/projects/image2reverb/' | relative_url }}#reverb-title">
+          <strong>Try</strong>
+          <span>Hear a room</span>
+          <em>Put a clap, or your own voice, in a stairwell or a cathedral</em>
+        </a>
         <a class="work-row" href="https://jsmentch.github.io/feature_visualizer/visualizer/" target="_blank" rel="noopener noreferrer">
           <strong>Live</strong>
           <span>Movie feature visualizer</span>

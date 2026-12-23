@@ -5,12 +5,16 @@
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   } catch (e) {}
   document.documentElement.classList.add("motion-init");
+  // If the site script never runs, show the page anyway.
+  window.setTimeout(function () {
+    if (!window.__siteReady) document.documentElement.classList.remove("motion-init");
+  }, 4000);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#070706">
-<title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+<title>{% if page.title %}{{ page.title }} · {{ site.title }}{% else %}{{ site.title }} · Applied ML and computational neuroscience{% endif %}</title>
 <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/favicon.png' | relative_url }}" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">

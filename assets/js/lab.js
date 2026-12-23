@@ -67,7 +67,7 @@
       ["lamp", "Pointer light", 0, 0.6, 0.01],
       ["lampSize", "Pointer light size", 0.005, 0.15, 0.005]
     ]],
-    ["Waves and colour", false, [
+    ["Waves and color", false, [
       ["waveSpeed", "Wave speed", 0.1, 2, 0.01],
       ["waveLife", "Wave reach", 0.8, 8, 0.1],
       ["waveWidth", "Wave width", 0.01, 0.15, 0.005],
@@ -98,7 +98,7 @@
       ["roots", "Axons into cortex", 0, 1, 0.01, "r"],
       ["refractory", "Rest between firing (s)", 0.1, 3, 0.05],
       ["pulseSpeed", "Pulse speed", 80, 1200, 10],
-      ["netHue", "Network colours", 0, 1, 0.01]
+      ["netHue", "Network colors", 0, 1, 0.01]
     ]],
     ["Sound", false, [
       ["level", "Volume", 0, 1, 0.01, "a"],
