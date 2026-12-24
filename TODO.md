@@ -37,7 +37,7 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Marine biology and Alzheimer's pages: no specifics (lab, dates, what was done)
 - [ ] Resume PDF still says "in review, eLife" and lists a different email than the site
 - [ ] Add a publications list, LinkedIn, and Google Scholar. Footer still links Twitter
-- [ ] Site email is the MIT address; confirm it still works after graduation
+- [x] Site email changed from the MIT address to the Gmail address (24 December)
 - [ ] Larger About portrait (current file is 320px, shown at 108px)
 - [ ] The published eLife / bioRxiv title itself reads "Pregistered" (the site matches the record). Worth fixing with the journal in the next version
 
@@ -106,12 +106,13 @@ Copy that needs Jeff (from the content audit)
 - [ ] About: "I recently completed my PhD" is going stale; add the year and the current role
 - [ ] Gaze page: 40 words, no result, no "My role"; is "autism-relevant" right for the 2020 Scientific Reports paper?
 - [ ] Tensor page never states a finding; Image2Reverb "My role" is vague; deep-sea and thesis pages have no where, when or what
-- [ ] Self-justifying lines to cut: deep-sea "I like including this project because it shows range", infrared "Why this project is on my portfolio" and "What this project taught me", About's two closing summary sentences
-- [ ] Speech page: role described three times; "What I built" and "Technical focus" say the same things. Encoding page: pipeline listed three times
+- [x] Self-justifying lines cut (24 December): deep-sea "I like including this project because it shows range", infrared "Why this project is on my portfolio", "What this project taught me" and the "What it shows" stat, About's two closing summary sentences
+- [x] Repeats cut (24 December): speech page "Technical focus" cards and the role paragraph in the snapshot; encoding page "Technical approach" cards and the "My technical contributions" paragraph
+- [ ] Still repeats a little: encoding page "Why this matters beyond neuroscience" restates the pipeline as a skills list; speech page has a pull quote written by Jeff
 - [ ] Infrared page: `screenshot.jpg` looks like other photographers' work and needs a credit or removal; five sample photos share one alt text
 - [ ] Speech page: "Citadel" links to the company homepage for a personal gift
 - [ ] About: the full stop after "François" is a link to whisperwindows.com. Intended?
-- [ ] Project pages other than encoding and speech have no `description` for search and link previews
+- [x] Project pages now have a `description` for search and link previews
 
 Next to build (brainstorm)
 - [ ] Share image: still the pre-cortex artwork. Render a new one from the cortex scene

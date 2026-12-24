@@ -42,8 +42,6 @@ ReadNet uses speech data to accelerate progress toward early detection and preve
 
 The goal was to make this kind of data useful for scalable modeling: improving automated scoring of early literacy assessments, supporting prediction of future reading risk, and helping researchers evaluate tools that could make in-school screening more efficient, valid, scalable, and equitable.
 
-My role was to make the data usable, reliable, and safe for modeling. I owned the first-year dataset processing and preparation work leading up to the public ML challenge, then helped hand off the technical pipeline to a dedicated researcher we hired and ramped up while continuing to advise the project in a technical role.
-
 ## What I built
 
 - Built preprocessing workflows for anonymized pediatric speech recordings and reading assessment metadata.
@@ -53,27 +51,6 @@ My role was to make the data usable, reliable, and safe for modeling. I owned th
 - Supervised and coordinated research assistants performing manual review, annotation checks, and quality-control passes.
 - Maintained protected data with secure handling practices and reproducible versioning workflows, including DataLad-based data management.
 - Packaged and documented challenge-ready data for external modeling teams and downstream handoff.
-
-## Technical focus
-
-<div class="project-approach-grid">
-  <div class="project-approach-card">
-    <h3>Data standardization</h3>
-    <p>Converted heterogeneous child speech recordings, assessment outputs, task labels, and metadata into consistent formats that could support modeling, scoring, and external challenge release.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>Speech preprocessing</h3>
-    <p>Worked across diarization, ASR, segmentation, alignment, fuzzy transcript matching, normalization, and audio-quality checks to make child speech data usable at scale.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>QA/QC automation</h3>
-    <p>Built automated validation checks for missingness, inconsistent task labels, metadata mismatches, corrupted files, annotation errors, and other failure modes before public release.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>Secure data operations</h3>
-    <p>Maintained sensitive pediatric data using secure workflows, careful access controls, reproducible versioning, and structured handoff documentation.</p>
-  </div>
-</div>
 
 ## Challenge impact
 
@@ -93,7 +70,7 @@ Early reading difficulties are most effectively addressed when risk is identifie
 
 ## My role
 
-I was the lead data engineer/data scientist for the first year of the project. I owned dataset processing and preparation leading up to the public ML challenge, including preprocessing, standardization, QA/QC automation, annotation validation, secure data handling, and challenge-ready packaging.
+I was the lead data engineer/data scientist for the first year of the project and owned dataset processing and preparation leading up to the public ML challenge.
 
 I also supervised research assistants performing manual review and data-quality checks, coordinated technical decisions with collaborators across institutions, and helped hire, onboard, and ramp up the dedicated researcher who later took over day-to-day technical development. After the handoff, I continued advising the project in a technical role.
 

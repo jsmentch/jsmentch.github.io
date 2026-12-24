@@ -3,7 +3,7 @@
  *
  * A moving-window stand-in for eye tracking: the scene is blurred and only a
  * small window around the pointer is sharp, so the pointer shows what the
- * visitor went looking for. After 20 seconds their dwell map is compared with
+ * visitor went looking for. After 8 seconds their dwell map is compared with
  * a simple bottom-up salience map computed here from the same picture
  * (centre-surround contrast in intensity and two colour-opponent channels,
  * plus edges). It is a teaching model, not the one used in the research.
@@ -35,7 +35,7 @@
     { file: "daisies.jpg", label: "an infrared photograph of daisies" }
   ];
   var BASE = root.getAttribute("data-gaze-base") || "/assets/gaze/";
-  var DURATION = 20;
+  var DURATION = 8;
   var GW = 96; // analysis grid
   var GH = 72;
   var WINDOW = 0.11; // window radius as a share of the picture width

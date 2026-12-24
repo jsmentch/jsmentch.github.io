@@ -11,8 +11,6 @@ stats:
     value: LG G3 smartphone → Sony Cyber-shot DSC-H20
   - label: Focus
     value: Near-infrared photography, sensor modification, optics hacks, image processing
-  - label: What it shows
-    value: Curiosity, comfort with hardware, willingness to experiment, and learning by building
 links:
   - label: Phone disassembly (similar models)
     url: "https://www.youtube.com/watch?v=aTo7g1O-2AE&t=449s"
@@ -24,11 +22,7 @@ links:
 
 <p class="project-caption"><strong>IR sample:</strong> my mom and François.</p>
 
-## Why this project is on my portfolio
-
-This is not my most important technical project, but it is a good example of how I like to work: I get curious about how something works, break it apart, test ideas quickly, tolerate imperfect setups, and iterate until I get something interesting. In this case, that meant turning obsolete cameras into near-infrared imaging tools and figuring out the optics, mechanics, and editing pipeline along the way.
-
-During the early 2020 lockdown period I found myself returning to old hobbies: digging out an SLR, digitizing Video8 home movies, and experimenting with analog video feedback using a camcorder and CRT. Infrared photography became one of those tangents—part image-making exercise, part hardware teardown, part methods project.
+During the early 2020 lockdown period I found myself returning to old hobbies: digging out an SLR, digitizing Video8 home movies, and experimenting with analog video feedback using a camcorder and CRT. Infrared photography became one of those tangents—part image-making exercise, part hardware teardown, part methods project. I turned two obsolete cameras into near-infrared imaging tools and figured out the optics, mechanics, and editing pipeline along the way.
 
 ## What infrared photography is
 
@@ -185,19 +179,6 @@ The Sony exported JPEG only, which limited how aggressively I could push the fil
 <figcaption>Sony sample (5).</figcaption>
 </figure>
 </div>
-
-## What this project taught me
-
-This project was a reminder that some of the most useful technical habits develop outside formal work:
-
-- learning quickly from sparse documentation  
-- reverse-engineering unfamiliar hardware  
-- tolerating imperfect setups  
-- iterating toward a working system  
-- combining physical hacks with software post-processing  
-- treating side projects as a way to build intuition, not just polished outputs  
-
-It also reinforced something I value in my work more broadly: I like projects where the answer is not obvious at the start, where some amount of experimentation is required, and where a rough prototype can teach you a lot quickly.
 
 ## Safety note
 

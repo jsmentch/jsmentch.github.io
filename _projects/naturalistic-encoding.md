@@ -103,27 +103,6 @@ Before interpreting group differences, I checked whether the model behaved as ex
   </figure>
 </div>
 
-## Technical approach
-
-<div class="project-approach-grid">
-  <div class="project-approach-card">
-    <h3>Multimodal feature engineering</h3>
-    <p>Converted continuous movie stimuli into synchronized visual and auditory feature timelines, including low-level visual structure, higher-level visual content, low-level audio, speech/music, and other interpretable feature classes.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>Predictive modeling</h3>
-    <p>Fit feature-specific ridge encoding models and combined them with stacked models to estimate both predictive performance and the relative contribution of competing feature banks.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>Statistical validation</h3>
-    <p>Used held-out prediction, permutation testing, FDR-controlled inference, preregistered hypotheses, and repeated motion-threshold analyses to separate robust effects from noise and data-quality artifacts.</p>
-  </div>
-  <div class="project-approach-card">
-    <h3>Interpretability</h3>
-    <p>Reduced complex model outputs into interpretable cortical summaries, feature-weighting metrics, visualizations, and plain-language conclusions.</p>
-  </div>
-</div>
-
 ## Scientific framing
 
 This study translated long-standing theories of autistic perception into testable model comparisons: low- versus high-level feature encoding and auditory versus visual feature weighting during movie viewing.
@@ -150,8 +129,6 @@ For me, this project was also a testbed for applied machine learning on messy, h
 ## My role
 
 I drove this project from idea to manuscript. I framed the research questions, reviewed the literature, developed the preregistered analysis plan, implemented the modeling pipeline, ran the statistical analyses, interpreted the results, and wrote the dissertation/manuscript.
-
-My technical contributions included multimodal feature construction, stacked encoding model development, large-scale model fitting, cortical summarization, motion-threshold robustness analyses, FDR-controlled inference, visualization, and result interpretation.
 
 I worked with collaborators and advisors at MIT, Harvard, and UBC/BC Children’s Hospital, whose guidance and feedback strengthened the scientific framing, interpretation, and final paper.
 
