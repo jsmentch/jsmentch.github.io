@@ -1,0 +1,31 @@
+{%- comment -%}
+Reuses a project page's rendered content in the 1.0 and 2.0 versions of the site.
+It drops everything between the era:cut markers (the interactive demos, which
+need the 3.0 styles and scripts), shows the notes that point to the 3.0 page
+instead, and keeps links to other projects inside the same version.
+Usage: {% include era-content.html html=proj.content prefix="/1.0" %}
+{%- endcomment -%}
+{%- assign era_parts = include.html | split: "<!--era:cut-->" -%}
+{%- capture era_out -%}
+{%- for era_part in era_parts -%}
+{%- if forloop.first -%}
+{{ era_part }}
+{%- else -%}
+{%- assign era_tail = era_part | split: "<!--/era:cut-->" -%}
+{{ era_tail[1] }}
+{%- endif -%}
+{%- endfor -%}
+{%- endcapture -%}
+{%- assign era_keep = 'data-era3="" href="' | append: site.baseurl | append: '/projects/' -%}
+{%- assign era_keep2 = 'data-era3 href="' | append: site.baseurl | append: '/projects/' -%}
+{%- assign era_from = 'href="' | append: site.baseurl | append: '/projects/' -%}
+{%- assign era_to = 'href="' | append: site.baseurl | append: include.prefix | append: '/projects/' -%}
+{{ era_out
+  | replace: era_keep, 'href="@@era3@@'
+  | replace: era_keep2, 'href="@@era3@@'
+  | replace: era_from, era_to
+  | replace: 'href="@@era3@@', era_from
+  | replace: '<p hidden="" class="era-note" data-anchor="', '<p class="era-note" id="'
+  | replace: '<p hidden class="era-note" data-anchor="', '<p class="era-note" id="'
+  | replace: '<p hidden="" class="era-note">', '<p class="era-note">'
+  | replace: '<p hidden class="era-note">', '<p class="era-note">' }}

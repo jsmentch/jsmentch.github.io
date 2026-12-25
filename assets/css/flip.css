@@ -286,7 +286,14 @@
   }
 }
 
-.flip .btn:disabled {
+.flip .btn:disabled,
+.flip .btn[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
+}
+
+/* The gaze demo's picture takes focus during a run so the arrow keys can steer it. */
+.flip .gaze-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

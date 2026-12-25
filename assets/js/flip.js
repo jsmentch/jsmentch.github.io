@@ -241,7 +241,7 @@
     results.hidden = true;
     countEl.classList.remove("is-shown");
     startBtn.textContent = "Start";
-    startBtn.disabled = false;
+    startBtn.removeAttribute("aria-disabled");
     glassesBox.disabled = false;
     setKeys();
     clock();
@@ -254,7 +254,8 @@
     countdown = 3;
     countEl.textContent = "3";
     countEl.classList.add("is-shown");
-    startBtn.disabled = true;
+    // Not the disabled property: that would drop keyboard focus from the button just pressed.
+    startBtn.setAttribute("aria-disabled", "true");
     glassesBox.disabled = true;
     wake();
   }
@@ -320,7 +321,7 @@
     $("[data-flip-caveat]").textContent = r.answered ? copy.caveat : "";
     results.hidden = false;
     startBtn.textContent = "Run again";
-    startBtn.disabled = false;
+    startBtn.removeAttribute("aria-disabled");
     glassesBox.disabled = false;
   }
 

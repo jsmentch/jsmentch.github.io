@@ -27,7 +27,7 @@
       id: "chain",
       name: "Propagation",
       what: "One spike carried on through at least three more cells.",
-      hint: "Find a signal that keeps travelling."
+      hint: "Find a signal that keeps traveling."
     },
     {
       id: "inhibition",
@@ -178,6 +178,9 @@
     found = {};
     save();
     render();
+    // The pressed button is gone now: close the list and hand focus back to the count.
+    open(false);
+    btn.focus();
     try {
       window.dispatchEvent(new CustomEvent("cortex:finds-reset"));
     } catch (err) {}

@@ -1,3 +1,4 @@
+<!--era:cut-->
 <div class="talk" data-talk="{{ include.id }}" data-talk-title="{{ include.title | escape }}">
 <button type="button" class="talk-play"><span class="talk-icon" aria-hidden="true"></span><span>{{ include.label | default: "Watch the recorded talk" }}</span><small>Loads the video from YouTube</small></button>
 <noscript><p><a href="https://www.youtube.com/watch?v={{ include.id }}">Watch the talk on YouTube</a></p></noscript>
@@ -18,3 +19,5 @@
 })();
 </script>
 </div>
+<!--/era:cut-->
+<p hidden class="era-note"><a href="https://www.youtube.com/watch?v={{ include.id }}">{{ include.label | default: "Watch the recorded talk" }} on YouTube</a>.</p>

@@ -43,6 +43,7 @@
   var loopNext = 0;
   var micStream = null;
   var micNode = null;
+  var micRequest = 0; // goes up on every stop, so a late permission answer is dropped
   var frame = 0;
   var lastNoteAt = 0;
 
@@ -95,6 +96,15 @@
     notesBox.appendChild(button);
     noteButtons.push(button);
   });
+
+  // iOS Safari mutes Web Audio when the ring switch is on silent unless the
+  // page says this is playback the visitor asked for. "auto" is restored
+  // before the microphone is used, since recording needs a different session.
+  function session(type) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = type;
+    } catch (e) {}
+  }
 
   function ensureAudio() {
     if (audio) {
@@ -266,6 +276,7 @@
   }
 
   function stopSound() {
+    micRequest++;
     if (loopTimer) {
       clearInterval(loopTimer);
       loopTimer = null;
@@ -312,6 +323,7 @@
       startMic();
       return;
     }
+    session("playback");
     var now = audio.currentTime;
     bus = audio.createGain();
     bus.connect(master);
@@ -331,9 +343,18 @@
       return;
     }
     caption.textContent = "Waiting for permission to use the microphone.";
+    session("auto");
+    var request = micRequest;
     navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
       .then(function (stream) {
+        if (request !== micRequest || document.hidden) {
+          stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+          if (request === micRequest) caption.textContent = "Stopped. Pick a sound, or tap a note.";
+          return;
+        }
         micStream = stream;
         micNode = audio.createMediaStreamSource(stream);
         micNode.connect(analyser); // analyzed, never played back
@@ -343,6 +364,7 @@
         wake();
       })
       .catch(function () {
+        if (request !== micRequest) return;
         caption.textContent = "The microphone was not allowed, so there is nothing to listen to. The other sounds still work.";
         syncButtons();
       });
@@ -351,6 +373,7 @@
   function playNote(pc) {
     if (!ensureAudio()) return;
     if (current && current !== "mic") stopSound();
+    if (current !== "mic") session("playback");
     var now = audio.currentTime;
     pluck(60 + pc, now + 0.02, 1.6, 0.6, master);
     lastNoteAt = performance.now();
@@ -427,7 +450,9 @@
     analyze();
     paint();
     var ringing = performance.now() - lastNoteAt < 2600;
-    if (current || ringing || features.loud > 0.02) frame = requestAnimationFrame(loop);
+    var settling = false; // keep going until the note bars have fallen back to zero
+    for (var pc = 0; pc < 12; pc++) if (chroma[pc] >= 0.0005) settling = true;
+    if (current || ringing || settling || features.loud > 0.02) frame = requestAnimationFrame(loop);
   }
 
   function wake() {
@@ -441,8 +466,13 @@
   });
 
   stopButton.addEventListener("click", function () {
+    // Stop disables itself, so hand keyboard focus to the sound that was playing.
+    var was = document.activeElement === stopButton ? current : null;
     stopSound();
     caption.textContent = "Stopped. Pick a sound, or tap a note.";
+    sourceButtons.forEach(function (button) {
+      if (button.getAttribute("data-hear-source") === was) button.focus({ preventScroll: true });
+    });
   });
 
   document.addEventListener("visibilitychange", function () {

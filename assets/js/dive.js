@@ -398,6 +398,10 @@
 
   function buildAudio() {
     if (audio || !AC) return;
+    // Let the sound play on an iPhone whose ring switch is on silent.
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    } catch (e) {}
     audio = new AC();
     master = audio.createGain();
     master.gain.value = 0;
@@ -540,7 +544,9 @@
   function syncVoicesButton() {
     if (!voicesBtn) return;
     voicesBtn.setAttribute("aria-pressed", recordedState === "on" ? "true" : "false");
-    voicesBtn.disabled = recordedState === "loading";
+    // Not `disabled`: that would drop keyboard focus while the files load.
+    if (recordedState === "loading") voicesBtn.setAttribute("aria-disabled", "true");
+    else voicesBtn.removeAttribute("aria-disabled");
     voicesBtn.textContent =
       recordedState === "loading"
         ? "Loading the recordings"
@@ -620,15 +626,21 @@
     resize();
     last = window.performance.now();
     if (!raf) raf = window.requestAnimationFrame(frame);
-    stage.focus({ preventScroll: true });
+    // The canvas takes the arrow keys, and is a tab stop only during a dive.
+    canvas.tabIndex = 0;
+    canvas.focus({ preventScroll: true });
   }
 
   function stop() {
     if (!diving) return;
+    var hadFocus = stage.contains(document.activeElement);
     diving = false;
     stage.classList.remove("is-diving");
     endBtn.hidden = true;
     cover.hidden = false;
+    canvas.tabIndex = -1;
+    // "Surface" is hidden and the canvas no longer takes keys, so focus goes to the button that is showing.
+    if (hadFocus) startBtn.focus({ preventScroll: true });
     coverText.textContent = "Back at the surface.";
     startBtn.textContent = "Keep exploring";
     headline.textContent = summary();
@@ -662,6 +674,10 @@
   });
 
   startBtn.addEventListener("click", start);
+  startBtn.addEventListener("keydown", function (e) {
+    // An Enter still held from "Surface" lands here, and must not start the next dive.
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+  });
   endBtn.addEventListener("click", stop);
   soundBtn.addEventListener("click", function () {
     soundOn = !soundOn;
@@ -675,6 +691,7 @@
   });
   if (voicesBtn) {
     voicesBtn.addEventListener("click", function () {
+      if (recordedState === "loading") return;
       if (recordedState === "on") {
         recordedState = "off";
         syncVoicesButton();

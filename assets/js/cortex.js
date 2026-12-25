@@ -2243,6 +2243,22 @@
     e.preventDefault();
     stop();
   });
+  // The programs and buffers are gone once the browser hands the context
+  // back, and the setup above is not a function that can be run again, so
+  // start the page over. At most once a minute, in case the GPU keeps failing.
+  canvas.addEventListener("webglcontextrestored", function () {
+    // Reloading would cut off the radio; a blank backdrop is the lesser harm.
+    if (document.documentElement.classList.contains("radio-playing")) return;
+    var last = 0;
+    try {
+      last = Number(window.sessionStorage.getItem("cortex-restored")) || 0;
+      if (Date.now() - last < 60000) return;
+      window.sessionStorage.setItem("cortex-restored", String(Date.now()));
+    } catch (err) {
+      return;
+    }
+    window.location.reload();
+  });
 
   // For the lab page: live parameters, and a way to apply the ones that
   // need the scene rebuilt (fold size, framing, neuron layout).

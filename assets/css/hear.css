@@ -41,10 +41,11 @@
   color: var(--text-muted);
 }
 
+/* The level fill stops above the note name, so the name never sits on it. */
 .hear-notes button::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 1.5rem;
   background: var(--accent);
   opacity: 0.75;
   transform: scaleY(var(--level));
@@ -126,5 +127,17 @@
 
   .hear-meters {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Twelve keys in one row get too narrow to tap, so use two rows of six. */
+@media (max-width: 400px) {
+  .hear-notes {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .hear-notes button {
+    height: 4.5rem;
   }
 }

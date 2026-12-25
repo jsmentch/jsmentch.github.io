@@ -30,7 +30,7 @@
   if (!ctx) return;
 
   var SCENES = [
-    { file: "sign.jpg", label: "an infrared street scene with a road sign, a person and a small dog" },
+    { file: "sign.jpg", label: "an infrared street scene with a road sign, a person, and a small dog" },
     { file: "house.jpg", label: "an infrared photograph of a house and garden" },
     { file: "daisies.jpg", label: "an infrared photograph of daisies" }
   ];
@@ -63,6 +63,7 @@
   var H = 0;
   var raf = 0;
   var last = 0;
+  var refocus = false; // "Next scene" was pressed while it held focus
 
   // ---- Salience ----
 
@@ -422,6 +423,11 @@
       resize();
       reset();
       draw();
+      if (refocus) {
+        refocus = false;
+        var at = document.activeElement;
+        if (!at || at === document.body || root.contains(at)) startBtn.focus();
+      }
     };
     next.src = BASE + SCENES[scene].file;
   }
@@ -445,7 +451,14 @@
     };
   }
 
-  startBtn.addEventListener("click", start);
+  startBtn.addEventListener("click", function (e) {
+    if (state !== "idle") return;
+    start();
+    // Start is hidden now: move focus to the picture so the arrow keys can steer.
+    stage.focus({ preventScroll: true });
+    // A keyboard press has no pointer to wait for, so the window opens in the middle.
+    if (e.detail === 0) pointer = { x: 0.5, y: 0.5 };
+  });
 
   stage.addEventListener("pointerdown", function (e) {
     if (state === "running") place(e);
@@ -462,12 +475,27 @@
   stage.addEventListener("pointercancel", function () {
     pointer = null;
   });
+  stage.addEventListener("keydown", function (e) {
+    if (state !== "running" || e.metaKey || e.ctrlKey || e.altKey) return;
+    var p = pointer || { x: 0.5, y: 0.5 };
+    var d = 0.05;
+    if (e.key === "ArrowLeft") p.x = Math.max(0, p.x - d);
+    else if (e.key === "ArrowRight") p.x = Math.min(1, p.x + d);
+    else if (e.key === "ArrowUp") p.y = Math.max(0, p.y - d);
+    else if (e.key === "ArrowDown") p.y = Math.min(1, p.y + d);
+    else return;
+    e.preventDefault();
+    pointer = p;
+  });
 
   views.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("button") : null;
     if (!btn) return;
-    if (btn.hasAttribute("data-gaze-next")) load(scene + 1);
-    else if (btn.hasAttribute("data-gaze-view")) setView(btn.getAttribute("data-gaze-view"));
+    if (btn.hasAttribute("data-gaze-next")) {
+      // This button is about to be hidden: Start takes its focus once the picture loads.
+      refocus = views.contains(document.activeElement);
+      load(scene + 1);
+    } else if (btn.hasAttribute("data-gaze-view")) setView(btn.getAttribute("data-gaze-view"));
   });
 
   window.addEventListener("resize", function () {

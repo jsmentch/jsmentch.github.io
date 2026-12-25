@@ -502,7 +502,10 @@
       return "Two slots for three networks: one is dropped or two are blended. The two it found match " + mean + "% on average and explain " + fit + "% of the scan.";
     }
     if (rank === 4) {
-      return "Three of the four line up with the hidden networks (" + mean + "% average match). The fourth has nothing real to find, so it soaks up noise.";
+      if (result.mean >= 0.85) {
+        return "Three of the four line up with the hidden networks (" + mean + "% average match). The fourth has no network of its own to find, so it soaks up noise or splits a real one.";
+      }
+      return "Four slots for three networks, and the fit is not clean: the best three match the hidden networks " + mean + "% on average. " + (noise > 0 ? "Turn the noise down, or run" : "Run") + " it again from a new starting guess.";
     }
     if (result.mean >= 0.9) {
       return "Found all three. The recovered networks match the hidden ones " + mean + "% on average and explain " + fit + "% of the scan, even though they overlap in space and share part of their timing.";
@@ -545,7 +548,9 @@
       finish();
       return;
     }
-    runButton.disabled = true;
+    // The run button stays enabled, so it keeps keyboard focus; pressing it
+    // again restarts the fit. The caption is a live region, so it is set once
+    // here and once in finish(), not on every pass.
     caption.textContent = "Fitting: each pass re-estimates where, then when, then who.";
     running = setInterval(function () {
       if (advance()) {
@@ -553,7 +558,6 @@
         finish();
         return;
       }
-      caption.textContent = "Fitting, pass " + iteration + ": " + Math.round(last * 100) + "% of the scan explained.";
       draw();
     }, 70);
     draw();
@@ -579,7 +583,7 @@
       rankButtons.forEach(function (other) {
         other.setAttribute("aria-pressed", String(other === button));
       });
-      if (revealed) run(false);
+      if (revealed || running) run(false);
       else reset(null);
     });
   });
@@ -591,7 +595,7 @@
   });
 
   noiseInput.addEventListener("change", function () {
-    if (revealed) run(false);
+    if (revealed || running) run(false);
   });
 
   runButton.addEventListener("click", function () {

@@ -11,14 +11,21 @@
 .dive-stage {
   position: relative;
   aspect-ratio: 960 / 1205;
+  /* Keep the whole stage, and its Surface button, on a landscape phone. */
+  width: min(100%, calc(80svh * 960 / 1205));
+  max-height: 80svh;
+  margin-inline: auto;
   overflow: hidden;
   border-radius: 12px;
   background: #000;
 }
 
-.dive-stage:focus-visible {
+/* The canvas takes the arrow keys during a dive. The stage clips its
+   children, so the focus ring is drawn just inside the edge. */
+.dive-canvas:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: inherit;
 }
 
 .dive-stage.is-diving {

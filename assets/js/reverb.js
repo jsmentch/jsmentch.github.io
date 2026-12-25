@@ -32,12 +32,23 @@
   var sounds = {};
   var irs = {};
   var playing = [];
+  var outs = [];
+  var recording = false;
   var sound = "clap";
   var space = null;
 
   if (!AC || !wctx) {
     caption.textContent = "This browser cannot play the demo.";
     return;
+  }
+
+  // iOS Safari mutes Web Audio when the ring switch is on silent unless the
+  // page says this is playback the visitor asked for. "auto" is restored
+  // before the microphone is used, since recording needs a different session.
+  function session(type) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = type;
+    } catch (e) {}
   }
 
   function ensure() {
@@ -174,9 +185,18 @@
       } catch (e) {}
     });
     playing = [];
+    // A room's tail outlives its source: fade the last output out and drop it.
+    outs.forEach(function (g) {
+      g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      window.setTimeout(function () {
+        g.disconnect();
+      }, 250);
+    });
+    outs = [];
   }
 
   function play() {
+    session("playback");
     ensure();
     var s = space || SPACES[0];
     var buf = sounds[sound];
@@ -187,6 +207,7 @@
     var out = ctx.createGain();
     out.gain.value = 0.9;
     out.connect(ctx.destination);
+    outs.push(out);
     if (s.rt) {
       if (!irs[s.id]) irs[s.id] = makeIR(s);
       var conv = ctx.createConvolver();
@@ -239,6 +260,9 @@
       return;
     }
     ensure();
+    stop();
+    session("auto");
+    recording = true;
     navigator.mediaDevices
       .getUserMedia({ audio: true })
       .then(function (stream) {
@@ -260,12 +284,13 @@
               });
             })
             .then(function (buf) {
+              recording = false;
               sounds.voice = buf;
-              recordBtn.textContent = "Your voice";
-              recordBtn.title = "Double-click to record again";
+              recordBtn.textContent = "Your voice (press again to redo)";
               play();
             })
             .catch(function () {
+              recording = false;
               recordBtn.textContent = "Record your voice";
               caption.textContent = "That recording could not be read. Try again.";
             });
@@ -279,6 +304,8 @@
         }, 3000);
       })
       .catch(function () {
+        recording = false;
+        if (!sounds.voice) recordBtn.textContent = "Record your voice";
         caption.textContent = "No microphone access, so nothing was recorded. The other sounds still work.";
         sound = "clap";
         press(root, "data-reverb-sound", "clap");
@@ -289,18 +316,16 @@
   for (var i = 0; i < soundButtons.length; i++) {
     soundButtons[i].addEventListener("click", function (e) {
       var id = e.currentTarget.getAttribute("data-reverb-sound");
+      // Pressing "Your voice" while it is already chosen records a new take.
+      var again = id === "voice" && sound === "voice" && !!sounds.voice;
       sound = id;
       press(root, "data-reverb-sound", id);
+      if (id === "voice" && recording) return;
+      if (again) sounds.voice = null;
       if (id === "voice" && !sounds.voice) record();
       else play();
     });
   }
-  recordBtn.addEventListener("dblclick", function () {
-    if (sounds.voice) {
-      sounds.voice = null;
-      record();
-    }
-  });
 
   window.addEventListener("resize", function () {
     if (ctx) drawWave(space || SPACES[0]);

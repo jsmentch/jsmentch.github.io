@@ -48,7 +48,8 @@
           io.unobserve(entry.target);
         });
       },
-      { root: null, rootMargin: "32px 0px -8% 0px", threshold: 0.05 }
+      // Threshold 0: a block taller than about 20 screens can never show 5% of itself.
+      { root: null, rootMargin: "32px 0px -8% 0px", threshold: 0 }
     );
 
     nodes.forEach(function (el) {
@@ -63,6 +64,9 @@
     var lightbox = document.createElement("div");
     lightbox.className = "lightbox";
     lightbox.setAttribute("aria-hidden", "true");
+    lightbox.setAttribute("role", "dialog");
+    lightbox.setAttribute("aria-modal", "true");
+    lightbox.setAttribute("aria-label", "Full-size figure");
     lightbox.innerHTML =
       '<button class="lightbox-close" type="button" aria-label="Close image">\u00d7</button>' +
       '<img class="lightbox-img" alt="">';
@@ -87,14 +91,31 @@
       lightbox.setAttribute("aria-hidden", "true");
       document.body.classList.remove("lightbox-active");
       stageImg.removeAttribute("src");
-      if (lastFocused && lastFocused.focus) lastFocused.focus();
+      if (lastFocused && lastFocused.focus) lastFocused.focus({ preventScroll: true });
     }
 
     figureImages.forEach(function (img) {
+      function show() {
+        openLightbox(img.currentSrc || img.src, img.alt);
+      }
+
       img.classList.add("is-zoomable");
       img.setAttribute("title", "Click to view full size");
-      img.addEventListener("click", function () {
-        openLightbox(img.currentSrc || img.src, img.alt);
+      img.setAttribute("tabindex", "0");
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", img.alt ? "View full size: " + img.alt : "View full size");
+      img.addEventListener("click", show);
+      // Enter opens on keydown and Space on keyup, as a button does, so the
+      // key's own events are over before focus moves to the close button.
+      img.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (e.key === "Enter" && !e.repeat) show();
+      });
+      img.addEventListener("keyup", function (e) {
+        if (e.key !== " ") return;
+        e.preventDefault();
+        show();
       });
     });
 
@@ -106,8 +127,16 @@
     lightbox.addEventListener("click", closeLightbox);
 
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && lightbox.classList.contains("is-open")) {
+      if (!lightbox.classList.contains("is-open")) return;
+      if (e.key === "Escape") {
         closeLightbox();
+      } else if (e.key === "Tab") {
+        // Close is the only control in the lightbox, so Tab stays on it.
+        e.preventDefault();
+        closeBtn.focus();
+      } else if (e.key === "Enter" && e.repeat) {
+        // An Enter still held from opening lands on Close, and must not press it.
+        e.preventDefault();
       }
     });
   }

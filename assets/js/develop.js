@@ -97,7 +97,11 @@
     if (!ready) return;
     ctx.clearRect(0, 0, W, H);
     if (state.mine && mineImage) {
-      ctx.drawImage(mineImage, 0, 0, W, H);
+      // Cover the canvas at the image's own shape, so it is not stretched.
+      var iw = mineImage.naturalWidth;
+      var ih = mineImage.naturalHeight;
+      var scale = Math.max(W / iw, H / ih);
+      ctx.drawImage(mineImage, (iw - W / scale) / 2, (ih - H / scale) / 2, W / scale, H / scale, 0, 0, W, H);
       return;
     }
     var x = Math.round(state.split * W);
@@ -141,12 +145,11 @@
     });
     swapButton.setAttribute("aria-pressed", String(state.swap));
     mineButton.setAttribute("aria-pressed", String(state.mine));
-    mineButton.textContent = state.mine ? "Back to your edit" : "Show my finished edit";
     gradeInput.value = String(Math.round(state.grade * 100));
     splitInput.value = String(Math.round(state.split * 100));
     splitInput.disabled = state.mine;
     tagRaw.hidden = state.mine || state.split < 0.12;
-    tagOut.hidden = state.split > 0.88;
+    tagOut.hidden = !state.mine && state.split > 0.88;
     tagOut.textContent = state.mine ? "Mine" : "Yours";
     caption.textContent = describe();
   }
@@ -217,6 +220,7 @@
   // Click or tap the photo to white balance on that spot; drag near the
   // divider to move it.
   var dragging = false;
+  var dragged = false; // the press began on the divider, so its click is not a pick
 
   function toFrame(event) {
     var rect = stage.getBoundingClientRect();
@@ -227,15 +231,24 @@
   }
 
   stage.addEventListener("pointerdown", function (event) {
-    if (!ready || state.mine) return;
-    var p = toFrame(event);
-    if (Math.abs(p[0] - state.split) < 0.04) {
+    if (!ready || state.mine || event.button !== 0) return;
+    dragged = false;
+    if (Math.abs(toFrame(event)[0] - state.split) < 0.04) {
       dragging = true;
+      dragged = true;
       stage.setPointerCapture(event.pointerId);
       event.preventDefault();
+    }
+  });
+
+  // The pick waits for the click, which a touch scroll never sends.
+  stage.addEventListener("click", function (event) {
+    if (!ready || state.mine) return;
+    if (dragged) {
+      dragged = false;
       return;
     }
-    setWb("custom", p);
+    setWb("custom", toFrame(event));
   });
 
   stage.addEventListener("pointermove", function (event) {
@@ -271,6 +284,7 @@
 
   load(root.getAttribute("data-develop-mine"), function (image) {
     mineImage = image;
+    if (state.mine) update(false);
   });
 
   window.developTest = {
