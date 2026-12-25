@@ -217,7 +217,7 @@ Done
 - [x] After adding or renaming a project, run `python3 tools/era-stubs.py` so it gets its 1.0 and 2.0 pages
 
 Needs Jeff
-- [ ] Pick the 1.0 look. Three stylesheets style the same HTML: `web1.css` (serif, in use), `web1-b.css` (Helvetica, red underlines), `web1-c.css` (monospace, amber). To switch, change the one stylesheet line in `_layouts/web1.html`
+- [x] Pick the 1.0 look: Jeff chose the monospace one, now `web1.css`. The other two stay in the repo unlinked: `web1-a.css` (serif) and `web1-b.css` (Helvetica, red underlines). To switch, change the one stylesheet line in `_layouts/web1.html`
 - [ ] Switch captions: hovering a version shows a neutral line. Say if 3.0 should read "built with Claude"
 - [ ] 1.0 home shows the headshot in grayscale; remove the `<img>` line in `1.0/index.html` to drop it
 - [ ] 2.0 keeps the old Instagram icon (`social_username` in `_config.yml`) and the About page's linked period

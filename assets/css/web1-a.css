@@ -1,0 +1,91 @@
+/* jeffmentch.com 1.0, look A (not linked): a system serif in one column on
+   black, no scripts. Elements are styled first; the few classes come from the version
+   switch and from the shared project and resume text. */
+:root {
+  --bg: #000; --fg: #e9e5db; --dim: #aaa498; --rule: #34322d; --link: #9ec5f4; --seen: #c3a0ea;
+  color-scheme: dark;
+  font: clamp(1.0625rem, 1rem + .4vw, 1.1875rem)/1.6 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg); color: var(--fg);
+}
+* { box-sizing: border-box; }
+body { max-width: 36.5rem; margin: 0 auto; padding: 1.6rem 1.25rem 3.2rem; overflow-wrap: break-word; }
+::selection { background: var(--link); color: #000; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+
+a { color: var(--link); text-decoration-thickness: .06em; text-underline-offset: .2em; }
+a:visited { color: var(--seen); }
+a:hover { color: var(--fg); }
+body > a { position: absolute; left: -99rem; }
+body > a:focus { left: 1rem; top: 1rem; padding: .2rem .6rem; background: var(--bg); }
+
+h1, h2, h3 { margin: 0; font-weight: 400; }
+h1 { margin-bottom: .8rem; font-size: clamp(2rem, 1.55rem + 2.6vw, 2.8rem); line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; }
+h2 { margin: 3.2rem 0 .8rem; padding-top: .8rem; border-top: 1px solid var(--rule); font-weight: 600; }
+h3 { margin: 1.6rem 0 .4rem; font-size: 1.15rem; line-height: 1.3; font-style: italic; }
+h2, dl > div > dt, hgroup > p:first-child, section > header > p:last-child, .era-switch {
+  font-size: .78rem; line-height: 1.6rem; letter-spacing: .11em; text-transform: uppercase;
+}
+dl > div > dt, hgroup > p:first-child, section > header > p:last-child, .era-switch,
+dl > dd, figcaption, small, .project-caption, li::marker { color: var(--dim); }
+
+p, ul, ol, dl, blockquote, details, .hero-actions, .project-link-list { margin: 0 0 .8rem; }
+ul, ol { padding-left: 1.25rem; }
+li { margin-bottom: .2rem; }
+h1 + p { font-size: 1.12rem; line-height: 1.5; }
+hgroup > p:first-child { margin-bottom: .4rem; }
+article + p { margin-top: 1.6rem; }
+article > header { margin-bottom: 1.6rem; }
+address { font-style: normal; }
+sub, sup { line-height: 0; }
+hr { margin: 3.2rem 0 .8rem; border: 0; border-top: 1px solid var(--rule); }
+blockquote { padding-left: 1rem; border-left: 2px solid var(--rule); font-style: italic; }
+summary { cursor: pointer; }
+pre { overflow: auto; }
+figcaption, small, .project-caption, .era-note { font-size: .85rem; line-height: 1.5; }
+
+/* Page top: site name and version switch */
+body > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-bottom: 3.2rem; }
+body > header p { margin: 0; }
+.era-switch { display: flex; align-items: baseline; gap: .4rem; margin-left: auto; }
+.era-switch a { padding: 0 .3rem; border: 1px solid transparent; letter-spacing: .04em; }
+.era-switch [aria-current] { border-color: currentColor; color: var(--fg); font-weight: 700; text-decoration: none; }
+
+/* Home page head: name and line, with a small portrait */
+main > header { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 1.6rem; }
+main > header hgroup { flex: 1 1 18rem; }
+main > header img { width: 6.5rem; filter: grayscale(1); }
+
+/* Label and value rows: contact, project facts, resume skills */
+dl > div { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: .4rem 0; border-top: 1px solid var(--rule); }
+dl > div > dt { flex: 0 0 8.5rem; }
+dl > div > dd { flex: 1 1 12rem; min-width: 0; }
+dd { margin: 0; }
+dl > dd { margin-bottom: .8rem; }
+
+/* Reference lists and link rows */
+#publications ul, #talks-and-theses ul, article > header ul { padding: 0; list-style: none; }
+#publications li, #talks-and-theses li { margin-bottom: .8rem; padding-left: 1.6rem; text-indent: -1.6rem; }
+article > header ul, .hero-actions { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
+
+/* Resume roles: title, place, dates */
+section > header { margin-top: 1.6rem; }
+section > header > * { margin: 0; }
+section > header + ul { margin-top: .4rem; }
+
+/* Project text: no figure is wider than the page; wide ones may leave the column */
+img { display: block; max-width: 100%; height: auto; }
+figure, .era-note { margin: 1.6rem 0; }
+figcaption { max-width: 34rem; margin: .4rem auto 0; }
+figcaption span { display: block; }
+.figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 1rem; }
+.project-figure--wide { --w: max(100%, min(54rem, 100vw - 4rem)); width: var(--w); margin-inline: calc((100% - var(--w)) / 2); }
+.project-figure--compact img { max-width: min(100%, 22rem); }
+.era-note { padding: .6rem 1rem; border: 1px solid var(--rule); }
+
+@media print {
+  :root { --bg: #fff; --fg: #000; --dim: #444; --rule: #999; --link: #000; --seen: #000; font-size: 11pt; }
+  body { max-width: none; padding: 0; }
+  body > a, .era-switch { display: none; }
+  main a[href^="http"]::after { content: " <" attr(href) ">"; font-size: .8em; }
+}
