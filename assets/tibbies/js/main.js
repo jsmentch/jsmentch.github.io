@@ -1,0 +1,130 @@
+/* Little Lions: boot and main loop. */
+(function () {
+  "use strict";
+  var TB = window.TB;
+  var SHEETS = ["tibbie", "terrain", "nature", "structures", "items", "ui", "font", "chars", "delve", "delve2"];
+
+  var canvas = document.getElementById("tb-canvas");
+  var loading = document.getElementById("tb-loading");
+  var base = (canvas.getAttribute("data-base") || "/assets/tibbies/") + "img/";
+  var bust = canvas.getAttribute("data-v") || "";
+
+  TB.initView(canvas);
+  TB.initInput(canvas);
+  TB.store.load();
+
+  var last = 0, acc = 0;
+  function frame(dt) {
+    var ctx = TB.view.ctx;
+    TB.ui.beginFrame();
+    if (TB.scene) {
+      if (TB.scene.update) TB.scene.update(dt);
+      TB.ui.update(dt);
+      ctx.imageSmoothingEnabled = false;
+      if (TB.scene.draw) TB.scene.draw(ctx);
+      TB.ui.draw(ctx);
+    }
+    TB.input.endFrame();
+  }
+  function loop(ts) {
+    var dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    last = ts;
+    try { frame(dt); } catch (e) {
+      acc++;
+      if (acc < 5) console.error("[tibbies] frame error", e);
+    }
+    window.requestAnimationFrame(loop);
+  }
+
+  // test hooks: the loop does not run in a hidden tab, so tests step it by hand
+  TB.debug = {
+    step: function (n, dt) { for (var i = 0; i < (n || 1); i++) frame(dt || 1 / 60); return TB.scene === TB.play ? "play" : TB.scene === TB.title ? "title" : "other"; },
+    key: function (action) { TB.input.press(action); frame(1 / 60); },
+    tap: function (x, y) { TB.input.taps.push({ x: x, y: y }); frame(1 / 60); },
+    give: function (id, n) { TB.inv.add(id, n || 1); },
+    warp: function (tx, ty) { TB.player.x = tx * 16 + 8; TB.player.y = ty * 16 + 11; TB.trailReset(TB.player.x, TB.player.y); TB.play.cam.x = TB.player.x - TB.view.w / 2; TB.play.cam.y = TB.player.y - TB.view.h / 2; },
+    join: function (id) { var d = TB.play.dogs[id]; if (d && d.wild) { d.wild = false; d.hidden = false; TB.game.befriend(d); } },
+    joinAll: function (n) { (TB.data.roster || []).slice(0, n || 99).forEach(function (r) { TB.debug.join(r.id); }); },
+    hour: function (h) { TB.state.clock = h * 60; },
+    // stand next to a dog, person or tile and face it
+    near: function (who) {
+      var t = typeof who === "string" ? (TB.play.dogs[who] || TB.play.people.filter(function (p) { return p.id === who; })[0]) : who;
+      if (!t) return "no such target";
+      var tx = Math.floor(t.x / 16), ty = Math.floor(t.y / 16), opts = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+      for (var i = 0; i < opts.length; i++) {
+        var x = tx + opts[i][0], y = ty + opts[i][1];
+        if (!TB.world.isSolid(x, y)) { TB.debug.warp(x, y); TB.player.dir = ["up", "down", "left", "right"][i]; frame(1 / 60); frame(1 / 60); return TB.play.target ? TB.play.target.label : "no target"; }
+      }
+      return "no free tile";
+    },
+    // describe what is on top of the UI stack
+    ui: function () {
+      var t = TB.ui.top();
+      if (!t) return null;
+      if (t.kind === "dialogue") return { kind: "dialogue", who: t.who && t.who.name, line: t.lines[t.i], left: t.lines.length - t.i - 1 };
+      if (t.kind === "menu") { var items = typeof t.cfg.items === "function" ? t.cfg.items() : t.cfg.items; return { kind: "menu", title: t.cfg.title, sel: t.sel, items: items.map(function (it) { return (it.disabled ? "(x) " : "") + it.label + (it.right ? " | " + it.right : ""); }) }; }
+      return { kind: t.kind };
+    },
+    // read through dialogue until a menu or nothing is left; returns the lines seen
+    skip: function (max) {
+      var seen = [];
+      for (var i = 0; i < (max || 60); i++) {
+        var t = TB.ui.top();
+        if (!t || t.kind !== "dialogue") { frame(1 / 60); t = TB.ui.top(); if (!t || t.kind !== "dialogue") break; }
+        if (seen[seen.length - 1] !== t.lines[t.i]) seen.push((t.who ? t.who.name + ": " : "") + t.lines[t.i]);
+        TB.input.press("confirm"); frame(1 / 60);
+        var t2 = TB.ui.top();
+        if (t2 === t && t2.lines[t2.i] === seen[seen.length - 1].replace(/^[^:]*: /, "")) { TB.input.press("confirm"); frame(1 / 60); }
+        for (var k = 0; k < 4; k++) frame(1 / 60);
+      }
+      return seen;
+    },
+    // choose a menu item by (part of) its label
+    pick: function (label) {
+      var t = TB.ui.top();
+      if (!t || t.kind !== "menu") return "no menu";
+      var items = typeof t.cfg.items === "function" ? t.cfg.items() : t.cfg.items;
+      for (var i = 0; i < items.length; i++) if (items[i].label.toLowerCase().indexOf(label.toLowerCase()) >= 0) { t.sel = i; TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return items[i].label; }
+      return "no item " + label;
+    },
+    talk: function (who) { var l = TB.debug.near(who); TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return l; },
+    errors: [],
+  };
+  window.addEventListener("error", function (e) { TB.debug.errors.push(String(e.message) + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno); });
+
+  // A tab that was only hidden (another app on a phone, another tab on a laptop) never reloads, so
+  // the valley scene never gets to pay the "while you were away" biscuits. Pay them on the way back.
+  // The save made when the tab was hidden stamped lastSeen; the write below stamps it again, so the
+  // same stretch of time is never paid twice.
+  var hiddenAt = 0;
+  function welcomeBack() {
+    var st = TB.state, since = hiddenAt;
+    hiddenAt = 0;
+    if (TB.scene !== TB.play || !st || !st.started || !st.flags.intro || TB.play.cutscene) return;
+    // a frame (and its autosave) that slipped in ahead of this event must not swallow the absence
+    if (since && st.lastSeen > since) st.lastSeen = since;
+    var away = TB.game.awayEarnings();
+    if (!(away.earned > 0 && away.mins > 2)) return; // same threshold as the valley's own greeting
+    st.biscuits += away.earned;
+    var span = away.mins >= 90 ? Math.round(away.mins / 60) + " hours" : Math.max(1, Math.round(away.mins)) + " minutes";
+    TB.toast("While you were away (" + span + "), the lookouts earned " + away.earned + " biscuits." + (away.capped ? " Then they fell asleep." : ""), "ui/i_biscuit", 7);
+    TB.store.write();
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { if (TB.scene === TB.play) { TB.play.save(); hiddenAt = Date.now(); } }
+    else welcomeBack();
+  });
+  window.addEventListener("pagehide", function () { if (TB.scene === TB.play) TB.play.save(); });
+  // a page brought back whole from the back/forward cache
+  window.addEventListener("pageshow", function (e) { if (e && e.persisted) welcomeBack(); });
+
+  TB.loadSheets(base, SHEETS, bust, function (p) {
+    if (loading) loading.textContent = "Fetching the pack… " + Math.round(p * 100) + "%";
+  }).then(function () {
+    if (loading) loading.parentNode.removeChild(loading);
+    if (TB.audio && TB.audio.init) TB.audio.init();
+    TB.ready = true;
+    TB.setScene(TB.title);
+    window.requestAnimationFrame(loop);
+  });
+})();

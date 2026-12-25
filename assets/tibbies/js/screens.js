@@ -1,0 +1,543 @@
+/* Little Lions: menus and full screens. Pause menu, Pack Book, bag, to-do, postcard, dedication, title. */
+(function () {
+  "use strict";
+  var TB = window.TB;
+  var D = TB.data;
+  var game = TB.game, view = TB.view, ui = TB.ui, input = TB.input;
+  var screens = (TB.screens = {});
+
+  // ---------------------------------------------------------------- pause
+  screens.pause = function () {
+    var st = TB.state;
+    TB.sfx("select");
+    TB.menu({
+      title: "Little Lions", width: 150, desc: false,
+      titleRight: function () { return "Day " + st.day; },
+      items: function () {
+        return [
+          { label: "Pack Book", icon: "items/book", onPick: screens.book },
+          { label: "Bag", icon: "items/bone", onPick: screens.bag },
+          { label: "To do", icon: "items/map", onPick: screens.todo },
+          { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
+          { label: "Sound: " + (st.settings.sound ? "on" : "off"), icon: "items/bell", keep: true, onPick: function () { st.settings.sound = !st.settings.sound; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
+          { label: "Music: " + (st.settings.music ? "on" : "off"), icon: "items/note", keep: true, onPick: function () { st.settings.music = !st.settings.music; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
+          { label: "How to play", icon: "items/bubble_question", onPick: screens.help },
+          { label: "Save and quit", icon: "items/key", onPick: function () { TB.play.save(); TB.setScene(TB.title); } },
+        ];
+      },
+    });
+  };
+
+  screens.help = function () {
+    var lines = input.touch
+      ? ["Drag anywhere to walk. Tap a thing to walk to it and use it.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones."]
+      : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones."];
+    TB.say(lines);
+  };
+
+  // ---------------------------------------------------------------- to do
+  screens.todo = function () {
+    var items = game.todo().map(function (t) { return { label: t, disabled: false, keep: true }; });
+    var tip = D.script && D.script.tips ? TB.pick(D.script.tips) : null;
+    var lines = game.todo();
+    var m = {
+      kind: "todo", scroll: 0, max: 0,
+      scrollBy: function (d) { var to = TB.clamp(m.scroll + d, 0, m.max); if (to === m.scroll) return false; m.scroll = to; return true; },
+      update: function () {
+        if (input.pressed("down") && m.scroll < m.max) { m.scroll++; TB.sfx("move"); }
+        if (input.pressed("up") && m.scroll > 0) { m.scroll--; TB.sfx("move"); }
+        if (input.pressed("confirm") || input.pressed("cancel") || input.pressed("menu")) { input.consume("confirm"); ui.pop(m); }
+      },
+      tapOutside: function () { ui.pop(m); },
+      draw: function (ctx) {
+        var w = Math.min(view.w - 8, 260), wrapped;
+        function wrapAll(tw) { var out = []; lines.forEach(function (l) { TB.wrap(l, tw).forEach(function (s, i) { out.push({ s: s, first: i === 0 }); }); }); return out; }
+        var tipLines = tip ? TB.wrap("Tip: " + tip, w - 20) : [];
+        var maxRows = Math.max(3, Math.floor((view.h - 50 - tipLines.length * 10) / 10));
+        wrapped = wrapAll(w - 30);
+        // a list longer than the screen scrolls (arrow keys, or the arrows on the right) instead of losing its tail
+        var tooLong = wrapped.length > maxRows;
+        if (tooLong) wrapped = wrapAll(w - 42);
+        m.max = tooLong ? wrapped.length - maxRows : 0;
+        if (m.scroll > m.max) m.scroll = m.max;
+        if (tooLong) wrapped = wrapped.slice(m.scroll, m.scroll + maxRows);
+        var h = 28 + wrapped.length * 10 + (tipLines.length ? tipLines.length * 10 + 8 : 0);
+        var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2);
+        TB.box(ctx, "ui/panel", x, y, w, h);
+        TB.text(ctx, "To do", x + 9, y + 5, { font: "b" });
+        TB.text(ctx, "Pack " + TB.packSize() + " / " + TB.TOTAL, x + w - 9, y + 7, { align: "right", color: TB.COL.inkSoft });
+        wrapped.forEach(function (r, i) {
+          if (r.first) TB.spr(ctx, "ui/i_paw", x + 9, y + 21 + i * 10, { tl: true });
+          TB.text(ctx, r.s, x + 20, y + 21 + i * 10);
+        });
+        tipLines.forEach(function (s, i) { TB.text(ctx, s, x + 10, y + 26 + wrapped.length * 10 + i * 10, { color: TB.COL.inkSoft }); });
+        ui.hot(x, y, w, h, function () { ui.pop(m); });
+        if (ui.scrollZone && m.max > 0) ui.scrollZone(x, y, w, h, 10, m.scrollBy);
+        if (m.scroll > 0) {
+          TB.spr(ctx, "ui/i_arrow_u", x + w - 17, y + 21, { tl: true });
+          ui.hot(x + w - 28, y + 17, 24, 20, function () { if (m.scrollBy(1 - maxRows)) TB.sfx("move"); });
+        }
+        if (m.scroll < m.max) {
+          var ay = y + 21 + maxRows * 10 - 9;
+          TB.spr(ctx, "ui/i_arrow_d", x + w - 17, ay, { tl: true });
+          ui.hot(x + w - 28, ay - 9, 24, 20, function () { if (m.scrollBy(maxRows - 1)) TB.sfx("move"); });
+        }
+      },
+    };
+    void items;
+    ui.push(m);
+  };
+
+  // ---------------------------------------------------------------- bag
+  screens.bag = function () {
+    var st = TB.state;
+    TB.menu({
+      title: "Bag", width: 190, titleRight: function () { return st.biscuits + " biscuits"; },
+      items: function () {
+        var ids = TB.inv.list().filter(function (id) { return D.items[id]; });
+        if (!ids.length) return [{ label: "Empty", desc: "Sniff around. Something is always buried.", disabled: true }];
+        return ids.map(function (id) {
+          var item = D.items[id];
+          return { label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id), desc: item.desc, keep: true, onPick: function () { itemActions(id); } };
+        });
+      },
+    });
+  };
+
+  function nearestPackDog() {
+    var pl = TB.player, best = null, bd = 40;
+    Object.keys(TB.play.dogs).forEach(function (id) {
+      var d = TB.play.dogs[id];
+      if (d.wild || d.hidden || id === "francois") return;
+      var dist = TB.dist(d.x, d.y, pl.x, pl.y);
+      if (dist < bd) { bd = dist; best = d; }
+    });
+    return best;
+  }
+
+  function itemActions(id) {
+    var item = D.items[id], st = TB.state, acts = [];
+    if (id === "flower" && TB.inv.count("flower") >= 3) acts.push({ label: "Weave a flower crown (3 flowers)", onPick: function () { game.weaveCrown(); } });
+    if (id === "flower_crown") acts.push({ label: st.flags.wearing === "crown" ? "Take it off" : "Wear it", onPick: function () { game.wear("crown"); } });
+    if (id === "headphones") acts.push({ label: st.flags.wearing === "headphones" ? "Take them off" : "Wear them", onPick: function () { game.wear("headphones"); } });
+    if (item.decor) acts.push({ label: "Place it in front of you", onPick: function () { ui.clear(); TB.play.placeDecor(id); } });
+    if (item.kind === "food" || item.kind === "crop" || item.kind === "toy") {
+      var dog = nearestPackDog();
+      if (dog) acts.push({ label: "Share with " + dog.name, onPick: function () { ui.clear(); game.giveTreat(dog, id); } });
+      if (item.kind !== "toy") acts.push({ label: "Eat it", onPick: function () { TB.inv.take(id); TB.player.say("bubble_heart", 1.5); TB.sfx("heart"); } });
+    }
+    if (!acts.length) { TB.sfx("nope"); return; }
+    acts.push({ label: "Never mind" });
+    TB.menu({ title: item.name, desc: false, width: 180, items: acts });
+  }
+
+  // ---------------------------------------------------------------- pack book
+  screens.book = function () {
+    var st = TB.state;
+    var entries = [TB.FRANCOIS].concat(D.roster || []);
+    var m = {
+      kind: "book", sel: 0, scroll: 0, rows: 1,
+      // move the list by d rows (the arrows, a dragging finger, the wheel); the selection is carried along so it stays in view
+      scrollBy: function (d) {
+        var to = TB.clamp(m.scroll + d, 0, Math.max(0, entries.length - m.rows));
+        if (to === m.scroll) return false;
+        m.scroll = to;
+        m.sel = TB.clamp(m.sel, to, to + m.rows - 1);
+        return true;
+      },
+      update: function () {
+        var n = entries.length;
+        if (input.pressed("down")) { m.sel = (m.sel + 1) % n; TB.sfx("move"); }
+        if (input.pressed("up")) { m.sel = (m.sel + n - 1) % n; TB.sfx("move"); }
+        if (input.pressed("confirm")) { input.consume("confirm"); m.toggle(); }
+        if (input.pressed("cancel") || input.pressed("menu")) { input.consume("cancel"); TB.sfx("back"); ui.pop(m); }
+      },
+      known: function (def) { return def.id === "francois" || st.pack[def.id] ? 2 : st.met[def.id] ? 1 : 0; },
+      canWalk: function (def) { return def.id === "francois" ? false : !!st.pack[def.id]; },
+      toggle: function () {
+        var def = entries[m.sel];
+        if (!m.canWalk(def)) { TB.sfx("nope"); return; }
+        var i = st.followers.indexOf(def.id);
+        if (i >= 0) st.followers.splice(i, 1);
+        else if (st.followers.length >= 3) { TB.toast("Three is company. Ask someone to stay home first.", null, 2.5); TB.sfx("nope"); return; }
+        else st.followers.push(def.id);
+        TB.sfx("select");
+        game.assignRoles(true);
+      },
+      tapOutside: function () { ui.pop(m); },
+      draw: function (ctx) {
+        var wide = view.w >= 300;
+        var w = Math.min(view.w - 8, wide ? 310 : 240), h = Math.min(view.h - 8, wide ? 170 : 330);
+        var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2);
+        TB.box(ctx, "ui/panel", x, y, w, h);
+        ui.hot(x, y, w, h, function () {});   // a tap on the page itself (portrait, bio) is not a tap outside the book
+        TB.text(ctx, "Pack Book", x + 9, y + 5, { font: "b" });
+        TB.text(ctx, TB.packSize() + " / " + TB.TOTAL + " home", x + w - 22, y + 7, { align: "right", color: TB.COL.inkSoft });
+        TB.text(ctx, "×", x + w - 12, y + 6, { color: TB.COL.red, font: "b" });
+        ui.hot(x + w - 18, y + 2, 16, 16, function () { ui.pop(m); });
+        var listW = wide ? 100 : w - 28, rowH = 12;   // upright: a gutter on the right for the scroll arrows
+        var listH = wide ? h - 28 : Math.max(5, Math.min(10, Math.floor((h - 190) / rowH))) * rowH;   // upright: five to ten rows, whatever leaves the card its room
+        var rows = Math.floor(listH / rowH);
+        m.rows = rows;
+        if (m.sel < m.scroll) m.scroll = m.sel;
+        if (m.sel >= m.scroll + rows) m.scroll = m.sel - rows + 1;
+        var lx = x + 8, ly = y + 21;
+        // a finger dragged on the list, or the wheel, moves it (where the dialog manager offers that)
+        if (ui.scrollZone && entries.length > rows) ui.scrollZone(lx - 3, ly - 2, wide ? listW + 6 : w - 10, listH + 4, rowH, m.scrollBy);
+        for (var r = 0; r < rows && m.scroll + r < entries.length; r++) {
+          var i = m.scroll + r, def = entries[i], k = m.known(def), ry = ly + r * rowH;
+          if (i === m.sel) TB.hilite(ctx, lx - 3, ry - 2, listW + 4, rowH + 1);
+          var walking = st.followers.indexOf(def.id) >= 0;
+          TB.text(ctx, k ? def.name : "? ? ?", lx + 2, ry + 1, { color: k === 2 ? TB.COL.ink : TB.COL.dim });
+          if (k === 2) { if (walking) TB.spr(ctx, "ui/i_paw", lx + listW - 10, ry + 1, { tl: true }); }
+          else if (k === 1) TB.spr(ctx, "ui/i_heart_empty", lx + listW - 10, ry + 1, { tl: true });
+          // a tap selects; a tap on the first or last visible row also brings the next one into view, so touch can reach the whole list
+          (function (idx) {
+            ui.hot(lx - 3, ry - 2, listW + 4, rowH, function () {
+              if (m.sel === idx) { m.toggle(); return; }
+              m.sel = idx; TB.sfx("move");
+            });
+          })(i);
+        }
+        // the arrows turn a page. Upright they sit in the gutter, clear of the close button.
+        var ax = wide ? lx + listW - 2 : lx + listW + 3;
+        var auy = wide ? ly - 8 : ly, ady = wide ? ly + rows * rowH - 4 : ly + rows * rowH - 9;
+        if (m.scroll > 0) {
+          TB.spr(ctx, "ui/i_arrow_u", ax, auy, { tl: true });
+          ui.hot(ax - 10, wide ? auy - 4 : auy - 2, 22, wide ? 14 : 22, function () { if (m.scrollBy(1 - rows)) TB.sfx("move"); });
+        }
+        if (m.scroll + rows < entries.length) {
+          TB.spr(ctx, "ui/i_arrow_d", ax, ady, { tl: true });
+          ui.hot(ax - 10, wide ? ady - 3 : ady - 12, 22, wide ? 14 : 22, function () { if (m.scrollBy(rows - 1)) TB.sfx("move"); });
+        }
+        // detail card
+        var dx = wide ? x + 8 + listW + 8 : x + 8, dy = wide ? y + 21 : ly + listH + 6;
+        var dw = wide ? w - listW - 24 : w - 16, dh = y + h - dy - 8;
+        TB.box(ctx, "ui/panel_light", dx, dy, dw, dh);
+        var d = entries[m.sel], kn = m.known(d);
+        var zone = D.zoneNames[d.zone] || "the monastery";
+        if (!kn) {
+          TB.text(ctx, "Not met yet", dx + 8, dy + 7, { font: "b", color: TB.COL.inkSoft });
+          var hint = d.zone === "caves" ? "Lost somewhere in the Dream Caves." : "Lives somewhere in " + zone + ".";
+          TB.wrap(hint, dw - 16).forEach(function (s, i2) { TB.text(ctx, s, dx + 8, dy + 24 + i2 * 10, { color: TB.COL.inkSoft }); });
+          return;
+        }
+        TB.box(ctx, "ui/slot", dx + 6, dy + 6, 36, 36, 4);
+        TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age);
+        TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
+        var coat = (D.coats[d.coat] || {}).name || d.coat;
+        TB.text(ctx, d.id === "francois" ? "Gold · Head Lookout" : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
+        if (kn === 2 && d.id !== "francois") { var hearts = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, q < hearts ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
+        else if (d.trait) TB.text(ctx, d.trait, dx + 47, dy + 31, { color: TB.COL.inkSoft });
+        var cy = dy + 46, tw = dw - 16, lines = [];
+        function para(s, color) { TB.wrap(s, tw).forEach(function (l) { lines.push({ s: l, c: color }); }); }
+        if (d.id === "francois") {
+          para("Head Lookout. Likes green beans, cheese, turkey, walks, outdoor dining and ping pong. Dislikes hot-air balloons, thunder, fireworks and the vet. Executive producer.");
+          para(st.followers.indexOf("francois") >= 0 ? "Walking with you." : "Loves a walk. Ask him.", TB.COL.green);
+        } else if (kn === 1) {
+          para(d.bio || "");
+          para("Wants: " + game.wantText(d), TB.COL.goldDark);
+        } else {
+          para(d.bio || "");
+          var tal = D.talents[d.talent];
+          if (tal) para("Talent: " + tal.name + ". " + tal.desc, TB.COL.green);
+          if (d.powerName) para("In the caves: " + d.powerName + ".", TB.COL.blue);
+          if (d.fact) para(d.fact, TB.COL.inkSoft);
+        }
+        var maxL = Math.floor((dh - 46 - (m.canWalk(d) ? 20 : 4)) / 10);
+        for (var li = 0; li < lines.length && li < maxL; li++) TB.text(ctx, lines[li].s, dx + 8, cy + li * 10, { color: lines[li].c || TB.COL.ink });
+        if (m.canWalk(d)) {
+          var on = st.followers.indexOf(d.id) >= 0;
+          TB.button(ctx, on ? "Stay home" : "Walk with me", dx + 8, dy + dh - 21, dw - 16, m.toggle);
+        }
+      },
+    };
+    ui.push(m);
+  };
+
+  // ---------------------------------------------------------------- postcard
+  screens.postcard = function () {
+    var src = view.canvas, scale = 4;
+    var band = 14;
+    var c = document.createElement("canvas");
+    c.width = src.width * scale; c.height = (src.height + band) * scale;
+    var small = document.createElement("canvas");
+    small.width = src.width; small.height = src.height + band;
+    var g = small.getContext("2d");
+    // redraw the scene without the HUD
+    var busy = TB.play.cutscene;
+    TB.play.cutscene = true; ui.beginFrame();
+    TB.play.draw(g);
+    TB.play.cutscene = busy;
+    g.fillStyle = "#2b1d2a"; g.fillRect(0, src.height, src.width, band);
+    TB.text(g, "Little Lions", 5, src.height + 3, { color: TB.COL.gold });
+    // the caption has to share the band with the title: drop the address, then the name, when the view is narrow
+    var cap = TB.state.name + " · day " + TB.state.day, capRoom = src.width - TB.measure("Little Lions") - 18;
+    if (TB.measure(cap + " · jeffmentch.com/tibbies") <= capRoom) cap += " · jeffmentch.com/tibbies";
+    else if (TB.measure(cap) > capRoom) cap = "day " + TB.state.day;
+    TB.text(g, cap, src.width - 5, src.height + 3, { align: "right", color: TB.COL.cream });
+    var x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    x.drawImage(small, 0, 0, c.width, c.height);
+    try {
+      c.toBlob(function (blob) {
+        if (!blob) return;
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "little-lions-postcard.png";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        TB.toast("Postcard saved.", "items/camera", 2.5);
+        TB.sfx("select");
+      });
+    } catch (e) { TB.toast("Could not save a postcard here.", null, 2.5); }
+  };
+
+  // ---------------------------------------------------------------- the Sunset Watch
+  // The whole pack on the wall, seen from behind, watching the sun go down. The dedication fades in over it.
+  function mixHex(a, b, t) {
+    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    var r = Math.round(TB.lerp(pa >> 16, pb >> 16, t)), g = Math.round(TB.lerp((pa >> 8) & 255, (pb >> 8) & 255, t)), bl = Math.round(TB.lerp(pa & 255, pb & 255, t));
+    return "rgb(" + r + "," + g + "," + bl + ")";
+  }
+  var SKY_A = ["#5a6fb8", "#8a7fc0", "#c488b4", "#ee9a8c", "#f8b878", "#fcd890", "#fff0b8"];
+  var SKY_B = ["#1e1c44", "#2c2658", "#46306c", "#6c3c78", "#9c4c78", "#cc6c6c", "#f09a68"];
+
+  // One sprite as a flat silhouette on its own small canvas, recoloured in place when the colour changes.
+  // (TB.tinted keeps a recoloured copy of the whole sheet for every colour, and the sunset passes through hundreds.)
+  function silhouette(slot, key, color) {
+    var f = TB.frame(key);
+    if (!f) return null;
+    if (!slot.c) { slot.c = document.createElement("canvas"); slot.c.width = f.w; slot.c.height = f.h; slot.color = null; }
+    if (slot.color !== color) {
+      var x = slot.c.getContext("2d");
+      x.globalCompositeOperation = "source-over";
+      x.clearRect(0, 0, f.w, f.h);
+      x.drawImage(f.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = color;
+      x.fillRect(0, 0, f.w, f.h);
+      slot.color = color;
+    }
+    return slot.c;
+  }
+
+  screens.dedication = function (onDone) {
+    var lines = (D.script && D.script.dedication) || ["For François.", "He kept watch."];
+    var st = TB.state;
+    // who is on the wall: the pack, with François and you in the middle
+    var pack = (D.roster || []).filter(function (r) { return st.pack[r.id]; }).map(function (r) { return { coat: r.coat, markings: r.markings, pup: r.age === "pup" }; });
+    var left = pack.slice(0, Math.ceil(pack.length / 2)), right = pack.slice(Math.ceil(pack.length / 2));
+    var row = left.concat([{ coat: TB.FRANCOIS.coat, markings: TB.FRANCOIS.markings, fr: true }, { coat: st.coat, markings: st.markings, me: true }], right);
+    var stars = [];
+    var sr = TB.rng(77);
+    for (var i = 0; i < 46; i++) stars.push({ x: sr(), y: sr() * 0.5, k: sr() < 0.3 ? 1 : 0, tw: sr() * 6 });
+    var total = 3.5 + lines.length * 2.3;
+    var farSlot = {}, nearSlot = {};
+    var m = {
+      kind: "dedication", t: 0,
+      update: function (dt) { m.t += dt; if (m.t > total && (input.pressed("confirm") || input.pressed("cancel"))) { input.consume("confirm"); input.consume("cancel"); m.done(); } },
+      tapOutside: function () { if (m.t > total) m.done(); },
+      done: function () { if (m.gone) return; m.gone = true; ui.pop(m); if (onDone) onDone(); },
+      draw: function (ctx) {
+        var w = view.w, h = view.h, t = m.t;
+        var p = TB.clamp(t / 34, 0, 1);            // how far the sun has gone
+        var horizon = Math.round(h * 0.66);
+        // sky
+        var bh = Math.ceil(horizon / SKY_A.length);
+        for (var i = 0; i < SKY_A.length; i++) { ctx.fillStyle = mixHex(SKY_A[i], SKY_B[i], p); ctx.fillRect(0, i * bh, w, bh + 1); }
+        // stars come out
+        if (p > 0.25) stars.forEach(function (s) {
+          var a = TB.clamp((p - 0.25) * 2.2, 0, 1) * (0.55 + 0.45 * Math.sin(t * 1.3 + s.tw));
+          TB.spr(ctx, "chars/star_" + s.k, Math.round(s.x * w), Math.round(s.y * horizon), { tl: true, alpha: a });
+        });
+        // the sun, going down behind the far mountains
+        var cx = Math.round(w / 2);
+        var sy = Math.round(horizon - 58 + p * 62);
+        ctx.fillStyle = "rgba(255,236,170,0.16)"; ctx.beginPath(); ctx.arc(cx, sy - 12, 26, 0, 6.3); ctx.fill();
+        ctx.fillStyle = "rgba(255,236,170,0.2)"; ctx.beginPath(); ctx.arc(cx, sy - 12, 18, 0, 6.3); ctx.fill();
+        TB.spr(ctx, "chars/sun", cx, sy);
+        // mountains as dusk silhouettes
+        var far = silhouette(farSlot, "chars/mountain_far", mixHex("#7a5a98", "#2a2250", p)), near = silhouette(nearSlot, "chars/mountain_near", mixHex("#4c3a70", "#191430", p));
+        if (far) for (var mx = -40; mx < w; mx += 160) ctx.drawImage(far, mx, horizon - 64 + 14);
+        if (near) for (mx = -110; mx < w; mx += 160) ctx.drawImage(near, mx, horizon - 48 + 12);
+        ctx.fillStyle = mixHex("#3c3058", "#141026", p); ctx.fillRect(0, horizon + 10, w, h - horizon);
+        // the wall
+        var wy = horizon + 8;
+        for (var x = 0; x < w; x += 16) {
+          TB.spr(ctx, "structures/wall_top", x, wy, { tl: true });
+          TB.spr(ctx, "structures/wall_face_top", x, wy + 16, { tl: true });
+          for (var yy = wy + 32; yy < h; yy += 16) TB.spr(ctx, "structures/wall_face", x, yy, { tl: true });
+          TB.spr(ctx, "structures/wall_crenel", x, wy + 12, { tl: true });
+        }
+        // the lookouts, from behind
+        var n = row.length, perRow = Math.max(3, Math.floor((w - 12) / 13));
+        var rows = Math.ceil(n / perRow), per = Math.ceil(n / rows);
+        var key = TB.has("tibbie/sit_up") ? "tibbie/sit_up" : "tibbie/up_idle";
+        for (var r = 0; r < rows; r++) {
+          var seg = rows === 1 ? row : (r === 0 ? row.filter(function (d, j) { return j % 2 === 1 || d.fr || d.me; }) : row.filter(function (d, j) { return j % 2 === 0 && !d.fr && !d.me; }));
+          if (rows > 2) seg = row.slice(r * per, (r + 1) * per);
+          var gap = Math.min(15, (w - 14) / Math.max(1, seg.length));
+          var x0 = cx - (seg.length - 1) * gap / 2;
+          for (var j = 0; j < seg.length; j++) {
+            var d = seg[j], dx = Math.round(x0 + j * gap), dy = wy + 10 + r * 9;
+            var hop = d.fr || d.me ? 0 : (Math.sin(t * 0.7 + j * 1.9 + r) > 0.985 ? -1 : 0);
+            ctx.fillStyle = "rgba(28,20,32,0.3)"; ctx.fillRect(dx - 7, dy - 3, 14, 3);
+            var k2 = d.pup && TB.has("tibbie/pup_up_idle") ? "tibbie/pup_up_idle" : key;
+            TB.spr(ctx, k2, dx, dy + hop, { img: TB.coatImage(d.coat, d.markings) });
+          }
+        }
+        // dusk settles over everything
+        ctx.fillStyle = "rgba(60,30,80," + (0.1 + p * 0.3) + ")"; ctx.fillRect(0, horizon + 4, w, h - horizon);
+        ctx.fillStyle = "rgba(255,170,90," + 0.1 * (1 - p) + ")"; ctx.fillRect(0, 0, w, h);
+        // fade in from black
+        if (t < 2) { ctx.fillStyle = "rgba(20,12,24," + (1 - t / 2) + ")"; ctx.fillRect(0, 0, w, h); }
+        // the dedication
+        var y = Math.max(10, Math.round(h * 0.1));
+        lines.forEach(function (l, i) {
+          var la = TB.clamp((t - 3.5 - i * 2.3) / 1.6, 0, 1);
+          if (la <= 0) return;
+          var wl = TB.wrap(l, Math.min(w - 20, 250), i === 0 ? "b" : "f");
+          wl.forEach(function (s2) {
+            TB.text(ctx, s2, cx, y, { align: "center", font: i === 0 ? "b" : "f", color: i === 0 ? TB.COL.gold : TB.COL.cream, shadow: TB.COL.plum, alpha: la });
+            y += i === 0 ? 17 : 11;
+          });
+          y += 3;
+        });
+        if (t > total) {
+          TB.text(ctx, "@francois_xr", cx, h - 13, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: Math.min(0.8, (t - total) / 2) });
+          if (Math.floor(t * 1.4) % 2 === 0) TB.text(ctx, input.touch ? "tap" : "Enter", w - 6, h - 13, { align: "right", color: TB.COL.dim, alpha: 0.8 });
+        }
+        ui.hot(0, 0, w, h, function () { if (m.t > total) m.done(); });
+      },
+    };
+    ui.push(m);
+  };
+
+  // ---------------------------------------------------------------- title
+  var title = (TB.title = { t: 0, clouds: [], dogs: [] });
+
+  title.enter = function () {
+    title.t = 0;
+    // a valley that is still in memory counts, even when the browser refused to store it
+    title.hasSave = TB.store.exists() || !!(TB.state && TB.state.started);
+    title.clouds = [];
+    for (var i = 0; i < 5; i++) title.clouds.push({ x: Math.random() * 400, y: 8 + Math.random() * 50, v: 3 + Math.random() * 4, k: i % 2 });
+    if (TB.audio && TB.audio.music) TB.audio.music("title");
+    ui.clear();
+    title.menuOpen = false;
+  };
+
+  title.openMenu = function () {
+    if (title.menuOpen || ui.busy()) return;
+    title.menuOpen = true;
+    var items = [];
+    if (title.hasSave) items.push({ label: "Continue", onPick: function () { if (!TB.store.failed && TB.store.exists()) TB.store.load(); TB.setScene(TB.play); } });
+    items.push({ label: "New game", onPick: function () {
+      if (title.hasSave) TB.confirm("Start over? The old valley will be forgotten.", "Start over", "Keep it", function (yes) { title.menuOpen = false; if (yes) newGame(); });
+      else newGame();
+    } });
+    items.push({ label: "About", onPick: function () {
+      title.menuOpen = false;
+      TB.say(["Little Lions is a small game about Tibetan spaniels.", "It was made for François, a tibbie who kept watch over his people for many years.", "If you have ever loved one of these little lions, this is for you too."]);
+    } });
+    TB.menu({ desc: false, width: 110, y: Math.round(view.h * 0.62), items: items, noCancel: false, onCancel: function () { title.menuOpen = false; } });
+  };
+
+  function newGame() {
+    title.menuOpen = true;
+    TB.store.reset();
+    var st = TB.state;
+    var coats = D.coatIds;
+    var preview = { coat: "cream" };
+    var m = TB.menu({
+      title: "Your coat", width: 150, x: 8, noCancel: true, desc: false,
+      items: coats.map(function (id) {
+        return { label: D.coats[id].name, onPick: function () {
+          st.coat = id;
+          st.markings = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
+          TB.askName("What is your name, little lion?", "", function (name) {
+            st.name = name || "Pup";
+            st.started = true;
+            title.menuOpen = false;
+            TB.setScene(TB.play);
+          });
+        } };
+      }),
+    });
+    title.preview = function () { var id = coats[m.sel] || "cream"; preview.coat = id; return id; };
+    title.coatMenu = m;
+  }
+
+  title.exit = function () { title.preview = null; title.coatMenu = null; ui.clear(); };
+
+  title.update = function (dt) {
+    title.t += dt;
+    title.clouds.forEach(function (c) { c.x += c.v * dt; if (c.x > view.w + 60) { c.x = -60; c.y = 8 + Math.random() * 50; } });
+    if (!ui.busy() && title.t > 0.6) {
+      if (input.pressed("confirm") || input.taps.length) title.openMenu();
+    }
+  };
+
+  title.draw = function (ctx) {
+    var w = view.w, h = view.h, t = title.t;
+    // sky
+    var bands = ["#6cb6e8", "#84c4ee", "#a0d2f2", "#bfe0f5", "#dcecf4", "#f6ecd8"];
+    var bh = Math.ceil((h * 0.62) / bands.length);
+    for (var i = 0; i < bands.length; i++) { ctx.fillStyle = bands[i]; ctx.fillRect(0, i * bh, w, bh + 1); }
+    TB.spr(ctx, "chars/sun", w - 40, 34);
+    // mountains
+    var horizon = Math.round(h * 0.62);
+    for (var mx = -((t * 1.2) % 160); mx < w; mx += 160) TB.spr(ctx, "chars/mountain_far", mx, horizon - 64 + 12, { tl: true });
+    title.clouds.forEach(function (c) { TB.spr(ctx, "chars/cloud_" + c.k, Math.round(c.x), Math.round(c.y), { tl: true }); });
+    for (mx = -((t * 3) % 160); mx < w; mx += 160) TB.spr(ctx, "chars/mountain_near", mx, horizon - 48 + 8, { tl: true });
+    // the wall
+    ctx.fillStyle = "#5fb04a"; ctx.fillRect(0, horizon, w, h - horizon);
+    var wy = horizon + 6;
+    for (var x = 0; x < w; x += 16) {
+      TB.spr(ctx, "structures/wall_top", x, wy, { tl: true });
+      TB.spr(ctx, "structures/wall_face_top", x, wy + 16, { tl: true });
+      for (var yy = wy + 32; yy < h; yy += 16) TB.spr(ctx, "structures/wall_face", x, yy, { tl: true });
+      TB.spr(ctx, "structures/wall_crenel", x, wy + 12, { tl: true });
+    }
+    // lookouts on the wall: François and friends
+    var coats = [[TB.FRANCOIS.coat, TB.FRANCOIS.markings], ["black", { bib: true }], ["cream", { bib: true }], ["parti", { mask: true }], ["sable", { mask: true, bib: true }], ["white", {}], ["blacktan", { socks: true }], ["gold", { mask: true, socks: true, bib: true }], ["red", { mask: true, bib: true }]];
+    var n = Math.min(coats.length, Math.floor(w / 34));
+    var cx = Math.round(w / 2);
+    for (i = 0; i < n; i++) {
+      var off = (i === 0 ? 0 : Math.ceil(i / 2) * 30 * (i % 2 ? -1 : 1));
+      var key = i === 0 ? "tibbie/sit_down" : (Math.floor(t * 0.5 + i) % 5 === 0 && TB.has("tibbie/sit_down_wag_0") ? "tibbie/sit_down_wag_" + (Math.floor(t * 6) % 2) : "tibbie/sit_down");
+      ctx.fillStyle = "rgba(28,20,32,0.25)"; ctx.fillRect(cx + off - 7, wy + 9, 14, 3);
+      TB.spr(ctx, key, cx + off, wy + 12, { img: TB.coatImage(coats[i][0], coats[i][1]) });
+    }
+    // logo
+    var ly = Math.round(h * 0.1 + Math.sin(t * 1.2) * 2);
+    if (TB.has("ui/logo")) TB.spr(ctx, "ui/logo", cx - 88, ly, { tl: true });
+    else TB.text(ctx, "LITTLE LIONS", cx, ly + 20, { font: "b", align: "center", color: TB.COL.gold, shadow: "#7a2530" });
+    if (TB.has("ui/logo_sub")) TB.spr(ctx, "ui/logo_sub", cx - 60, ly + 66, { tl: true });
+    else TB.text(ctx, "a Tibetan spaniel game", cx, ly + 66, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    if (!ui.busy() && Math.floor(t * 1.6) % 2 === 0) TB.text(ctx, input.touch ? "Tap to begin" : "Press Enter or click", cx, Math.round(h * 0.62) - 14, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    TB.text(ctx, "for François", w - 5, h - 12, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
+    // coat preview while choosing
+    if (title.preview && ui.busy() && ui.top() && ui.top().kind === "menu") {
+      var id = title.preview();
+      var mk = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
+      var px = Math.min(w - 50, 8 + 150 + Math.round((w - 158) / 2)), py = Math.round(h / 2) - 30;
+      var cm = title.coatMenu && title.coatMenu.cfg;
+      if (cm) { cm.y = undefined; cm.maxRows = undefined; }
+      if (w < 250) {   // narrow phone: the menu would cover it there, so it goes above the menu
+        var mh = 26 + 14 * Math.min(D.coatIds.length, Math.max(3, Math.floor((h - 42) / 14)));
+        var room = h - 8 - (84 + mh);   // lowest the pair can start and still fit
+        px = Math.round(w / 2);
+        if (cm && room < 4) { cm.maxRows = Math.max(3, Math.floor((h - 122) / 14)); mh = 26 + 14 * Math.min(D.coatIds.length, cm.maxRows); room = h - 8 - (84 + mh); }   // short and narrow: the menu gives up rows
+        if (cm && room >= 4) { py = Math.min(room, Math.round(h * 0.1) + 84) + 8; cm.y = py + 76; }   // under the logo when there is room
+        else py = Math.max(12, Math.round((h - mh) / 2) - 78);
+      }
+      TB.box(ctx, "ui/panel", px - 30, py - 8, 60, 78);
+      TB.drawPortrait(ctx, id, mk, px - 16, py, "happy");
+      var fr = "tibbie/side_walk_" + (Math.floor(t * 8) % 4);
+      TB.spr(ctx, TB.has(fr) ? fr : "tibbie/side_idle", px, py + 60, { img: TB.coatImage(id, mk) });
+    }
+    if (!ui.busy()) ui.hot(0, 0, w, h, function () { title.openMenu(); });
+  };
+})();

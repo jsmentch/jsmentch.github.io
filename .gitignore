@@ -9,3 +9,7 @@ _site
 
 # Agent / local tooling
 .tmp-pydeps
+
+# Little Lions art previews
+tools/tibbies/_preview/
+__pycache__/

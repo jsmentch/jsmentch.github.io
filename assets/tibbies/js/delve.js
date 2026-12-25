@@ -1,0 +1,2656 @@
+/* Little Lions: the Dream Caves. An action mode under the monastery: you and up to three pack tibbies
+   go down floor by floor and shoo away swarms of Jitters (bad dreams of things dogs hate). Attacks are
+   automatic; you move, and you have one Big Bark. Nobody is hurt: Jitters pop into stars, and a tibbie
+   who runs out of courage wakes up in bed.
+   TB.delve.start({party: [rosterIds], onExit: function (result) {}}) runs it. */
+(function () {
+  "use strict";
+  var TB = window.TB;
+  var view = TB.view, input = TB.input, ui = TB.ui;
+  var clamp = TB.clamp;
+
+  var T = 16, AW = 40, AH = 28, PW = AW * T, PH = AH * T;   // the arena, in tiles and pixels
+  var CS = 24, GW = Math.ceil(PW / CS), GH = Math.ceil(PH / CS); // spatial grid
+  var MAXE = 300;
+  var TAU = Math.PI * 2;
+  // where a ground point may stand
+  var X0 = T + 5, X1 = PW - T - 5, Y0 = 2 * T + 4, Y1 = PH - T - 2;
+
+  var delve = (TB.delve = { autopilot: null, autoPick: null });
+  var R = null; // the current run
+
+  var gHead = new Int16Array(GW * GH), gNext = new Int16Array(MAXE), gCount = new Uint8Array(GW * GH);
+  gHead.fill(-1); // an unbuilt grid must read as empty, never as a chain of zeroes
+  var Q = new Array(MAXE), Qn = 0;     // result of the last queryCircle
+  var O = { flip: false, img: null, alpha: null, tl: false }; // reused sprite options
+  var tmpX = 0, tmpY = 0;
+
+  function rnd() { return Math.random(); }
+  function rr(a, b) { return a + Math.random() * (b - a); }
+  function sfx(name, pitch, vol) { TB.sfx(name, { pitch: pitch || 1, vol: vol === undefined ? 1 : vol }); }
+  function music(name) { if (TB.audio && TB.audio.music) { try { TB.audio.music(name); } catch (e) {} } }
+
+  // ---------------------------------------------------------------- charms and stats
+  var CHARMS = {
+    charm_bell: { name: "Bell charm", desc: "A bigger bark." },
+    charm_lion: { name: "Lion charm", desc: "One more heart at levels 2 and 4." },
+    charm_moon: { name: "Moon charm", desc: "More from every courage mote." },
+    charm_sun: { name: "Sun charm", desc: "Everything shoos a little harder." },
+    charm_snow: { name: "Snow charm", desc: "Jitters move slower." },
+    collar_red: { name: "Red collar", desc: "Quicker paws." },
+    collar_blue: { name: "Blue collar", desc: "Pick things up from further off." },
+    collar_gold: { name: "Gold collar", desc: "More biscuits." },
+  };
+  var CHARM_IDS = Object.keys(CHARMS);
+  var CHARM_MAX = 5;
+  function ch(id) { var c = TB.state.delve.charms; return (c && c[id]) || 0; }
+
+  function recalc() {
+    var s = R.s, u = R.up;
+    s.barkSize = 1 + 0.12 * u.bark + 0.05 * ch("charm_bell");
+    s.barkDmg = 9 + 2.5 * u.bark;
+    s.speed = 64 * (1 + 0.07 * u.paws + 0.03 * ch("collar_red"));
+    s.pickup = 26 * (1 + 0.3 * u.nose + 0.12 * ch("collar_blue"));
+    s.xp = 1 + 0.08 * ch("charm_moon");
+    s.dmg = 1 + 0.07 * ch("charm_sun");
+    s.slow = 1 - 0.04 * ch("charm_snow");
+    s.bisc = 1 + 0.1 * u.lucky + 0.06 * ch("collar_gold");
+    var lion = ch("charm_lion");
+    var mh = 2 * (5 + u.heart + (lion >= 2 ? 1 : 0) + (lion >= 4 ? 1 : 0));
+    if (mh > R.maxHp) R.hp += mh - R.maxHp; // a new heart arrives full
+    R.maxHp = mh;
+    if (R.hp > mh) R.hp = mh;
+  }
+
+  // the numbers that set how hard the caves are
+  var TUNE = {
+    xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
+    hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows per floor
+    spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows
+    capA: 18, capB: 12, capMax: 190,          // how many may be up at once
+    intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
+    waveEvery: 7, waveA: 6, waveB: 3,         // the big waves
+    chestHeal: 2,                             // half-hearts in every chest
+  };
+  delve.tune = TUNE;
+
+  function xpNeed(level) { var n = level - 1; return Math.floor(TUNE.xpA + TUNE.xpB * n + TUNE.xpC * n * n); }
+
+  // ---------------------------------------------------------------- floors
+  // floors 1-15 are caves, 16-20 the Waiting Room, then it all comes round again, tougher.
+  function themeFloor(f) { return ((f - 1) % 20) + 1; }
+  function isVet(f) { return themeFloor(f) >= 16; }
+  function isBoss(f) { return f % 5 === 0; }
+  function bossKind(f) { var t = themeFloor(f); return t === 5 ? "boss_balloon" : t === 10 ? "boss_vacuum" : t === 15 ? "boss_storm" : "boss_cone"; }
+  function hpMult(f) { var n = f - 1; return TUNE.hp * (1 + TUNE.hpA * n + TUNE.hpB * n * n); }
+  function quotaFor(f) { return 18 + 7 * f; }
+
+  // which Jitters walk a floor: [kind, weight, first cave floor]
+  var CAVE_POOL = [
+    ["spark", 10, 1], ["cracker", 4, 1], ["mini_balloon", 4, 2], ["squirrel", 2, 2], ["bathdrop", 4, 3],
+    ["doorbell", 1.5, 4], ["vacuum", 1.5, 6], ["cloud", 2.2, 7], ["mailbag", 2, 8],
+  ];
+  var VET_POOL = [["cone", 5, 16], ["pill", 4, 16], ["thermo", 4, 17], ["clipper", 4, 18], ["scale", 1.5, 19]];
+  var BOSS_ADDS = {
+    boss_balloon: [["spark", 5, 0], ["cracker", 1, 0]],
+    boss_vacuum: [["spark", 4, 0], ["bathdrop", 3, 0], ["doorbell", 1, 0]],
+    boss_storm: [["spark", 4, 0], ["cracker", 3, 0], ["squirrel", 1, 0]],
+    boss_cone: [["cone", 3, 0], ["pill", 3, 0]],
+  };
+
+  function buildPool(f) {
+    var t = themeFloor(f), loop = f > 20, src, out = [], total = 0, i;
+    if (isBoss(f)) src = BOSS_ADDS[bossKind(f)];
+    else src = t >= 16 ? VET_POOL : CAVE_POOL;
+    for (i = 0; i < src.length; i++) {
+      var k = src[i], w = k[1];
+      if (!loop && k[2] > t) continue;
+      if (k[2] === t && t > 1) w *= 2.2;          // the newcomer gets the floor
+      if (k[0] === "spark" && t > 4) w *= 0.6;
+      out.push({ kind: k[0], w: w });
+      total += w;
+    }
+    R.pool = out; R.poolTotal = total;
+  }
+  function rollKind() {
+    var r = rnd() * R.poolTotal, p = R.pool;
+    for (var i = 0; i < p.length; i++) { r -= p[i].w; if (r <= 0) return p[i].kind; }
+    return p[0].kind;
+  }
+
+  // ---------------------------------------------------------------- art
+  // The Waiting Room sheet may not be there: every key falls back to cave art.
+  function has2(name) { return !!TB.sheets.delve2 && TB.has("delve2/" + name); }
+  function art2(name, fallback) { return has2(name) ? "delve2/" + name : fallback; }
+
+  function resolveArt() {
+    Object.keys(KINDS).forEach(function (id) {
+      var k = KINDS[id], base = "delve/" + (k.spr || id);
+      if (k.vet && has2(k.vet + "_0")) base = "delve2/" + k.vet;
+      else if (k.vet) base = "delve/" + k.alt;
+      k.f0 = base + "_0"; k.f1 = base + "_1";
+      if (!TB.has(k.f1)) k.f1 = k.f0;
+      k.sheet = base.slice(0, base.indexOf("/"));
+      var f = TB.frame(k.f0);
+      k.h = f ? f.h : 16; k.w = f ? f.w : 16;
+      k.white = null;
+    });
+    var half = KINDS.pill;
+    half.h0 = art2("pill_half_0", half.f0); half.h1 = art2("pill_half_1", half.f1);
+  }
+  function whiteOf(k) {
+    if (k.white === null) { var img = null; try { img = TB.tinted(k.sheet, "#ffffff"); } catch (e) { img = null; } k.white = img || false; }
+    return k.white || null;
+  }
+
+  // late-load the second sheet if the boot list does not have it yet
+  var triedSheet2 = false;
+  function ensureSheet2() {
+    if (TB.sheets.delve2 || triedSheet2) return;
+    triedSheet2 = true;
+    try {
+      var c = view.canvas;
+      var base = ((c && c.getAttribute && c.getAttribute("data-base")) || "/assets/tibbies/") + "img/";
+      var bust = (c && c.getAttribute && c.getAttribute("data-v")) || "";
+      var p = TB.loadSheets(base, ["delve2"], bust);
+      if (p && p.then) p.then(function () { if (R && TB.sheets.delve2) { resolveArt(); if (R.map && isVet(R.floor)) renderMap(); } });
+    } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- the map
+  function solidAt(x, y) {
+    var tx = x >> 4, ty = (y - 1) >> 4;
+    if (tx < 0 || ty < 0 || tx >= AW || ty >= AH) return true;
+    return R.map[ty * AW + tx] !== 0;
+  }
+  function boxBlocked(x, y) {
+    return solidAt(x - 4, y - 3) || solidAt(x + 4, y - 3) || solidAt(x - 4, y) || solidAt(x + 4, y);
+  }
+
+  function buildMap() {
+    var f = R.floor, vet = isVet(f), boss = isBoss(f);
+    var rng = TB.rng(TB.hash("dream" + f) ^ R.seed);
+    var m = R.map, x, y, i;
+    for (y = 0; y < AH; y++) for (x = 0; x < AW; x++) m[y * AW + x] = (x === 0 || x === AW - 1 || y <= 1 || y === AH - 1) ? 1 : 0;
+    R.props.length = 0;
+    // pillars: a few blocks of rock, never near the middle where the pack arrives
+    var want = boss ? 4 : 5 + rng.int(3), tries = 0, placed = [];
+    while (placed.length < want && tries++ < 200) {
+      var w = boss ? 2 : 1 + rng.int(3), h = boss ? 2 : 2 + rng.int(2);
+      var px = 4 + rng.int(AW - 8 - w), py = 5 + rng.int(AH - 9 - h);
+      if (boss) { // four corners of a square, so a charge has something to run into
+        var q = placed.length;
+        px = q % 2 ? AW - 9 - w : 8; py = q < 2 ? 7 : AH - 8 - h;
+      }
+      if (Math.abs(px + w / 2 - AW / 2) < 6 && Math.abs(py + h / 2 - AH / 2) < 5) continue;
+      var ok = true;
+      for (i = 0; i < placed.length; i++) {
+        var o = placed[i];
+        if (px < o.x + o.w + 3 && px + w + 3 > o.x && py < o.y + o.h + 3 && py + h + 3 > o.y) { ok = false; break; }
+      }
+      if (!ok) continue;
+      placed.push({ x: px, y: py, w: w, h: h });
+      for (y = py; y < py + h; y++) for (x = px; x < px + w; x++) m[y * AW + x] = 1;
+    }
+    // floor tiles
+    var tiles = R.tiles;
+    var f0 = vet ? art2("vet_floor_0", "delve/floor_0") : "delve/floor_0";
+    var f1 = vet ? art2("vet_floor_1", "delve/floor_1") : "delve/floor_1";
+    var f2 = vet ? art2("vet_floor_2", "delve/floor_2") : "delve/floor_2";
+    var wf = vet ? art2("vet_wall_face", "delve/wall_face") : "delve/wall_face";
+    var wt = vet ? art2("vet_wall_top", "delve/wall_top") : "delve/wall_top";
+    for (y = 0; y < AH; y++) for (x = 0; x < AW; x++) {
+      var idx = y * AW + x, key;
+      if (m[idx]) key = (y + 1 < AH && !m[idx + AW]) ? wf : wt;
+      else {
+        var r = rng();
+        key = r < 0.55 ? f0 : r < 0.82 ? f1 : f2;
+        if (!vet && r > 0.955) key = r > 0.985 ? "delve/floor_crystal" : "delve/floor_moss";
+      }
+      tiles[idx] = key;
+    }
+    // dressing: things on the top wall, and a few solid things on the floor near the walls
+    for (x = 3; x < AW - 2; x += 5 + rng.int(3)) {
+      if (vet) { if (has2("vet_poster")) R.props.push({ dk: 2, key: "delve2/vet_poster", key2: null, x: x * T + 8, y: 2 * T - 1, back: true }); }
+      else R.props.push({ dk: 2, key: "delve/torch_0", key2: "delve/torch_1", x: x * T + 8, y: 2 * T, back: true });
+    }
+    var dress = vet ? ["vet_plant", "vet_plant", "vet_bench", "vet_scale_prop", "vet_cone"] : ["crystal", "stalagmite", "stalagmite", "crystal"];
+    var nd = boss ? 4 : 9;
+    for (i = 0, tries = 0; i < nd && tries < 120; tries++) {
+      var side = rng.int(4), tx, ty;
+      if (side === 0) { tx = 2 + rng.int(AW - 4); ty = 2; }
+      else if (side === 1) { tx = 2 + rng.int(AW - 4); ty = AH - 2; }
+      // (the side walls keep off rows 3 and AH-3: a thing there and one beside it on the top or bottom wall would seal the corner tile)
+      else if (side === 2) { tx = 1; ty = 4 + rng.int(AH - 7); }
+      else { tx = AW - 2; ty = 4 + rng.int(AH - 7); }
+      if (m[ty * AW + tx] || m[ty * AW + tx - 1] === 2 || m[ty * AW + tx + 1] === 2 || m[(ty - 1) * AW + tx] === 2 || m[(ty + 1) * AW + tx] === 2) continue;
+      var name = dress[rng.int(dress.length)], pk, pk2 = null;
+      if (vet) { if (!has2(name)) continue; pk = "delve2/" + name; }
+      else if (name === "crystal") { pk = "delve/crystal_0"; pk2 = "delve/crystal_1"; }
+      else pk = "delve/stalagmite";
+      var fr = TB.frame(pk), wide = fr && fr.w > 16;
+      if (wide && (tx + 1 >= AW - 1 || m[ty * AW + tx + 1])) continue;
+      m[ty * AW + tx] = 2;
+      if (wide) m[ty * AW + tx + 1] = 2;
+      R.props.push({ dk: 2, key: pk, key2: pk2, x: tx * T + (wide ? 16 : 8), y: ty * T + 15, back: false });
+      i++;
+    }
+    renderMap();
+  }
+
+  // paint the floor once; the frame loop then blits it
+  function renderMap() {
+    var c = R.mapCanvas;
+    try {
+      if (!c) { c = document.createElement("canvas"); c.width = PW; c.height = PH; }
+      var g = c.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      for (var y = 0; y < AH; y++) for (var x = 0; x < AW; x++) TB.spr(g, R.tiles[y * AW + x], x * T, y * T, { tl: true });
+      if (isVet(R.floor) && !has2("vet_floor_0")) { g.fillStyle = "rgba(196,240,222,0.42)"; g.fillRect(0, 0, PW, PH); }
+      R.mapCanvas = c;
+    } catch (e) { R.mapCanvas = null; }
+  }
+
+  // a free spot about `dist` from x,y (tmpX, tmpY)
+  function freeSpot(x, y, dist) {
+    for (var i = 0; i < 40; i++) {
+      var a = rnd() * TAU, d = dist * (i < 20 ? 1 : 0.6);
+      var nx = clamp(x + Math.cos(a) * d, X0 + 8, X1 - 8), ny = clamp(y + Math.sin(a) * d, Y0 + 10, Y1 - 6);
+      if (!boxBlocked(nx, ny) && !boxBlocked(nx, ny - 8) && TB.dist(nx, ny, x, y) > dist * 0.45) { tmpX = nx; tmpY = ny; return; }
+    }
+    tmpX = x; tmpY = y;
+  }
+
+  // ---------------------------------------------------------------- effects, floating text
+  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7;
+
+  function addFx(type, x, y, life, a, b, c, key) {
+    var fx = R.fx;
+    if (fx.length > 160) return;
+    var f = R.fxFree.pop() || {};
+    f.type = type; f.x = x; f.y = y; f.t = 0; f.life = life; f.a = a || 0; f.b = b || 0; f.c = c || 0; f.key = key || null;
+    fx.push(f);
+  }
+  function addText(str, x, y, color) {
+    var ts = R.texts;
+    if (ts.length > 24) ts.shift();
+    ts.push({ s: str, x: x, y: y, t: 0, c: color || TB.COL.cream });
+  }
+  function shake(n) { if (R.shake < n) R.shake = n; }
+  function popSfx() { if (R.time - R.popAt > 0.05) { R.popAt = R.time; sfx("pop", rr(0.9, 1.3), 0.5); } }
+
+  // ---------------------------------------------------------------- hazards and shots (the only things besides touch that cost courage)
+  function addHazard(x, y, r, wait, delay, track) {
+    if (R.haz.length > 60) return;
+    var h = R.hazFree.pop() || {};
+    h.x = clamp(x, X0, X1); h.y = clamp(y, Y0, Y1); h.r = r; h.wait = wait; h.delay = delay; h.t = 0; h.track = !!track;
+    R.haz.push(h);
+  }
+  function addShot(x, y, ux, uy, speed) {
+    if (R.shots.length > 50) return;
+    var s = R.shotFree.pop() || {};
+    s.x = x; s.y = y; s.vx = ux * speed; s.vy = uy * speed; s.t = 0;
+    R.shots.push(s);
+  }
+
+  function updateHazards(dt) {
+    var hz = R.haz, pl = R.pl;
+    for (var i = hz.length - 1; i >= 0; i--) {
+      var h = hz[i];
+      if (h.wait > 0) {
+        h.wait -= dt;
+        if (h.track) { h.x = clamp(pl.x, X0, X1); h.y = clamp(pl.y, Y0, Y1); }
+        continue;
+      }
+      h.t += dt;
+      if (h.t >= h.delay) {
+        addFx(FX_BOLT, h.x, h.y, 0.28);
+        if (R.time - R.thunderAt > 0.12) { R.thunderAt = R.time; sfx("thunder", rr(0.9, 1.2), 0.6); }
+        shake(2);
+        var dx = pl.x - h.x, dy = pl.y - h.y;
+        if (dx * dx + dy * dy < (h.r + 2) * (h.r + 2)) R.hurtQ = true;
+        R.hazFree.push(h);
+        hz[i] = hz[hz.length - 1]; hz.length--;
+      }
+    }
+  }
+
+  function updateShots(dt) {
+    var sh = R.shots, pl = R.pl;
+    for (var i = sh.length - 1; i >= 0; i--) {
+      var s = sh[i], gone = false;
+      s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      var dx = pl.x - s.x, dy = pl.y - 5 - s.y;
+      if (dx * dx + dy * dy < 30) { R.hurtQ = true; gone = true; }
+      else if (s.t > 5 || s.x < X0 - 4 || s.x > X1 + 4 || s.y < Y0 - 12 || s.y > Y1 + 4) gone = true;
+      if (gone) { addFx(FX_POP, s.x, s.y + 6, 0.2, 0, 0, 1); R.shotFree.push(s); sh[i] = sh[sh.length - 1]; sh.length--; }
+    }
+  }
+  function clearShots(x, y, r) {
+    var sh = R.shots;
+    for (var i = sh.length - 1; i >= 0; i--) {
+      var s = sh[i], dx = s.x - x, dy = s.y - y;
+      if (dx * dx + dy * dy < r * r) { addFx(FX_POP, s.x, s.y + 6, 0.2, 0, 0, 1); R.shotFree.push(s); sh[i] = sh[sh.length - 1]; sh.length--; }
+    }
+  }
+
+  // ---------------------------------------------------------------- the Jitters
+  function aiWalk(e, dt, ux, uy) { e.mx = ux * e.spd; e.my = uy * e.spd; }
+
+  function aiSpark(e, dt, ux, uy) {
+    var w = Math.sin(e.t * 6 + e.ph) * 0.9;
+    e.mx = (ux - uy * w) * e.spd; e.my = (uy + ux * w) * e.spd;
+    e.z = Math.abs(Math.sin(e.t * 9 + e.ph)) * 3;
+  }
+
+  function aiCracker(e, dt, ux, uy, d) {
+    if (e.state === 0) {
+      aiWalk(e, dt, ux, uy);
+      if (d < 34 && e.spawnT <= 0) { e.state = 1; e.st = 1.15; }
+      return;
+    }
+    e.mx = 0; e.my = 0; e.st -= dt;
+    if (e.st <= 0) {
+      e.dead = true;
+      addFx(FX_POP, e.x, e.y, 0.3);
+      popSfx(); shake(1.2);
+      for (var i = 0; i < 4; i++) {
+        var a = Math.PI / 4 + i * Math.PI / 2, s = spawnEnemy("spark", e.x + Math.cos(a) * 4, e.y + Math.sin(a) * 4);
+        if (s) { s.vx = Math.cos(a) * 150; s.vy = Math.sin(a) * 150; s.spawnT = 0.2; }
+      }
+    }
+  }
+
+  function aiBalloon(e, dt, ux, uy) { e.mx = ux * e.spd; e.my = uy * e.spd; }
+
+  function aiSquirrel(e, dt, ux, uy, d) {
+    if (e.state === 1) { // making off with a biscuit
+      e.mx = -ux * e.spd * 1.25; e.my = -uy * e.spd * 1.25;
+      e.st -= dt;
+      if (e.st <= 0 || d > R.fleeDist) { e.dead = true; addFx(FX_SPR, e.x, e.y - 4, 0.4, 0, 0, -10, "delve/snow_puff_0"); }
+      return;
+    }
+    var w = Math.sin(e.t * 7 + e.ph) > 0 ? 0.95 : -0.95;
+    e.mx = (ux - uy * w) * e.spd * 0.78; e.my = (uy + ux * w) * e.spd * 0.78;
+  }
+
+  function aiDoorbell(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 1) { e.mx = 0; e.my = 0; if (e.st <= 0) { e.state = 0; e.st = rr(4, 6); } return; }
+    if (d > 38) aiWalk(e, dt, ux, uy); else { e.mx = 0; e.my = 0; }
+    if (e.st <= 0 && d < 170 && e.spawnT <= 0) {
+      e.state = 1; e.st = 0.8;
+      addFx(FX_CIRC, e.x, e.y - 6, 0.5, 0, 70, 0, "#f2c040");
+      sfx("bell", rr(0.95, 1.1), 0.5);
+      var en = R.en;
+      for (var i = 0; i < en.length; i++) {
+        var o = en[i], dx = o.x - e.x, dy = o.y - e.y;
+        if (!o.k.boss && o !== e && dx * dx + dy * dy < 4900) o.haste = 3;
+      }
+    }
+  }
+
+  function pullPlayer(e, ux, uy, d, range, force) {
+    if (d < range && e.spawnT <= 0 && e.stun <= 0) { var f = force * (1 - (d / range) * 0.6); R.pullX -= ux * f; R.pullY -= uy * f; }
+  }
+  function aiVacuum(e, dt, ux, uy, d) { aiWalk(e, dt, ux, uy); pullPlayer(e, ux, uy, d, 95, 20); }
+
+  function aiCloud(e, dt, ux, uy, d) {
+    var s = e.spd, side = e.ph > Math.PI ? 1 : -1;
+    if (d > 86) { e.mx = ux * s; e.my = uy * s; }
+    else if (d < 56) { e.mx = -ux * s; e.my = -uy * s; }
+    else { e.mx = -uy * s * 0.6 * side; e.my = ux * s * 0.6 * side; }
+    e.st -= dt;
+    if (e.st <= 0 && d < 150 && e.spawnT <= 0) {
+      e.st = rr(3.2, 4.4);
+      var pl = R.pl;
+      addHazard(pl.x + pl.vx * 0.35, pl.y + pl.vy * 0.35, 11, 0, 0.95, false);
+      e.flash = 0.2;
+    }
+  }
+
+  function aiMailbag(e, dt, ux, uy, d) {
+    aiWalk(e, dt, ux, uy);
+    e.st -= dt;
+    if (e.st <= 0 && d < 140 && e.spawnT <= 0) { e.st = rr(2.6, 3.4); addShot(e.x, e.y - 8, ux, uy, 44); e.flash = 0.12; }
+  }
+
+  // the Waiting Room
+  function aiCone(e, dt, ux, uy) {
+    e.st -= dt;
+    if (e.state === 0) {
+      e.mx = 0; e.my = 0; e.z = 0;
+      if (e.st <= 0) { e.state = 1; e.st = 0.34; e.dx = ux; e.dy = uy; }
+    } else {
+      var s = e.spd * 2.4;
+      e.mx = e.dx * s; e.my = e.dy * s;
+      e.z = Math.sin(clamp(1 - e.st / 0.34, 0, 1) * Math.PI) * 5;
+      if (e.st <= 0) { e.state = 0; e.st = 0.3; }
+    }
+  }
+
+  function aiClipper(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 0) { aiWalk(e, dt, ux, uy); if (d < 66 && e.spawnT <= 0) { e.state = 1; e.st = 0.45; e.dx = ux; e.dy = uy; } }
+    else if (e.state === 1) { e.mx = 0; e.my = 0; if (e.st <= 0) { e.state = 2; e.st = 0.32; } }
+    else if (e.state === 2) { e.mx = e.dx * 175; e.my = e.dy * 175; if (e.st <= 0) { e.state = 3; e.st = 0.7; } }
+    else { e.mx = 0; e.my = 0; if (e.st <= 0) e.state = 0; }
+  }
+
+  function aiThermo(e, dt, ux, uy) {
+    e.st -= dt;
+    if (e.state === 0) { e.mx = 0; e.my = 0; e.dx = ux; e.dy = uy; if (e.st <= 0) { e.state = 1; e.st = 0.5; } }
+    else { e.mx = e.dx * 135; e.my = e.dy * 135; if (e.st <= 0) { e.state = 0; e.st = 0.65; } }
+  }
+
+  function aiScale(e, dt, ux, uy) {
+    var drag = 1 - 0.4 * dt;
+    e.dx = e.dx * drag + ux * 70 * dt; e.dy = e.dy * drag + uy * 70 * dt;
+    var v = Math.sqrt(e.dx * e.dx + e.dy * e.dy), max = e.spd * 1.7;
+    if (v > max) { e.dx *= max / v; e.dy *= max / v; }
+    e.mx = e.dx; e.my = e.dy;
+  }
+
+  function countKind(kind) {
+    var en = R.en, n = 0;
+    for (var i = 0; i < en.length; i++) if (en[i].kind === kind && !en[i].dead) n++;
+    return n;
+  }
+
+  // bosses
+  function aiBossBalloon(e, dt, ux, uy, d) {
+    e.mx = ux * e.spd; e.my = uy * e.spd;
+    if (e.spawnT > 0) return;
+    var low = e.hp < e.mhp / 2;
+    e.st -= dt;
+    if (e.st <= 0) {
+      e.st = low ? 3.3 : 4.5;
+      if (countKind("mini_balloon") < 12) {
+        var n = low ? 3 : 2;
+        for (var i = 0; i < n; i++) {
+          var a = rnd() * TAU, m = spawnEnemy("mini_balloon", e.x + Math.cos(a) * 14, e.y + Math.sin(a) * 10);
+          if (m) { m.vx = Math.cos(a) * 130; m.vy = Math.sin(a) * 130; m.spawnT = 0.25; }
+        }
+        e.flash = 0.15; popSfx();
+      }
+    }
+    e.b -= dt;
+    if (e.b <= 0) { // a gust of hot air: a shove, not a hit
+      e.b = 7.5;
+      addFx(FX_CIRC, e.x, e.y - 8, 0.6, 0, 90, 0, "#fff4dc");
+      sfx("boss", 1.3, 0.5);
+      if (d < 92) { R.pl.kx += ux * 230; R.pl.ky += uy * 230; }
+    }
+  }
+
+  function aiBossVacuum(e, dt, ux, uy, d) {
+    if (e.spawnT > 0) { e.mx = 0; e.my = 0; return; }
+    var low = e.hp < e.mhp / 2;
+    e.st -= dt;
+    if (e.state === 0) { // lines up
+      if (e.st > 0.45) { e.mx = ux * e.spd; e.my = uy * e.spd; e.dx = ux; e.dy = uy; } else { e.mx = 0; e.my = 0; }
+      pullPlayer(e, ux, uy, d, 130, 26);
+      if (e.st <= 0) { e.state = 1; e.st = 1.15; sfx("boss", 1, 0.7); }
+    } else if (e.state === 1) { // charges in a straight line
+      e.mx = e.dx * 180; e.my = e.dy * 180;
+      var fx = e.x + e.dx * 14, fy = e.y + e.dy * 14;
+      if (fx < X0 || fx > X1 || fy < Y0 || fy > Y1 || solidAt(fx, fy)) {
+        e.state = 2; e.st = 1.3; e.mx = 0; e.my = 0;
+        shake(4); sfx("thunder", 0.7, 0.6);
+        addFx(FX_POP, fx, fy, 0.3);
+      } else if (e.st <= 0) { e.state = 0; e.st = low ? 0.6 : 1.2; }
+    } else { // sees stars
+      e.mx = 0; e.my = 0;
+      if (e.st <= 0) { e.state = 0; e.st = low ? 0.7 : 1.3; }
+    }
+  }
+
+  function aiBossStorm(e, dt, ux, uy, d) {
+    var s = e.spd, side = Math.sin(e.t * 0.4) > 0 ? 1 : -1;
+    if (d > 110) { e.mx = ux * s; e.my = uy * s; }
+    else if (d < 70) { e.mx = -ux * s; e.my = -uy * s; }
+    else { e.mx = -uy * s * 0.7 * side; e.my = ux * s * 0.7 * side; }
+    if (e.spawnT > 0) return;
+    var low = e.hp < e.mhp / 2, pl = R.pl, i, a;
+    e.st -= dt;
+    if (e.st <= 0) {
+      e.st = low ? 2.7 : 3.5;
+      var pat = e.c++ % 3;
+      e.flash = 0.2; sfx("boss", 0.8, 0.6);
+      if (pat === 0) { for (i = 0; i < (low ? 7 : 5); i++) addHazard(pl.x, pl.y, 12, 0.42 * i, 0.8, true); }
+      else if (pat === 1) {
+        for (i = 0; i < 8; i++) { a = i * TAU / 8; addHazard(pl.x + Math.cos(a) * 44, pl.y + Math.sin(a) * 44, 11, 0, 1.0, false); }
+        addHazard(pl.x, pl.y, 12, 0.6, 0.9, false);
+      } else {
+        a = rnd() * Math.PI;
+        for (i = -4; i <= 4; i++) addHazard(pl.x + Math.cos(a) * i * 22, pl.y + Math.sin(a) * i * 22, 11, Math.abs(i) * 0.08, 1.0, false);
+      }
+    }
+    e.b -= dt;
+    if (e.b <= 0) {
+      e.b = 9;
+      if (countKind("cloud") < 3) { var m = spawnEnemy("cloud", e.x + rr(-20, 20), e.y + rr(-10, 20)); if (m) m.spawnT = 0.6; }
+    }
+  }
+
+  function aiBossCone(e, dt, ux, uy, d) {
+    if (e.spawnT > 0) { e.mx = 0; e.my = 0; return; }
+    var low = e.hp < e.mhp / 2;
+    e.st -= dt;
+    if (e.state === 0) { // shuffles after you
+      e.mx = ux * e.spd; e.my = uy * e.spd; e.z = 0;
+      if (e.st <= 0) {
+        var hop = Math.min(d + 8, 140);
+        e.state = 1; e.st = low ? 0.6 : 0.78;
+        e.dx = clamp(e.x + ux * hop, X0 + 12, X1 - 12); e.dy = clamp(e.y + uy * hop, Y0 + 10, Y1 - 4);
+      }
+    } else if (e.state === 1) { // crouches: the landing spot is marked
+      e.mx = 0; e.my = 0;
+      if (e.st <= 0) { e.state = 2; e.st = 0.6; e.a = e.x; e.b = e.y; }
+    } else { // the scoop
+      var k = clamp(1 - e.st / 0.6, 0, 1);
+      e.x = TB.lerp(e.a, e.dx, k); e.y = TB.lerp(e.b, e.dy, k);
+      e.mx = 0; e.my = 0; e.z = Math.sin(k * Math.PI) * 42;
+      if (e.st <= 0) {
+        e.z = 0; e.state = 0; e.st = low ? 0.7 : 1.15;
+        shake(4); sfx("thunder", 0.6, 0.6);
+        addFx(FX_CIRC, e.x, e.y - 2, 0.4, 0, 40, 0, "#fff4dc");
+        var pl = R.pl, dx = pl.x - e.x, dy = pl.y - e.y;
+        if (dx * dx + dy * dy < 26 * 26) R.hurtQ = true;
+        e.c++;
+        if (e.c % 2 === 0 && countKind("thermo") < 8) {
+          for (var i = 0; i < 2; i++) { var m = spawnEnemy("thermo", e.x + (i ? 18 : -18), e.y + 4); if (m) { m.spawnT = 0.4; m.st = 0.9; } }
+        }
+      }
+    }
+  }
+
+  // hp, speed, radius, courage motes, how much knockback it takes
+  var KINDS = {
+    spark:        { hp: 8, spd: 44, r: 4, xp: 1, kb: 1, cy: 5, fps: 8, ai: aiSpark },
+    cracker:      { hp: 26, spd: 30, r: 5, xp: 2, kb: 0.9, cy: 7, fps: 6, ai: aiCracker },
+    mini_balloon: { hp: 70, spd: 17, r: 6, xp: 3, kb: 0.5, cy: 12, fps: 2, float: true, hover: 3, ai: aiBalloon },
+    squirrel:     { hp: 20, spd: 62, r: 5, xp: 2, kb: 1, cy: 7, fps: 10, ai: aiSquirrel },
+    bathdrop:     { hp: 34, spd: 28, r: 5, xp: 2, kb: 0.9, cy: 7, fps: 4, split: true, ai: aiWalk },
+    doorbell:     { hp: 44, spd: 24, r: 5, xp: 3, kb: 0.8, cy: 7, fps: 5, ai: aiDoorbell, init: function (e) { e.st = rr(1.5, 4); } },
+    vacuum:       { hp: 170, spd: 15, r: 8, xp: 6, kb: 0.25, cy: 11, fps: 4, big: true, ai: aiVacuum },
+    cloud:        { hp: 56, spd: 26, r: 7, xp: 4, kb: 0.7, cy: 7, fps: 3, float: true, hover: 12, big: true, ai: aiCloud, init: function (e) { e.st = rr(1.5, 3.5); } },
+    mailbag:      { hp: 95, spd: 16, r: 6, xp: 5, kb: 0.5, cy: 11, fps: 4, ai: aiMailbag, init: function (e) { e.st = rr(1.5, 3); } },
+    cone:         { hp: 48, spd: 30, r: 5, xp: 3, kb: 0.8, cy: 7, fps: 4, vet: "cone", alt: "doorbell", ai: aiCone, init: function (e) { e.st = rr(0, 0.4); } },
+    clipper:      { hp: 36, spd: 34, r: 5, xp: 3, kb: 0.9, cy: 7, fps: 8, vet: "clipper", alt: "squirrel", ai: aiClipper },
+    thermo:       { hp: 28, spd: 30, r: 4, xp: 2, kb: 0.9, cy: 7, fps: 6, vet: "thermo", alt: "spark", ai: aiThermo, init: function (e) { e.st = rr(0.2, 0.9); } },
+    pill:         { hp: 40, spd: 38, r: 4, xp: 2, kb: 1, cy: 5, fps: 8, split: true, vet: "pill", alt: "bathdrop", ai: aiWalk },
+    scale:        { hp: 150, spd: 26, r: 9, xp: 6, kb: 0.25, cy: 7, fps: 3, big: true, vet: "scale", alt: "vacuum", ai: aiScale },
+    boss_balloon: { hp: 520, spd: 13, r: 14, xp: 40, kb: 0.04, cy: 30, fps: 2, boss: true, big: true, float: true, hover: 4, name: "The Grand Balloon", ai: aiBossBalloon, init: function (e) { e.st = 3; e.b = 5; } },
+    boss_vacuum:  { hp: 1500, spd: 12, r: 15, xp: 70, kb: 0.03, cy: 20, fps: 5, boss: true, big: true, name: "The Hoover King", ai: aiBossVacuum, init: function (e) { e.st = 2; } },
+    boss_storm:   { hp: 2600, spd: 30, r: 16, xp: 100, kb: 0.03, cy: 16, fps: 3, boss: true, big: true, float: true, hover: 20, noTouch: true, name: "The Thunderhead", ai: aiBossStorm, init: function (e) { e.st = 2.5; e.b = 6; } },
+    boss_cone:    { hp: 4200, spd: 10, r: 18, xp: 150, kb: 0.02, cy: 26, fps: 3, boss: true, big: true, vet: "boss_cone", alt: "boss_vacuum", name: "The Cone", ai: aiBossCone, init: function (e) { e.st = 2; } },
+  };
+
+  function spawnEnemy(kind, x, y) {
+    if (R.en.length >= MAXE - 2) return null;
+    var k = KINDS[kind], e = R.free.pop() || { it: new Float32Array(8) };
+    e.dk = 0; e.kind = kind; e.k = k;
+    e.x = clamp(x, X0, X1); e.y = clamp(y, Y0, Y1);
+    e.vx = 0; e.vy = 0; e.mx = 0; e.my = 0;
+    e.hp = e.mhp = Math.max(1, Math.round(k.hp * (k.boss ? R.bossMult : R.hpMult)));
+    e.r = k.r; e.spd = k.spd * R.spdMult * (k.boss ? 1 : rr(0.9, 1.1));
+    e.t = rnd() * 10; e.ph = rnd() * TAU;
+    e.flash = 0; e.stun = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0;
+    e.spawnT = 0.45; e.dead = false; e.state = 0; e.st = 0; e.a = 0; e.b = 0; e.c = 0; e.dx = 0; e.dy = 0;
+    e.scale = 1; e.small = false; e.carry = 0; e.z = 0; e.counts = !k.boss; e.face = 1; e.xp = k.xp;
+    e.sx = e.x; e.sy = e.y; // where it stood before the crowd shoved it (see separate)
+    for (var i = 0; i < 8; i++) e.it[i] = 0;
+    if (k.init) k.init(e);
+    R.en.push(e);
+    return e;
+  }
+
+  function hit(e, dmg, kx, ky, kb) {
+    if (e.dead) return false;
+    dmg *= R.s.dmg;
+    if (e.lull > 0) dmg *= 1.2;
+    e.hp -= dmg; e.flash = 0.1;
+    if (kb) {
+      var f = kb * e.k.kb;
+      e.vx += kx * f; e.vy += ky * f;
+      var v = e.vx * e.vx + e.vy * e.vy;
+      if (v > 102400) { v = 320 / Math.sqrt(v); e.vx *= v; e.vy *= v; }
+    }
+    if (e.hp <= 0) { shoo(e); return true; }
+    return false;
+  }
+
+  // a Jitter is shooed: it pops into stars and leaves its courage behind
+  function shoo(e) {
+    var k = e.k, i;
+    e.dead = true;
+    addFx(FX_POP, e.x, e.y - e.z - (k.hover || 0), 0.3, 0, 0, k.big ? 2 : 0);
+    popSfx();
+    if (e.counts) R.kills++;
+    R.shooed++;
+    dropPick(0, e.x, e.y, e.xp);
+    var r = rnd();
+    if (r < 0.09) dropPick(1, e.x, e.y, 1);
+    else if (r < 0.105 && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
+    else if (r > 0.994) dropPick(3, e.x, e.y, 1);
+    if (e.carry) dropPick(1, e.x, e.y, e.carry + 1);
+    if (k.split && !e.small) {
+      for (i = 0; i < 2; i++) {
+        var c = spawnEnemy(e.kind, e.x + (i ? 5 : -5), e.y);
+        if (c) {
+          c.small = true; c.scale = 0.65; c.r = 3; c.hp = c.mhp = Math.max(1, Math.round(e.mhp * 0.35));
+          c.spd *= 1.35; c.xp = 1; c.vx = (i ? 1 : -1) * 90; c.vy = rr(-40, 40); c.spawnT = 0;
+        }
+      }
+    }
+    if (k.boss) bossDown(e);
+  }
+
+  // ---------------------------------------------------------------- the grid
+  function buildGrid() {
+    var en = R.en, n = en.length, i;
+    gHead.fill(-1); gCount.fill(0);
+    for (i = 0; i < n; i++) {
+      var e = en[i];
+      var c = ((e.y / CS) | 0) * GW + ((e.x / CS) | 0);
+      gNext[i] = gHead[c]; gHead[c] = i;
+      if (gCount[c] < 250) gCount[c]++;
+    }
+  }
+
+  // every live Jitter whose body reaches into the circle: fills Q[0..Qn)
+  function queryCircle(x, y, r) {
+    var en = R.en, reach = r + 20;
+    var cx0 = Math.max(0, ((x - reach) / CS) | 0), cx1 = Math.min(GW - 1, ((x + reach) / CS) | 0);
+    var cy0 = Math.max(0, ((y - reach) / CS) | 0), cy1 = Math.min(GH - 1, ((y + reach) / CS) | 0);
+    Qn = 0;
+    for (var cy = cy0; cy <= cy1; cy++) {
+      for (var cx = cx0; cx <= cx1; cx++) {
+        var i = gHead[cy * GW + cx];
+        while (i >= 0) {
+          var e = en[i];
+          if (e && !e.dead) {
+            var dx = e.x - x, dy = e.y - y, rr2 = r + e.r;
+            if (dx * dx + dy * dy <= rr2 * rr2) Q[Qn++] = e;
+          }
+          i = gNext[i];
+        }
+      }
+    }
+    return Qn;
+  }
+
+  function nearest(x, y, maxR) {
+    var en = R.en, best = null, bd = maxR * maxR;
+    for (var i = 0; i < en.length; i++) {
+      var e = en[i];
+      if (e.dead || (e.kind === "squirrel" && e.state === 1 && !e.carry)) continue;
+      var dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  function onScreen(e, margin) {
+    var c = R.cam;
+    return e.x > c.x - margin && e.x < c.x + view.w + margin && e.y > c.y - margin && e.y < c.y + view.h + margin + 10;
+  }
+
+  // the thickest knot of Jitters within reach of x,y: one of them, or null
+  function densest(x, y, reach) {
+    var cx0 = Math.max(0, ((x - reach) / CS) | 0), cx1 = Math.min(GW - 1, ((x + reach) / CS) | 0);
+    var cy0 = Math.max(0, ((y - reach) / CS) | 0), cy1 = Math.min(GH - 1, ((y + reach) / CS) | 0);
+    var best = -1, bn = 0;
+    for (var cy = cy0; cy <= cy1; cy++) for (var cx = cx0; cx <= cx1; cx++) {
+      var c = cy * GW + cx, n = gCount[c];
+      if (cx > cx0 && cx < cx1) n += (gCount[c - 1] + gCount[c + 1]) * 0.5;
+      if (n > bn) { bn = n; best = c; }
+    }
+    if (best < 0) return null;
+    var i = gHead[best], en = R.en;
+    while (i >= 0) { if (en[i] && !en[i].dead) return en[i]; i = gNext[i]; }
+    return null;
+  }
+
+  // push everything in a circle away from its centre, with optional damage
+  function burst(x, y, r, dmg, kb) {
+    var n = queryCircle(x, y, r), any = false;
+    for (var i = 0; i < n; i++) {
+      var e = Q[i], dx = e.x - x, dy = e.y - y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (dmg > 0) hit(e, dmg, dx / d, dy / d, kb);
+      else { var f = kb * e.k.kb; e.vx += (dx / d) * f; e.vy += (dy / d) * f; }
+      any = true;
+    }
+    return any;
+  }
+
+  function coneHit(x, y, a, range, half, dmg, kb) {
+    var n = queryCircle(x, y, range), ca = Math.cos(a), sa = Math.sin(a), ch2 = Math.cos(half), any = false;
+    for (var i = 0; i < n; i++) {
+      var e = Q[i], dx = e.x - x, dy = e.y - y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d < 12 || (dx * ca + dy * sa) / d >= ch2) { hit(e, dmg, dx / d, dy / d, kb); any = true; }
+    }
+    return any;
+  }
+
+  // ---------------------------------------------------------------- enemies: move, crowd, touch
+  function updateEnemies(dt) {
+    var en = R.en, pl = R.pl, n = en.length, slowAll = R.s.slow, decay = Math.exp(-7 * dt);
+    for (var i = 0; i < n; i++) {
+      var e = en[i];
+      if (e.dead) continue;
+      var k = e.k;
+      e.t += dt;
+      if (e.flash > 0) e.flash -= dt;
+      if (e.spawnT > 0) e.spawnT -= dt;
+      var dx = pl.x - e.x, dy = pl.y - e.y, d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+      if (e.stun > 0) { e.stun -= dt; e.mx = 0; e.my = 0; }
+      else {
+        k.ai(e, dt, dx / d, dy / d, d);
+        if (e.dead) continue;
+        var sm = slowAll;
+        if (e.lull > 0) { e.lull -= dt; sm *= e.lullK; }
+        if (e.pit > 0) { e.pit -= dt; sm *= 0.45; }
+        if (e.chill > 0) { e.chill -= dt; sm *= 0.7; }
+        if (e.haste > 0) { e.haste -= dt; sm *= 1.6; }
+        e.mx *= sm; e.my *= sm;
+      }
+      if (e.mx > 1) e.face = 1; else if (e.mx < -1) e.face = -1;
+      var mvx = e.mx + e.vx, mvy = e.my + e.vy;
+      if (e.vx !== 0 || e.vy !== 0) {
+        e.vx *= decay; e.vy *= decay;
+        if (e.vx * e.vx + e.vy * e.vy < 4) { e.vx = 0; e.vy = 0; }
+      }
+      var nx = e.x + mvx * dt, ny = e.y + mvy * dt;
+      // floaters go over the rock; anything that finds itself inside it (a spawn, a split, a hop) walks out
+      if (k.float || solidAt(e.x, e.y)) { e.x = nx; e.y = ny; }
+      else {
+        var side = e.ph > Math.PI ? 1 : -1, step = e.spd * dt;
+        if (!solidAt(nx, e.y)) e.x = nx;
+        else if (!k.boss && Math.abs(mvy) < e.spd * 0.4) ny = e.y + side * step; // feel a way round the rock
+        if (!solidAt(e.x, ny)) e.y = ny;
+        else if (!k.boss && Math.abs(mvx) < e.spd * 0.4 && !solidAt(e.x + side * step, e.y)) e.x += side * step;
+      }
+      if (e.x < X0) e.x = X0; else if (e.x > X1) e.x = X1;
+      if (e.y < Y0) e.y = Y0; else if (e.y > Y1) e.y = Y1;
+      e.sx = e.x; e.sy = e.y;
+    }
+  }
+
+  // soft separation so a swarm is a crowd, not a stack
+  function separate() {
+    var en = R.en, n = en.length;
+    for (var i = 0; i < n; i++) {
+      var e = en[i];
+      if (e.dead) continue;
+      var cx = (e.x / CS) | 0, cy = (e.y / CS) | 0;
+      var x0 = cx > 0 ? cx - 1 : 0, x1 = cx < GW - 1 ? cx + 1 : GW - 1, y0 = cy > 0 ? cy - 1 : 0, y1 = cy < GH - 1 ? cy + 1 : GH - 1;
+      for (var gy = y0; gy <= y1; gy++) {
+        for (var gx = x0; gx <= x1; gx++) {
+          var j = gHead[gy * GW + gx];
+          while (j >= 0) {
+            if (j > i) {
+              var o = en[j];
+              if (!o.dead && o.k.float === e.k.float) {
+                var dx = o.x - e.x, dy = o.y - e.y, min = e.r + o.r, d2 = dx * dx + dy * dy;
+                if (d2 < min * min) {
+                  var d = Math.sqrt(d2);
+                  if (d < 0.01) { dx = (i & 1) ? 0.5 : -0.5; dy = (j & 1) ? 0.5 : -0.5; d = 0.7; }
+                  var push = (min - d) * 0.5 / d, px = dx * push, py = dy * push;
+                  if (e.k.boss) { o.x += px * 1.6; o.y += py * 1.6; }
+                  else if (o.k.boss) { e.x -= px * 1.6; e.y -= py * 1.6; }
+                  else { e.x -= px * 0.5; e.y -= py * 0.5; o.x += px * 0.5; o.y += py * 0.5; }
+                }
+              }
+            }
+            j = gNext[j];
+          }
+        }
+      }
+    }
+    // the crowd must not squeeze anybody into the rock: they cannot walk back out of it
+    for (i = 0; i < n; i++) {
+      e = en[i];
+      if (e.dead || e.k.float || !solidAt(e.x, e.y)) continue;
+      if (!solidAt(e.sx, e.y)) e.x = e.sx;
+      else if (!solidAt(e.x, e.sy)) e.y = e.sy;
+      else if (!solidAt(e.sx, e.sy)) { e.x = e.sx; e.y = e.sy; }
+    }
+  }
+
+  function touchPlayer() {
+    var pl = R.pl, n = queryCircle(pl.x, pl.y, 3.5);
+    for (var i = 0; i < n; i++) {
+      var e = Q[i];
+      if (e.spawnT > 0 || e.stun > 0 || e.z > 8 || e.k.noTouch) continue;
+      if (e.kind === "squirrel") {
+        if (e.state === 0 && pl.inv <= 0) {
+          var take = Math.min(R.biscuits, 2 + ((R.floor / 4) | 0));
+          R.biscuits -= take; e.carry = take; e.state = 1; e.st = 5;
+          addText(take ? "-" + take : "pfft!", pl.x, pl.y - 22, take ? TB.COL.red : TB.COL.cream);
+          sfx("hurt", 1.6, 0.4);
+          pl.inv = 0.3;
+        }
+        continue;
+      }
+      R.hurtQ = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- spawning
+  // a point just past the edge of the screen, inside the arena
+  function edgePoint() {
+    var c = R.cam, m = 14;
+    for (var i = 0; i < 8; i++) {
+      var side = (rnd() * 4) | 0, x, y;
+      if (side === 0) { x = c.x - m; y = c.y + rnd() * view.h; }
+      else if (side === 1) { x = c.x + view.w + m; y = c.y + rnd() * view.h; }
+      else if (side === 2) { x = c.x + rnd() * view.w; y = c.y - m; }
+      else { x = c.x + rnd() * view.w; y = c.y + view.h + m + 10; }
+      if (x >= X0 && x <= X1 && y >= Y0 && y <= Y1 && !solidAt(x, y)) { tmpX = x; tmpY = y; return; }
+    }
+    // hemmed in against a wall: come from the far side of the room
+    var pl = R.pl, a = rnd() * TAU;
+    tmpX = clamp(pl.x + Math.cos(a) * 130, X0, X1); tmpY = clamp(pl.y + Math.sin(a) * 130, Y0, Y1);
+    if (TB.dist(tmpX, tmpY, pl.x, pl.y) < 70) { tmpX = clamp(PW - pl.x, X0, X1); tmpY = clamp(PH - pl.y, Y0, Y1); }
+  }
+
+  function spawnGroup(n, kind) {
+    edgePoint();
+    var bx = tmpX, by = tmpY;
+    for (var i = 0; i < n; i++) {
+      var k = kind || rollKind();
+      var e = spawnEnemy(k, bx + rr(-16, 16), by + rr(-16, 16));
+      if (!e) return;
+      if (!KINDS[k].float && solidAt(e.x, e.y)) { e.x = bx; e.y = by; }
+    }
+  }
+
+  function updateSpawner(dt) {
+    var S = R.sp;
+    if (R.cleared || R.falling) return;
+    S.t += dt;
+    if (S.t < 1.1) return;
+    var alive = R.en.length;
+    S.next -= dt;
+    if (S.next <= 0) {
+      S.next = S.interval * rr(0.7, 1.3);
+      if (alive < S.cap) spawnGroup(1 + ((rnd() * S.group) | 0));
+    }
+    S.wave -= dt;
+    if (S.wave <= 0) {
+      S.wave = S.waveEvery;
+      if (alive < S.cap && S.waveSize > 0) {
+        var n = Math.min(S.waveSize, S.cap - alive);
+        S.waves++;
+        // every other wave comes from all sides at once
+        if (S.waves % 2 === 0 && R.floor > 1) { for (var q = 0; q < n; q += 2) spawnGroup(Math.min(2, n - q)); }
+        else spawnGroup(n);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- pickups: 0 courage, 1 biscuit, 2 heart, 3 magnet
+  function dropPick(type, x, y, v) {
+    var ps = R.picks;
+    if (type === 0 && ps.length > 220) {
+      var o = ps[(rnd() * ps.length) | 0];
+      if (o.type === 0) { o.v += v; return; }
+    }
+    var p = R.pickFree.pop() || {}, a = rnd() * TAU, sp = rr(20, 60);
+    p.type = type; p.x = x; p.y = y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.v = v; p.mag = R.cleared; p.t = rnd(); p.age = 0; p.mt = 0;
+    ps.push(p);
+  }
+  function magnetAll() { var ps = R.picks; for (var i = 0; i < ps.length; i++) ps[i].mag = true; }
+
+  function heal(halves) {
+    if (R.hp >= R.maxHp) return false;
+    R.hp = Math.min(R.maxHp, R.hp + halves);
+    R.healPulse = 0.5;
+    return true;
+  }
+
+  function gainXp(v) {
+    R.xp += v * R.s.xp;
+    while (R.xp >= R.xpNeed) { R.xp -= R.xpNeed; R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; }
+  }
+
+  function gainBiscuits(n, x, y) {
+    n = Math.floor(n * R.s.bisc + rnd());
+    if (n <= 0) n = 1;
+    R.biscuits += n; R.biscPulse = 0.3;
+    if (x !== undefined && n > 1) addText("+" + n, x, y, TB.COL.gold);
+    return n;
+  }
+
+  function updatePicks(dt) {
+    var ps = R.picks, pl = R.pl, pr = R.s.pickup, pr2 = pr * pr, damp = Math.exp(-5 * dt);
+    for (var i = ps.length - 1; i >= 0; i--) {
+      var p = ps[i];
+      p.t += dt; p.age += dt;
+      if (p.vx !== 0 || p.vy !== 0) {
+        p.x = clamp(p.x + p.vx * dt, X0, X1); p.y = clamp(p.y + p.vy * dt, Y0, Y1);
+        p.vx *= damp; p.vy *= damp;
+        if (p.vx * p.vx + p.vy * p.vy < 9) { p.vx = 0; p.vy = 0; }
+      }
+      var dx = pl.x - p.x, dy = pl.y - 4 - p.y, d2 = dx * dx + dy * dy;
+      if (!p.mag) { if (p.age > 0.25 && d2 < pr2) p.mag = true; else continue; }
+      p.mt += dt;
+      var d = Math.sqrt(d2) || 1, step = (110 + 420 * p.mt) * dt;
+      if (d < 6 || step >= d) {
+        if (p.type === 0) {
+          gainXp(p.v);
+          if (R.time - R.tickAt > 0.045) { R.tickAt = R.time; R.combo = Math.min(12, R.combo + 1); R.comboT = 0.6; sfx("coin", 1.3 + R.combo * 0.05, 0.22); }
+        } else if (p.type === 1) { gainBiscuits(p.v, pl.x, pl.y - 20); sfx("coin", 1, 0.6); }
+        else if (p.type === 2) { heal(2); sfx("heart", 1, 0.8); addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); }
+        else { magnetAll(); sfx("coin", 0.6, 0.8); addFx(FX_CIRC, pl.x, pl.y - 5, 0.5, 0, 120, 0, "#f2c040"); }
+        R.pickFree.push(p);
+        ps[i] = ps[ps.length - 1]; ps.length--;
+      } else { p.x += (dx / d) * step; p.y += (dy / d) * step; }
+    }
+    if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) R.combo = 0; }
+  }
+
+  // ---------------------------------------------------------------- dogs
+  function makeDog(def, x, y) {
+    return {
+      dk: 1, def: def, id: def.id, name: def.name, coat: def.coat, markings: def.markings, pup: def.age === "pup",
+      img: TB.coatImage(def.coat, def.markings),
+      voice: def.voice !== undefined ? def.voice : 0.8 + (TB.hash(def.id || "x") % 60) / 100,
+      x: x, y: y, dir: "down", state: "", t: rnd() * 5, moving: false, busy: null, hidden: false,
+      barkT: 0, spin: 0, hop: 0, poseT: 0, vx: 0, vy: 0, kx: 0, ky: 0, inv: 0, hurtT: 0,
+    };
+  }
+  function faceAngle(d, a) {
+    var c = Math.cos(a), s = Math.sin(a);
+    if (Math.abs(c) >= Math.abs(s) * 0.8) d.dir = c < 0 ? "left" : "right"; else d.dir = s < 0 ? "up" : "down";
+  }
+  function pose(d, state, secs) { d.state = state; d.poseT = secs; }
+  var SPIN = ["down", "side", "up", "side"];
+
+  // a pup has its own, smaller frames: it must not grow up for the length of a bark
+  function pupFrame(d, base, st) {
+    var key;
+    if (d.spin > 0) { var q = Math.floor(d.spin * 22) % 4; O.flip = q === 3; key = "tibbie/pup_" + SPIN[q] + "_idle"; }
+    else if (st === "sleep") { O.flip = false; key = "tibbie/pup_sleep"; }
+    else if (st === "sit" || st === "happy" || st === "dance" || st === "scared") { O.flip = false; key = "tibbie/pup_sit"; }
+    else if (d.barkT > 0) { O.flip = false; key = "tibbie/pup_bark"; }
+    else if (d.moving || st === "run") key = "tibbie/pup_" + base + "_walk_" + (Math.floor(d.t * (st === "run" ? 12 : 7)) % 2);
+    else key = "tibbie/pup_" + base + "_idle";
+    return TB.has(key) ? key : "tibbie/pup_down_idle";
+  }
+  function sitKey(d) { return d.pup && TB.has("tibbie/pup_sit") ? "tibbie/pup_sit" : "tibbie/sit_down"; }
+  function danceKey(t) { var key = "tibbie/dance_" + (Math.floor(t * 4) % 4); return TB.has(key) ? key : "tibbie/dance_" + (Math.floor(t * 4) % 2); }
+
+  // sets O.flip and returns the frame key
+  function dogFrame(d) {
+    var base = d.dir === "left" || d.dir === "right" ? "side" : d.dir, t = d.t, key, st = d.state;
+    O.flip = d.dir === "left";
+    if (d.pup && TB.has("tibbie/pup_down_idle")) return pupFrame(d, base, st);
+    if (d.spin > 0) { var q = Math.floor(d.spin * 22) % 4; O.flip = q === 3; return "tibbie/" + SPIN[q] + "_idle"; }
+    if (st === "sit") { O.flip = false; return "tibbie/sit_down"; }
+    if (st === "sleep") { O.flip = false; return "tibbie/sleep_0"; }
+    if (st === "dance") { O.flip = false; key = danceKey(t); if (TB.has(key)) return key; st = "happy"; }
+    if (st === "happy") { O.flip = false; key = "tibbie/happy_" + (Math.floor(t * 6) % 2); return TB.has(key) ? key : "tibbie/sit_down"; }
+    if (st === "scared") { O.flip = false; return TB.has("tibbie/scared") ? "tibbie/scared" : "tibbie/sit_down"; }
+    if (d.barkT > 0) { key = "tibbie/bark_" + base; if (TB.has(key)) return key; }
+    if (st === "run") {
+      if (base === "side") { key = "tibbie/run_side_" + (Math.floor(t * 14) % 4); if (TB.has(key)) return key; }
+      return "tibbie/" + base + "_walk_" + (Math.floor(t * 14) % 4);
+    }
+    if (d.moving) return "tibbie/" + base + "_walk_" + (Math.floor(t * 10) % 4);
+    return "tibbie/" + base + "_idle";
+  }
+
+  // the trail the companions follow: a ring of the player's last positions, 2px apart
+  var TN = 160, trailX = new Float32Array(TN), trailY = new Float32Array(TN), trailH = 0;
+  function trailReset(x, y) { for (var i = 0; i < TN; i++) { var k = (trailH - i + TN * 2) % TN; trailX[k] = x - Math.min(i, 40) * 1.6; trailY[k] = y; } }
+  function trailPush(x, y) {
+    var dx = x - trailX[trailH], dy = y - trailY[trailH];
+    if (dx * dx + dy * dy < 4) return;
+    trailH = (trailH + 1) % TN; trailX[trailH] = x; trailY[trailH] = y;
+  }
+
+  var joy = { id: -1, type: "", sx: 0, sy: 0, cx: 0, cy: 0, x: 0, y: 0, on: false };
+
+  function updatePlayer(dt) {
+    var pl = R.pl, s = R.s, ax = 0, ay = 0, l;
+    if (delve.autopilot) { var v = delve.autopilot(R) || pl; ax = v.x || 0; ay = v.y || 0; l = Math.sqrt(ax * ax + ay * ay); if (l > 1) { ax /= l; ay /= l; } }
+    else {
+      if (input.down.left) ax -= 1;
+      if (input.down.right) ax += 1;
+      if (input.down.up) ay -= 1;
+      if (input.down.down) ay += 1;
+      if (ax || ay) { l = Math.sqrt(ax * ax + ay * ay); ax /= l; ay /= l; }
+      else if (joy.on) { ax = joy.x; ay = joy.y; }
+      else if (joy.id === -1 && !joy.bound && input.joy.active) { ax = input.joy.x; ay = input.joy.y; }
+      l = Math.sqrt(ax * ax + ay * ay);
+      if (l > 0.01 && l < 1) { var g = Math.min(1, l * 1.7) / l; ax *= g; ay *= g; } // a thumb rarely reaches the rim
+    }
+    pl.vx = ax * s.speed; pl.vy = ay * s.speed;
+    var px = R.pullX, py = R.pullY, pm = Math.sqrt(px * px + py * py), cap = s.speed * 0.6;
+    if (pm > cap) { px *= cap / pm; py *= cap / pm; }
+    R.pullX = 0; R.pullY = 0;
+    var dx = (pl.vx + px + pl.kx) * dt, dy = (pl.vy + py + pl.ky) * dt;
+    if (pl.kx !== 0 || pl.ky !== 0) {
+      var dec = Math.exp(-6 * dt);
+      pl.kx *= dec; pl.ky *= dec;
+      if (pl.kx * pl.kx + pl.ky * pl.ky < 4) { pl.kx = 0; pl.ky = 0; }
+    }
+    if (dx && !boxBlocked(pl.x + dx, pl.y)) pl.x += dx;
+    if (dy && !boxBlocked(pl.x, pl.y + dy)) pl.y += dy;
+    pl.x = clamp(pl.x, X0, X1); pl.y = clamp(pl.y, Y0, Y1);
+    pl.moving = !!(ax || ay);
+    if (pl.moving && pl.barkT <= 0) {
+      if (Math.abs(ax) >= Math.abs(ay) * 0.9) pl.dir = ax < 0 ? "left" : "right"; else pl.dir = ay < 0 ? "up" : "down";
+    }
+    pl.t += dt;
+    if (pl.inv > 0) pl.inv -= dt;
+    if (pl.hurtT > 0) pl.hurtT -= dt;
+    if (pl.barkT > 0) pl.barkT -= dt;
+    if (pl.poseT > 0) { pl.poseT -= dt; if (pl.poseT <= 0) pl.state = ""; }
+    trailPush(pl.x, pl.y);
+  }
+
+  function updateComps(dt) {
+    var cs = R.comps, pl = R.pl, sp = R.s.speed;
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      c.t += dt;
+      if (c.barkT > 0) c.barkT -= dt;
+      if (c.spin > 0) c.spin -= dt;
+      if (c.hop > 0) c.hop -= dt;
+      if (c.poseT > 0) { c.poseT -= dt; if (c.poseT <= 0) c.state = ""; }
+      if (c.busy) continue;
+      var k = (trailH - (i + 1) * 8 + TN * 2) % TN;
+      var dx = trailX[k] - c.x, dy = trailY[k] - c.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 150) { c.x = trailX[k]; c.y = trailY[k]; c.moving = false; continue; }
+      if (d > 2.5 && (pl.moving || d > 9)) {
+        var step = Math.min(d, sp * (d > 24 ? 1.8 : 1.02) * dt);
+        c.x += (dx / d) * step; c.y += (dy / d) * step;
+        c.moving = true;
+        if (c.barkT <= 0) { if (Math.abs(dx) >= Math.abs(dy) * 0.9) c.dir = dx < 0 ? "left" : "right"; else c.dir = dy < 0 ? "up" : "down"; }
+      } else c.moving = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- powers
+  function barkSfx(o, vol) { if (R.time - R.barkAt > 0.14) { R.barkAt = R.time; sfx("bark", o ? o.voice : 1, vol); } }
+  function lv(p) { return p.lvl; }
+
+  var POW = {};
+
+  // the player's own bark: a short cone at whatever is nearest
+  POW.bark = {
+    cd: function () { return 0.9; },
+    fire: function (p) {
+      var pl = R.pl, s = R.s, range = 44 * s.barkSize;
+      var e = nearest(pl.x, pl.y, range * 1.2 + 8);
+      if (!e) return false;
+      var a = Math.atan2(e.y - pl.y, e.x - pl.x);
+      coneHit(pl.x, pl.y, a, range, 0.66, s.barkDmg, 110);
+      addFx(FX_CONE, pl.x, pl.y - 6, 0.24, a, range, s.barkSize);
+      pl.barkT = 0.18; faceAngle(pl, a);
+      barkSfx(pl, 0.3);
+      return true;
+    },
+  };
+
+  POW.ring = {
+    desc: "A bark that rolls out around the pack. Wider and louder each level.",
+    cd: function (l) { return 3.0 - 0.25 * l; },
+    fire: function (p) {
+      var pl = R.pl;
+      p.rad = (40 + 7 * p.lvl) * (p.mult > 1 ? 1.2 : 1);
+      if (!nearest(pl.x, pl.y, p.rad * 1.15)) return false;
+      p.wave = 0.0001; p.wx = pl.x; p.wy = pl.y;
+      addFx(FX_RING, pl.x, pl.y - 4, 0.36, 0, p.rad, p.mult > 1 ? 1 : 0);
+      p.o.barkT = 0.22; p.o.hop = 0.25;
+      barkSfx(p.o, 0.35);
+      return true;
+    },
+    tick: function (p, dt) {
+      if (!p.wave) return;
+      p.wave += dt;
+      var k = Math.min(1, p.wave / 0.34), r = p.rad * (1 - (1 - k) * (1 - k)), dmg = (7 + 3 * p.lvl) * p.mult;
+      var n = queryCircle(p.wx, p.wy, r), now = R.time;
+      for (var i = 0; i < n; i++) {
+        var e = Q[i];
+        if (now < e.it[p.pid]) continue;
+        e.it[p.pid] = now + 0.6;
+        var dx = e.x - p.wx, dy = e.y - p.wy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        hit(e, dmg, dx / d, dy / d, 130);
+      }
+      if (k >= 1) p.wave = 0;
+    },
+  };
+
+  POW.cone = {
+    desc: "A long, pointed bark that carries right through the crowd.",
+    cd: function (l) { return 2.7 - 0.2 * l; },
+    fire: function (p) {
+      var o = p.o, range = 80 + 12 * p.lvl;
+      var e = nearest(o.x, o.y, range * 0.95);
+      if (!e) return false;
+      var a = Math.atan2(e.y - o.y, e.x - o.x);
+      coneHit(o.x, o.y, a, range, 0.4, (14 + 6 * p.lvl) * p.mult, 210);
+      addFx(FX_CONE, o.x, o.y - 6, 0.34, a, range, 1.5);
+      o.barkT = 0.25; faceAngle(o, a);
+      barkSfx(o, 0.35);
+      return true;
+    },
+  };
+
+  POW.bones = {
+    desc: "Bones circle the pack. One more bone each level.",
+    tick: function (p, dt) {
+      var pl = R.pl, n = 1 + p.lvl, rad = 27 + 11 * p.slot, dmg = (5 + 2.5 * p.lvl) * p.mult, now = R.time;
+      p.ang += (p.slot % 2 ? -3.1 : 3.4) * dt;
+      for (var b = 0; b < n; b++) {
+        var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * rad, by = pl.y - 3 + Math.sin(a) * rad * 0.82;
+        var m = queryCircle(bx, by, 6);
+        for (var i = 0; i < m; i++) {
+          var e = Q[i];
+          if (now < e.it[p.pid]) continue;
+          e.it[p.pid] = now + 0.5;
+          var dx = e.x - pl.x, dy = e.y - pl.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+          hit(e, dmg, dx / d, dy / d, 80);
+        }
+      }
+    },
+    draw: function (p, ctx, cx, cy) {
+      var pl = R.pl, n = 1 + p.lvl, rad = 27 + 11 * p.slot, f = "delve/bone_spin_" + (Math.floor(R.time * 12) % 4);
+      O.flip = false; O.img = null; O.alpha = null;
+      for (var b = 0; b < n; b++) {
+        var a = p.ang + b * TAU / n;
+        TB.spr(ctx, f, pl.x + Math.cos(a) * rad - cx, pl.y - 3 + Math.sin(a) * rad * 0.82 - cy + 5, O);
+      }
+    },
+  };
+
+  POW.zoomies = {
+    desc: "Tears straight through the swarm and out the other side.",
+    cd: function (l) { return 4.4 - 0.35 * l; },
+    fire: function (p) {
+      var o = p.o;
+      if (o.busy) return false;
+      var e = densest(o.x, o.y, 110) || nearest(o.x, o.y, 150);
+      if (!e) return false;
+      var dx = e.x - o.x, dy = e.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d > 170) return false;
+      p.ux = dx / d; p.uy = dy / d; p.left = Math.min(d + 46, 90 + 16 * p.lvl + 40); p.gap = 0;
+      p.ang2 = Math.atan2(dy, dx);
+      o.busy = "dash"; o.state = "run"; o.poseT = 0; faceAngle(o, p.ang2);
+      barkSfx(o, 0.25);
+      return true;
+    },
+    tick: function (p, dt) {
+      var o = p.o;
+      if (o.busy !== "dash") return;
+      var step = Math.min(p.left, 310 * dt), now = R.time, dmg = (12 + 5 * p.lvl) * p.mult;
+      o.x = clamp(o.x + p.ux * step, X0, X1); o.y = clamp(o.y + p.uy * step, Y0, Y1);
+      p.left -= step; p.gap -= step;
+      if (p.gap <= 0) { p.gap = 10; addFx(FX_TRAIL, o.x, o.y - 5, 0.3, p.ang2); }
+      var n = queryCircle(o.x, o.y, 12);
+      for (var i = 0; i < n; i++) {
+        var e = Q[i];
+        if (now < e.it[p.pid]) continue;
+        e.it[p.pid] = now + 0.7;
+        // thrown aside, to the left or right of the run
+        var side = (e.x - o.x) * -p.uy + (e.y - o.y) * p.ux >= 0 ? 1 : -1;
+        hit(e, dmg, -p.uy * side * 0.8 + p.ux * 0.4, p.ux * side * 0.8 + p.uy * 0.4, 180);
+      }
+      if (p.left <= 0) { o.busy = null; o.state = ""; }
+    },
+  };
+
+  POW.dig = {
+    desc: "Pops up under the thickest crowd and leaves a hole that slows them.",
+    cd: function (l) { return 5.4 - 0.4 * l; },
+    fire: function (p) {
+      var o = p.o, pl = R.pl;
+      if (o.busy) return false;
+      var e = densest(pl.x, pl.y, 120) || nearest(pl.x, pl.y, 130);
+      if (!e) return false;
+      o.busy = "dig"; p.ph = 0.45; p.up = 0; p.tx = e.x; p.ty = e.y; o.hidden = true;
+      addFx(FX_SPR, o.x, o.y, 0.35, 0, 0, -8, "delve/snow_puff_0");
+      return true;
+    },
+    tick: function (p, dt) {
+      var o = p.o;
+      if (o.busy !== "dig") return;
+      if (p.ph > 0) {
+        p.ph -= dt;
+        if (p.ph > 0) return;
+        o.x = clamp(p.tx, X0, X1); o.y = clamp(p.ty, Y0, Y1); o.hidden = false; o.hop = 0.3; o.dir = "down";
+        pose(o, "happy", 0.6); p.up = 0.6;
+        var rad = 24 + 2 * p.lvl;
+        burst(o.x, o.y, rad, (16 + 6 * p.lvl) * p.mult, 170);
+        R.zones.push({ x: o.x, y: o.y, r: 17 + 2 * p.lvl, t: 4 + 0.6 * p.lvl });
+        if (R.zones.length > 6) R.zones.shift();
+        for (var i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-10, 10), o.y + rr(-4, 4), 0.4, 0, 0, -16, "delve/snow_puff_" + (i & 1));
+        shake(1.2); popSfx();
+      } else { p.up -= dt; if (p.up <= 0) o.busy = null; }
+    },
+  };
+
+  POW.whirl = {
+    desc: "A spin of the tail plume. Everything close goes flying.",
+    cd: function (l) { return 2.7 - 0.2 * l; },
+    fire: function (p) {
+      var o = p.o, rad = 28 + 4 * p.lvl;
+      if (o.busy || !nearest(o.x, o.y, rad + 8)) return false;
+      burst(o.x, o.y, rad, (7 + 3 * p.lvl) * p.mult, 270);
+      o.spin = 0.4; p.rad = rad; p.show = 0.4;
+      return true;
+    },
+    tick: function (p, dt) { if (p.show > 0) p.show -= dt; },
+    draw: function (p, ctx, cx, cy) {
+      if (!(p.show > 0)) return;
+      var o = p.o, k = 1 - p.show / 0.4, rad = p.rad * (0.5 + 0.5 * k);
+      O.flip = false; O.img = null; O.alpha = 1 - k * 0.7;
+      for (var i = 0; i < 3; i++) {
+        var a = k * 9 + i * TAU / 3;
+        TB.spr(ctx, "delve/pawstrike", o.x + Math.cos(a) * rad - cx, o.y - 4 + Math.sin(a) * rad * 0.8 - cy + 7, O);
+      }
+      O.alpha = null;
+    },
+  };
+
+  POW.howl = {
+    desc: "Now and then, every Jitter on screen stops to listen.",
+    cd: function (l) { return 9.5 - 0.5 * l; },
+    fire: function (p) {
+      var en = R.en, o = p.o, dur = 1.5 + 0.2 * p.lvl, any = false, i;
+      for (i = 0; i < en.length; i++) if (!en[i].dead && onScreen(en[i], 0)) { any = true; break; }
+      if (!any) return false;
+      for (i = en.length - 1; i >= 0; i--) {
+        var e = en[i];
+        if (e.dead || !onScreen(e, 8)) continue;
+        var d = e.k.boss ? dur * 0.35 : dur;
+        if (e.stun < d) e.stun = d;
+        hit(e, 2 * p.lvl * p.mult, 0, 0, 0);
+      }
+      for (i = 0; i < 6; i++) addFx(FX_SPR, o.x + rr(-8, 8), o.y - 14 - i * 2, 0.9 + i * 0.1, 0, rr(-8, 8), -22, "delve/howl_note_" + (i & 1));
+      addFx(FX_CIRC, o.x, o.y - 6, 0.7, 0, 150, 0, "#9ad0f2");
+      pose(o, "sit", 0.7);
+      sfx("bark", o.voice * 0.55, 0.5);
+      return true;
+    },
+  };
+
+  POW.snowball = {
+    desc: "Rolls a snowball through the line. It grows as it goes.",
+    cd: function (l) { return 3.7 - 0.3 * l; },
+    fire: function (p) {
+      var o = p.o;
+      if (p.bt) return false;
+      var e = nearest(o.x, o.y, 150);
+      if (!e) return false;
+      var dx = e.x - o.x, dy = e.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      p.bx = o.x; p.by = o.y; p.ux = dx / d; p.uy = dy / d; p.bt = 0.0001; p.puff = 0; p.br = 5;
+      o.barkT = 0.2; faceAngle(o, Math.atan2(dy, dx));
+      return true;
+    },
+    tick: function (p, dt) {
+      if (!p.bt) return;
+      p.bt += dt;
+      var g = Math.min(1, p.bt / 1.5), r = 5 + (6 + 2 * p.lvl) * g, dmg = (9 + 4 * p.lvl) * p.mult, now = R.time, i;
+      p.br = r;
+      p.bx += p.ux * 105 * dt; p.by += p.uy * 105 * dt;
+      p.puff -= dt;
+      if (p.puff <= 0) { p.puff = 0.12; addFx(FX_SPR, p.bx - p.ux * r, p.by - p.uy * r, 0.35, 0, 0, -6, "delve/snow_puff_" + ((R.tick >> 3) & 1)); }
+      var n = queryCircle(p.bx, p.by, r);
+      for (i = 0; i < n; i++) {
+        var e = Q[i];
+        if (now < e.it[p.pid]) continue;
+        e.it[p.pid] = now + 0.5;
+        e.chill = 1.8;
+        hit(e, dmg * (0.7 + 0.6 * g), p.ux, p.uy, 160);
+      }
+      if (g >= 1 || p.bx < X0 || p.bx > X1 || p.by < Y0 || p.by > Y1 || solidAt(p.bx, p.by)) {
+        burst(p.bx, p.by, r + 12, dmg * 0.6, 120);
+        for (i = 0; i < 5; i++) addFx(FX_SPR, p.bx + rr(-r, r), p.by + rr(-r, r) * 0.6, 0.45, 0, rr(-20, 20), -14, "delve/snow_puff_" + (i & 1));
+        popSfx();
+        p.bt = 0;
+      }
+    },
+    draw: function (p, ctx, cx, cy) {
+      if (!p.bt) return;
+      var r = Math.round(p.br), x = Math.round(p.bx - cx), y = Math.round(p.by - cy) - r;
+      ctx.fillStyle = "rgba(28,20,32,0.25)";
+      ctx.fillRect(x - r, y + r, r * 2, 2);
+      disc(ctx, x, y, r, "#c9d6ea");
+      disc(ctx, x - 1, y - 1, r - 1, "#ffffff");
+      ctx.fillStyle = "#c9d6ea";
+      var a = p.bt * 9;
+      ctx.fillRect(Math.round(x + Math.cos(a) * r * 0.5), Math.round(y + Math.sin(a) * r * 0.5), 2, 1);
+      ctx.fillRect(Math.round(x - Math.cos(a) * r * 0.5), Math.round(y - Math.sin(a) * r * 0.4), 1, 2);
+    },
+  };
+
+  POW.sunbeam = {
+    desc: "A warm ray lands on the toughest Jitter in sight.",
+    cd: function (l) { return 3.3 - 0.3 * l; },
+    fire: function (p) {
+      var en = R.en, best = null, bh = 0;
+      for (var i = 0; i < en.length; i++) {
+        var e = en[i];
+        if (e.dead || e.spawnT > 0.2 || !onScreen(e, -4)) continue;
+        var h = e.hp + (e.k.boss ? 1e6 : 0);
+        if (h > bh) { bh = h; best = e; }
+      }
+      if (!best) return false;
+      var dmg = (36 + 16 * p.lvl) * p.mult, x = best.x, y = best.y;
+      addFx(FX_BEAM, x, y, 0.38, 0, 8 + 2 * p.lvl);
+      hit(best, dmg, 0, 0, 0);
+      burst(x, y, 16, dmg * 0.35, 50);
+      p.o.hop = 0.25;
+      sfx("heart", 1.5, 0.25);
+      return true;
+    },
+  };
+
+  POW.shield = {
+    desc: "A bubble that takes one hit for you. Comes back sooner each level.",
+    init: function (p) { p.charge = true; p.cd = 0; },
+    tick: function (p, dt) {
+      if (p.charge) return;
+      p.cd -= dt;
+      if (p.cd <= 0) { p.charge = true; addFx(FX_CIRC, R.pl.x, R.pl.y - 6, 0.4, 0, 18, 0, "#9ad0f2"); sfx("heart", 1.8, 0.25); }
+    },
+    recharge: function (l) { return 15 - 1.6 * l; },
+  };
+
+  POW.fetch = {
+    desc: "Brings back every pickup on the floor, and half a heart.",
+    cd: function (l) { return 13 - 1.2 * l; },
+    init: function (p) { p.cd = 6; },
+    fire: function (p) {
+      var o = p.o, pl = R.pl;
+      if (!R.picks.length && R.hp >= R.maxHp) return false;
+      magnetAll();
+      if (heal(1)) { addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); sfx("heart", 1.2, 0.5); }
+      else if (p.lvl > 1) gainBiscuits(p.lvl - 1, pl.x, pl.y - 20);
+      o.hop = 0.3; pose(o, "happy", 0.6);
+      return true;
+    },
+  };
+
+  POW.lullaby = {
+    desc: "Jitters near this tibbie slow down and shrink.",
+    tick: function (p, dt) {
+      var o = p.o, rad = 38 + 7 * p.lvl, k = 0.72 - 0.06 * p.lvl;
+      if (p.mult > 1) k -= 0.08;
+      p.rad = rad;
+      var n = queryCircle(o.x, o.y, rad);
+      for (var i = 0; i < n; i++) { var e = Q[i]; e.lull = 0.3; e.lullK = e.k.boss ? 1 - (1 - k) * 0.4 : k; }
+      p.note = (p.note || 0) - dt;
+      if (p.note <= 0 && n) { p.note = 0.7; addFx(FX_SPR, o.x + rr(-rad, rad) * 0.6, o.y - 8 + rr(-rad, rad) * 0.4, 0.9, 0, 0, -12, "delve/howl_note_" + ((R.tick >> 4) & 1)); }
+    },
+    ground: function (p, ctx, cx, cy) {
+      var o = p.o;
+      if (o.hidden) return;
+      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad || 40, 0.82, 22, R.time * 0.5, "rgba(154,208,242,0.55)");
+    },
+  };
+
+  function updatePowers(dt) {
+    var ps = R.powers;
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i], def = POW[p.id];
+      if (def.tick) def.tick(p, dt);
+      if (def.cd) {
+        p.cd -= dt;
+        if (p.cd <= 0) p.cd = def.fire(p) ? def.cd(p.lvl) : 0.2;
+      }
+    }
+    // slowing holes
+    var zs = R.zones;
+    for (i = zs.length - 1; i >= 0; i--) {
+      var z = zs[i];
+      z.t -= dt;
+      if (z.t <= 0) { zs.splice(i, 1); continue; }
+      var n = queryCircle(z.x, z.y, z.r);
+      for (var j = 0; j < n; j++) if (!Q[j].k.float && !Q[j].k.boss) Q[j].pit = 0.25;
+    }
+    if (R.bigCd > 0) R.bigCd -= dt;
+  }
+
+  // the one thing you press: a burst all round you
+  function bigBark() {
+    if (R.bigCd > 0 || R.falling) return;
+    var pl = R.pl, s = R.s, rad = 46 * s.barkSize;
+    R.bigCd = 3.5;
+    burst(pl.x, pl.y, rad, 10 + 3 * R.up.bark, 250);
+    clearShots(pl.x, pl.y - 4, rad + 6);
+    addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, rad, 1);
+    pl.barkT = 0.25; pl.hop = 0.25;
+    shake(1.5);
+    R.barkAt = R.time; sfx("bark", pl.voice, 0.9);
+  }
+
+  function addPower(id, owner, mult, name) {
+    if (!POW[id]) return null;
+    var slot = 0;
+    for (var i = 0; i < R.powers.length; i++) if (R.powers[i].id === id) slot++;
+    var p = { id: id, lvl: 1, mult: mult || 1, o: owner, name: name || id, pid: R.powers.length % 8, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
+    p.cd = POW[id].cd ? 0.6 + R.powers.length * 0.35 : 0;
+    if (POW[id].init) POW[id].init(p);
+    R.powers.push(p);
+    return p;
+  }
+
+  function hurtPlayer() {
+    var pl = R.pl;
+    if (pl.inv > 0 || R.falling || R.cleared) return;
+    var ps = R.powers;
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      if (p.id === "shield" && p.charge) {
+        p.charge = false; p.cd = POW.shield.recharge(p.lvl);
+        burst(pl.x, pl.y, 38, 6 + 6 * p.lvl * p.mult, 260);
+        addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, 38, 0);
+        pl.inv = 0.8; shake(1.5);
+        sfx("pop", 0.7, 0.8);
+        addText("blocked", pl.x, pl.y - 24, "#9ad0f2");
+        return;
+      }
+    }
+    R.hp -= 2; R.hits++;
+    pl.inv = 1.2; pl.hurtT = 0.35; R.redFlash = 0.25;
+    shake(3.5);
+    sfx("hurt", 1, 1);
+    burst(pl.x, pl.y, 36, 0, 220);
+    if (R.hp <= 0) { R.hp = 0; startFall(); }
+  }
+
+  // ---------------------------------------------------------------- the run
+  var FR_LINES = [
+    "Bark first. Explain later.",
+    "Steady, mon ami. It is only a dream. A loud one.",
+    "I do not care for balloons. Say so on my behalf.",
+    "A lookout looks out. Down here, one looks around.",
+    "Courage is like lunch. Keep some for later.",
+  ];
+  var FR_VET = [
+    "The waiting room. I never liked it either. Courage.",
+    "They will say it does not hurt. Bark anyway.",
+    "Nobody has ever needed a cone. I maintain this.",
+  ];
+  var FR_BOSS = {
+    boss_balloon: "That one. That is the one I told you about. Loudly, now.",
+    boss_vacuum: "It eats crumbs for a living. Do not let it tell you otherwise.",
+    boss_storm: "Thunder. I would rather it didn't. Stay close to me.",
+    boss_cone: "The Cone. Chin up, mon ami. It cannot get us all.",
+  };
+
+  function newRun(opts) {
+    var st = TB.state, party = [], seen = {};
+    if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], charms: {}, banked: 0 };
+    if (!st.delve.charms) st.delve.charms = {};
+    (opts.party || []).forEach(function (id) {
+      var def = TB.game && TB.game.dogDef ? TB.game.dogDef(id) : null;
+      if (def && !seen[id] && party.length < 3) { seen[id] = 1; party.push(def); }
+    });
+    R = {
+      phase: "card", onExit: opts.onExit, exited: false, committed: false, party: party,
+      time: 0, tick: 0, cardT: 0, sel: 0,
+      floor: 0, seed: (Math.random() * 0x7fffffff) | 0, bestBefore: st.delve.best || 0,
+      map: new Uint8Array(AW * AH), tiles: new Array(AW * AH), mapCanvas: null, props: [],
+      pl: null, comps: [], powers: [],
+      en: [], free: [], picks: [], pickFree: [], fx: [], fxFree: [], haz: [], hazFree: [], shots: [], shotFree: [],
+      zones: [], texts: [], dl: [],
+      s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0 },
+      hp: 10, maxHp: 10, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
+      biscuits: 0, items: [], charmsGot: [], rescued: null, treats: 0, triumph: false,
+      kills: 0, quota: 0, shooed: 0, hits: 0, cleared: false, boss: null,
+      stairs: null, chest: null, jar: null, jampa: null,
+      cam: { x: 0, y: 0 }, shake: 0, redFlash: 0, fade: 0, fadeOut: 0, banner: null, quip: null,
+      pullX: 0, pullY: 0, hurtQ: false, falling: 0, bigCd: 0,
+      popAt: -1, barkAt: -1, tickAt: -1, thunderAt: -1, combo: 0, comboT: 0, biscPulse: 0, healPulse: 0, waveFlash: 0,
+      sp: { t: 0, next: 0, wave: 0, waves: 0, interval: 1, cap: 20, group: 2, waveEvery: 9, waveSize: 6 },
+      hpMult: 1, bossMult: 1, spdMult: 1, fleeDist: 220,
+      cards: null, cardLock: 0, cardHeld: null, end: null, onStairs: false, hint: 0,
+    };
+    R.cardHeld = heldDirs();
+    recalc();
+    R.hp = R.maxHp;
+    R.pl = makeDog({ id: "you", name: st.name || "Pup", coat: st.coat, markings: st.markings, voice: 1 }, PW / 2, PH / 2);
+    addPower("bark", R.pl, 1, "Bark");
+    party.forEach(function (def) { joinPack(def); });
+    resolveArt();
+  }
+
+  function joinPack(def) {
+    var pl = R.pl, c = makeDog(def, pl.x - 10 - R.comps.length * 8, pl.y);
+    R.comps.push(c);
+    if (def.id === "francois") c.power = addPower("ring", c, 2, "The Lookout's Bark");
+    else c.power = addPower(POW[def.power] ? def.power : "ring", c, 1, def.powerName || "Bark");
+    return c;
+  }
+
+  function recycle(list, pool) { for (var i = 0; i < list.length; i++) pool.push(list[i]); list.length = 0; }
+
+  function startFloor(n) {
+    var st = TB.state, boss = isBoss(n), S = R.sp, pl = R.pl, i;
+    R.floor = n;
+    if (n > (st.delve.best || 0)) { st.delve.best = n; TB.store.write(); }
+    R.hpMult = hpMult(n) * (boss ? 0.55 : 1); // a boss's hangers-on are flimsier
+    R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (n - 1));
+    R.bossMult = hpMult(n) / hpMult(themeFloor(n));
+    buildPool(n);
+    resolveArt();
+    buildMap();
+    recycle(R.en, R.free); recycle(R.picks, R.pickFree); recycle(R.fx, R.fxFree); recycle(R.haz, R.hazFree); recycle(R.shots, R.shotFree);
+    buildGrid(); // nothing stale left to find
+    R.zones.length = 0; R.texts.length = 0;
+    R.kills = 0; R.quota = quotaFor(n); R.cleared = false; R.boss = null;
+    R.stairs = null; R.chest = null; R.jar = null; R.jampa = null; R.onStairs = false;
+    R.pullX = 0; R.pullY = 0; R.hurtQ = false;
+    pl.x = PW / 2; pl.y = PH / 2 + 8; pl.kx = 0; pl.ky = 0; pl.dir = "down"; pl.state = ""; pl.inv = 1.5;
+    trailReset(pl.x, pl.y);
+    for (i = 0; i < R.comps.length; i++) {
+      var c = R.comps[i];
+      c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - (i + 1) * 13; c.y = pl.y; c.dir = "right";
+    }
+    for (i = 0; i < R.powers.length; i++) { var p = R.powers[i]; p.wave = 0; p.bt = 0; p.show = 0; }
+    S.t = 0; S.next = 0.3;
+    if (boss) {
+      S.interval = Math.max(1.2, 2.6 - 0.04 * n); S.cap = 8 + Math.min(30, n); S.group = 2; S.waveSize = 0; S.wave = 99; S.waveEvery = 99;
+      var b = spawnEnemy(bossKind(n), PW / 2, PH / 2 - Math.min(84, Math.max(52, view.h * 0.3)));
+      if (b) { b.spawnT = 1.6; R.boss = b; }
+    } else {
+      S.interval = Math.max(TUNE.intMin, TUNE.intA - TUNE.intB * n);
+      S.cap = Math.min(TUNE.capMax, TUNE.capA + TUNE.capB * n);
+      S.group = 2 + Math.min(3, n / 3);
+      S.waveEvery = TUNE.waveEvery; S.wave = 2.5; S.waves = 0;
+      S.waveSize = Math.round(TUNE.waveA + TUNE.waveB * n);
+    }
+    snapCam();
+    var t = themeFloor(n);
+    R.banner = { title: "Floor " + n, sub: boss ? KINDS[bossKind(n)].name : t === 16 ? "The Waiting Room" : n === 21 ? "The dream comes round again" : null, t: 0 };
+    R.quip = null;
+    quipFor(n);
+    music(boss ? "boss" : "cave");
+    if (boss) sfx("boss", 1, 0.8); else if (n > 1) sfx("stairs", 1, 0.8);
+    R.fade = 1; R.fadeOut = 0;
+  }
+
+  // now and then somebody in the pack has something to say
+  function quipFor(n) {
+    var cs = R.comps, boss = isBoss(n);
+    if (!cs.length) return;
+    var fr = null, i;
+    for (i = 0; i < cs.length; i++) if (cs[i].id === "francois") fr = cs[i];
+    if (fr && (boss || themeFloor(n) === 16 || rnd() < 0.3)) {
+      R.quip = { who: fr.name, text: boss ? FR_BOSS[bossKind(n)] : isVet(n) ? TB.pick(FR_VET) : TB.pick(FR_LINES), t: 0 };
+      return;
+    }
+    if (!boss && n > 1 && rnd() > 0.45) return;
+    var c = TB.pick(cs), lines = c.def.lines && c.def.lines.cave;
+    if (c === fr) R.quip = { who: fr.name, text: isVet(n) ? TB.pick(FR_VET) : TB.pick(FR_LINES), t: 0 };
+    else if (lines && lines.length) R.quip = { who: c.name, text: TB.pick(lines), t: 0 };
+  }
+
+  function snapCam() {
+    var pl = R.pl, c = R.cam;
+    c.x = view.w >= PW ? (PW - view.w) / 2 : clamp(pl.x - view.w / 2, 0, PW - view.w);
+    c.y = view.h >= PH ? (PH - view.h) / 2 : clamp(pl.y - 8 - view.h / 2, 0, PH - view.h);
+  }
+  function updateCam(dt) {
+    var pl = R.pl, c = R.cam, k = Math.min(1, dt * 9);
+    var tx = view.w >= PW ? (PW - view.w) / 2 : clamp(pl.x - view.w / 2, 0, PW - view.w);
+    var ty = view.h >= PH ? (PH - view.h) / 2 : clamp(pl.y - 8 - view.h / 2, 0, PH - view.h);
+    c.x += (tx - c.x) * k; c.y += (ty - c.y) * k;
+    R.fleeDist = Math.max(view.w, view.h) * 0.5 + 60;
+  }
+
+  // the floor goes quiet: what is left loses its nerve, and the way down appears
+  function clearFloor() {
+    var en = R.en, pl = R.pl, i;
+    if (R.cleared) return;
+    R.cleared = true;
+    for (i = 0; i < en.length; i++) {
+      var e = en[i];
+      if (e.dead) continue;
+      e.dead = true;
+      addFx(FX_POP, e.x, e.y - e.z - (e.k.hover || 0), 0.3 + rnd() * 0.2);
+      if (!e.k.boss) dropPick(0, e.x, e.y, e.xp);
+      if (e.carry) dropPick(1, e.x, e.y, e.carry);
+    }
+    recycle(R.haz, R.hazFree); recycle(R.shots, R.shotFree);
+    magnetAll();
+    shake(2.5);
+    sfx("stairs", 1.2, 0.9);
+    var t = themeFloor(R.floor), reach = clamp(Math.min(view.w, view.h) * 0.3, 40, 72);
+    freeSpot(pl.x, pl.y, reach);
+    var sx = (tmpX >> 4) * T + 8, sy = ((tmpY - 1) >> 4) * T + 15; // the tile the free spot stands on, counted as solidAt counts it
+    if (t === 20) R.jar = { dk: 3, x: sx, y: sy, open: false, t: 0 };
+    else R.stairs = { x: sx, y: sy, t: 0 };
+    for (i = 0; i < 12; i++) { freeSpot(pl.x, pl.y, reach * 0.8); if (TB.dist(tmpX, tmpY, sx, sy) > 30) break; }
+    R.chest = { dk: 4, x: tmpX, y: tmpY, open: false, t: 0 };
+    R.banner = { title: isBoss(R.floor) ? "Shooed!" : "All quiet", sub: t === 20 ? "Somebody left a jar out." : "The stairs are open.", t: 0, small: true };
+    pl.inv = Math.max(pl.inv, 1);
+    if (isBoss(R.floor)) music("cave");
+  }
+
+  function bossDown(e) {
+    var i, st = TB.state;
+    R.boss = null;
+    for (i = 0; i < 7; i++) addFx(FX_POP, e.x + rr(-22, 22), e.y - rr(0, e.k.h * 0.8), 0.3 + i * 0.07, 0, 0, 2);
+    for (i = 0; i < 10; i++) dropPick(0, e.x + rr(-14, 14), e.y + rr(-10, 10), Math.ceil(e.xp / 10));
+    for (i = 0; i < 6; i++) dropPick(1, e.x + rr(-14, 14), e.y + rr(-10, 10), 1 + ((R.floor / 10) | 0));
+    shake(6);
+    sfx("boss", 1.4, 1);
+    var x = e.x, y = e.y, kind = e.kind;
+    clearFloor();
+    for (i = 0; i < R.comps.length; i++) { R.comps[i].hop = 0.35; if (!R.comps[i].busy) pose(R.comps[i], "happy", 1.2); }
+    // somebody has been sitting down here with the bad dreams
+    if (kind === "boss_balloon" && !R.rescued && !st.pack.jampa && TB.game && TB.game.dogDef) {
+      var def = TB.game.dogDef("jampa");
+      if (def) {
+        freeSpot(x, y, 26);
+        R.jampa = { dk: 5, def: def, x: tmpX, y: tmpY, t: 0, img: TB.coatImage(def.coat, def.markings), talking: false };
+      }
+    }
+  }
+
+  // already in the bag at home, or picked up earlier in this dream
+  function holding(id) { return (TB.inv && TB.inv.count && TB.inv.count(id) > 0) || R.items.indexOf(id) >= 0; }
+
+  function openChest() {
+    var c = R.chest, st = TB.state, boss = isBoss(R.floor);
+    if (!c || c.open) return;
+    c.open = true; c.t = 0;
+    sfx("chest", 1, 1);
+    gainBiscuits((4 + R.floor) * (boss ? 2 : 1), c.x, c.y - 18);
+    for (var i = 0; i < 5; i++) addFx(FX_SPR, c.x + rr(-8, 8), c.y - 8, 0.5 + i * 0.06, 0, rr(-24, 24), -30, "delve/pick_biscuit");
+    if (TUNE.chestHeal && heal(TUNE.chestHeal)) addFx(FX_SPR, c.x, c.y - 14, 0.8, 0, 0, -14, "ui/i_heart");
+    if (boss || rnd() < 0.45) {
+      var open = CHARM_IDS.filter(function (id) { return ch(id) < CHARM_MAX; });
+      if (open.length) {
+        var id = TB.pick(open);
+        st.delve.charms[id] = ch(id) + 1;
+        R.charmsGot.push(id);
+        recalc();
+        TB.toast(CHARMS[id].name + ", level " + ch(id) + ". " + CHARMS[id].desc, "items/" + id, 4);
+        TB.store.write();
+      } else gainBiscuits(10, c.x, c.y - 26);
+    }
+    if (boss && themeFloor(R.floor) >= 10) { R.items.push("star"); TB.toast("A fallen star, still warm.", "items/star", 3.5); }
+    // the first boss chest holds the dark glasses Nyima asks about, until she has them
+    if (boss && !(st.pack && st.pack.nyima) && !holding("sunglasses")) {
+      R.items.push("sunglasses"); TB.toast("A pair of dark glasses. Very dignified.", "items/sunglasses", 3.5);
+    }
+  }
+
+  function jampaJoins(quiet) {
+    var j = R.jampa;
+    if (!j) return;
+    R.jampa = null;
+    var c = joinPack(j.def);
+    c.x = j.x; c.y = j.y; c.hop = 0.35;
+    R.rescued = "jampa";
+    for (var i = 0; i < 5; i++) addFx(FX_SPR, j.x + rr(-8, 8), j.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
+    sfx("heart", 1, 1);
+    if (!quiet) TB.toast("Jampa walks with you. " + (j.def.powerName || "Good Company") + ": a bubble takes one hit.", "ui/i_paw", 4.5);
+  }
+
+  function talkJampa() {
+    var j = R.jampa;
+    if (!j || j.talking) return;
+    j.talking = true;
+    var lines = (j.def.lines && j.def.lines.meet) || ["Oh. Hello. You came all the way down.", "I came to sit with the bad dreams. Then I lost the stairs."];
+    TB.say(lines.slice(0, 4), { who: TB.whoDog(j.def, "happy"), onDone: function () { if (R) jampaJoins(false); } });
+  }
+
+  // These menus open under a player who is walking: an arrow key still held would spin the choice with
+  // the browser's key repeat, and the Space meant as a Big Bark would then take whichever row it stopped on
+  // ("Wake up now" ends the run). Held arrows count again once let go; confirm waits `wait` seconds.
+  var DIRS = ["up", "down", "left", "right"];
+  function heldDirs() { var h = {}; for (var i = 0; i < 4; i++) h[DIRS[i]] = !!input.down[DIRS[i]]; return h; }
+  function quietHeld(h) {
+    if (!h) return;
+    for (var i = 0; i < 4; i++) { var d = DIRS[i]; if (h[d]) { if (input.down[d]) input.consume(d); else h[d] = false; } }
+  }
+  function calmMenu(cfg, wait) {
+    var m = TB.menu(cfg), held = heldDirs(), update = m && m.update;
+    if (update) m.update = function (dt) {
+      quietHeld(held);
+      if (wait > 0) { wait -= dt; input.consume("confirm"); }
+      update(dt);
+    };
+    return m;
+  }
+
+  function touchJar() {
+    var j = R.jar, st = TB.state;
+    if (!j || j.open) return;
+    j.open = true;
+    sfx("chest", 1.2, 1);
+    for (var i = 0; i < R.comps.length; i++) if (!R.comps[i].busy) pose(R.comps[i], R.comps[i].id === "francois" ? "dance" : "happy", 60);
+    TB.say(["You were very brave. You get a treat."], {
+      onDone: function () {
+        if (!R) return;
+        // first treat: sunglasses; second: headphones. Never a pair the dog already has.
+        var n = (st.delve.treats || 0) + R.treats, a = n === 0 ? "sunglasses" : "headphones", b = n === 0 ? "headphones" : "sunglasses";
+        var gift = n > 1 ? null : !holding(a) ? a : !holding(b) ? b : null;
+        R.treats++; R.triumph = true;
+        R.items.push("star");
+        if (gift) R.items.push(gift);
+        R.biscuits += 60; R.biscPulse = 0.5;
+        addText("+60", R.pl.x, R.pl.y - 22, TB.COL.gold);
+        sfx("levelup", 1, 1);
+        calmMenu({
+          title: "The Waiting Room is empty.", width: 196, noCancel: true,
+          items: [
+            { label: "Wake up", desc: "Home, with the treat and everything else.", onPick: function () { endRun("triumph"); } },
+            { label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, tougher. The treat is yours either way.", onPick: goDeeper },
+          ],
+        }, 0.35);
+      },
+    });
+  }
+
+  function askStairs() {
+    var next = R.floor + 1;
+    calmMenu({
+      title: "Floor " + R.floor + " is quiet.", width: 190,
+      items: [
+        { label: "Go deeper", right: "floor " + next, desc: isBoss(next) ? "Something big is waiting on floor " + next + "." : themeFloor(next) === 16 ? "It smells of disinfectant down there." : "More Jitters, more biscuits, a longer way up.", onPick: goDeeper },
+        { label: "Wake up now", desc: "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun("woke"); } },
+      ],
+      onCancel: function () {},
+    }, 0.35);
+  }
+
+  function goDeeper() {
+    openChest();
+    jampaJoins(true);
+    R.fadeOut = 0.32;
+  }
+
+  function pauseMenu() {
+    input.consume("cancel"); input.consume("menu");
+    var togo = Math.max(0, R.quota - R.kills);
+    var half = !R.cleared, left = R.boss ? KINDS[R.boss.kind].name + " is still up." : togo + (togo === 1 ? " Jitter to go." : " Jitters to go.");
+    calmMenu({
+      title: "Paused", width: 190,
+      items: [
+        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? "The way down is open." : left) },
+        { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(half ? "bail" : "woke"); } },
+      ],
+      onCancel: function () {},
+    }, 0);
+  }
+
+  function startFall() {
+    var en = R.en, pl = R.pl;
+    R.falling = 1.7;
+    pl.state = "scared"; pl.poseT = 0; pl.kx = 0; pl.ky = 0;
+    for (var i = 0; i < en.length; i++) en[i].stun = 99;
+    recycle(R.haz, R.hazFree); recycle(R.shots, R.shotFree);
+    R.cards = null;
+  }
+
+  // bank the run. Done as the end card opens, so closing the tab on it loses nothing.
+  function endRun(outcome) {
+    if (R.phase === "end") return;
+    var st = TB.state, i;
+    if (outcome !== "faint" && outcome !== "bail") { openChest(); jampaJoins(true); }
+    if (R.triumph && outcome === "woke") outcome = "triumph";
+    var got = R.biscuits, kept = outcome === "faint" || outcome === "bail" ? Math.ceil(got / 2) : got;
+    R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), charms: R.charmsGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed };
+    R.phase = "end"; R.cardT = 0; R.cards = null;
+    ui.toasts.length = 0; // the card says it all
+    if (!R.committed) {
+      R.committed = true;
+      st.delve.best = Math.max(st.delve.best || 0, R.floor);
+      st.delve.runs = (st.delve.runs || 0) + 1;
+      st.delve.banked = (st.delve.banked || 0) + kept;
+      if (R.treats) st.delve.treats = (st.delve.treats || 0) + R.treats;
+      st.biscuits = (st.biscuits || 0) + kept;
+      for (i = 0; i < R.items.length; i++) TB.inv.add(R.items[i], 1);
+      TB.store.write();
+    }
+    for (i = 0; i < R.comps.length; i++) { var c = R.comps[i]; c.busy = null; c.hidden = false; }
+    sfx(outcome === "faint" ? "back" : "levelup", 1, 0.9);
+  }
+
+  function finish() {
+    if (!R || R.exited) return;
+    R.exited = true;
+    var e = R.end, cb = R.onExit;
+    var result = e ? { floor: e.floor, biscuits: e.kept, rescued: e.rescued || null, items: e.items, outcome: e.outcome, charms: e.charms } : null;
+    if (cb) cb(result);
+  }
+
+  // ---------------------------------------------------------------- level-up cards
+  var GENERIC = {
+    bark: { title: "Bigger Bark", desc: "Your bark reaches further and shoos harder.", icon: "delve/bark_cone", max: 6, w: 2 },
+    paws: { title: "Quick Paws", desc: "The whole pack moves a little faster.", icon: "items/paw", max: 5, w: 1.6 },
+    nose: { title: "Good Nose", desc: "Pick things up from further away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
+    heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6 },
+    lucky: { title: "Lucky Tail", desc: "More biscuits from everything.", icon: "items/biscuit", max: 5, w: 1.2 },
+    wind: { title: "Second Wind", desc: "A green bean break. Two hearts back.", icon: "items/green_bean", w: 1 },
+    turkey: { title: "Turkey Dinner", desc: "Every heart back. All meats are good meats.", icon: "items/turkey", w: 0.5 },
+    cheese: { title: "A Bit of Cheese", desc: "Worth ten biscuits. Possibly more to some.", icon: "items/cheese", w: 0.5 },
+  };
+
+  function openLevelCards() {
+    var pool = [], i, id, g;
+    R.pendingLevels--;
+    for (i = 0; i < R.powers.length; i++) {
+      var p = R.powers[i];
+      if (p.id !== "bark" && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1), desc: POW[p.id].desc, dog: p.o });
+    }
+    for (id in GENERIC) {
+      g = GENERIC[id];
+      var w = g.w, missing = R.maxHp - R.hp;
+      if (g.max && R.up[id] >= g.max) continue;
+      if (id === "wind") { if (missing < 2) continue; w = 0.8 + missing * 0.35; }
+      if (id === "turkey") { if (missing < 5) continue; }
+      pool.push({ kind: id, w: w, title: g.title, sub: g.max ? "Lv " + R.up[id] + " > " + (R.up[id] + 1) : "", desc: g.desc, icon: g.icon === "items/turkey" && !(TB.sheets.items && TB.sheets.items.frames.turkey) ? art2("turkey", "items/momo") : g.icon });
+    }
+    var out = [];
+    while (out.length < 3 && pool.length) {
+      var total = 0, r;
+      for (i = 0; i < pool.length; i++) total += pool[i].w;
+      r = rnd() * total;
+      for (i = 0; i < pool.length; i++) { r -= pool[i].w; if (r <= 0) break; }
+      if (i >= pool.length) i = pool.length - 1;
+      out.push(pool.splice(i, 1)[0]);
+    }
+    R.cards = out; R.sel = 0; R.cardLock = 0.45; R.cardT = 0;
+    R.cardHeld = heldDirs(); // an arrow held from walking must not spin the choice
+    sfx("levelup", 1, 0.9);
+    if (delve.autoPick) pickCard(clamp(delve.autoPick(out, R) | 0, 0, out.length - 1));
+  }
+
+  function pickCard(i) {
+    var c = R.cards && R.cards[i], pl = R.pl;
+    if (!c) return;
+    if (c.kind === "power") { c.p.lvl++; c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
+    else if (c.kind === "wind") heal(4);
+    else if (c.kind === "turkey") heal(99);
+    else if (c.kind === "cheese") gainBiscuits(10, pl.x, pl.y - 20);
+    else R.up[c.kind]++;
+    recalc();
+    R.cards = null;
+    if (pl.inv < 0.7) pl.inv = 0.7;
+    sfx("select", 1, 1);
+    addFx(FX_CIRC, pl.x, pl.y - 6, 0.5, 0, 30, 0, "#f2c040");
+  }
+
+  function updateCards(dt) {
+    var n = R.cards.length;
+    quietHeld(R.cardHeld);
+    if (R.cardLock > 0) { R.cardLock -= dt; return; }
+    if (input.pressed("right") || input.pressed("down")) { R.sel = (R.sel + 1) % n; sfx("move", 1, 1); }
+    if (input.pressed("left") || input.pressed("up")) { R.sel = (R.sel + n - 1) % n; sfx("move", 1, 1); }
+    if (input.pressed("confirm")) { input.consume("confirm"); pickCard(R.sel); }
+  }
+
+  // ---------------------------------------------------------------- one step of the game
+  function step(dt) {
+    var pl = R.pl, i;
+    R.time += dt; R.tick++;
+    if (R.falling > 0) {
+      R.falling -= dt;
+      pl.t += dt;
+      updateFx(dt);
+      if (R.falling <= 0) { R.falling = 0; endRun("faint"); }
+      return;
+    }
+    updatePlayer(dt);
+    updateComps(dt);
+    updateSpawner(dt);
+    updateEnemies(dt);
+    buildGrid();
+    separate();
+    if (!R.cleared) touchPlayer();
+    updatePowers(dt);
+    updateHazards(dt);
+    updateShots(dt);
+    updatePicks(dt);
+    updateFx(dt);
+    if (R.hurtQ) { R.hurtQ = false; hurtPlayer(); }
+    // sweep out everything that was shooed this frame
+    var en = R.en, n = 0;
+    for (i = 0; i < en.length; i++) { var e = en[i]; if (e.dead) R.free.push(e); else en[n++] = e; }
+    if (n !== en.length) { en.length = n; buildGrid(); } // the sweep renumbers everyone: keep the grid honest for next frame's bark
+    if (R.boss && R.boss.dead) R.boss = null;
+    if (!R.cleared && !R.falling && !isBoss(R.floor) && R.kills >= R.quota) clearFloor();
+
+    // things to walk into
+    if (R.cleared) {
+      var c = R.chest, s = R.stairs, j = R.jar, jp = R.jampa;
+      if (c) { c.t += dt; if (!c.open && TB.dist(pl.x, pl.y, c.x, c.y) < 12) openChest(); }
+      if (jp) { jp.t += dt; if (!jp.talking && TB.dist(pl.x, pl.y, jp.x, jp.y) < 16) talkJampa(); }
+      if (j) { j.t += dt; if (!j.open && TB.dist(pl.x, pl.y, j.x, j.y - 2) < 12) touchJar(); }
+      if (s) {
+        s.t += dt;
+        var on = s.t > 0.5 && Math.abs(pl.x - s.x) < 7 && pl.y > s.y - 14 && pl.y < s.y + 3;
+        if (on && !R.onStairs) askStairs();
+        R.onStairs = on;
+      }
+    }
+    updateCam(dt);
+  }
+
+  function updateFx(dt) {
+    var fx = R.fx, i;
+    for (i = fx.length - 1; i >= 0; i--) {
+      var f = fx[i];
+      f.t += dt;
+      if (f.t >= f.life) { R.fxFree.push(f); fx[i] = fx[fx.length - 1]; fx.length--; }
+    }
+    var ts = R.texts;
+    for (i = ts.length - 1; i >= 0; i--) { ts[i].t += dt; if (ts[i].t > 0.9) ts.splice(i, 1); }
+    if (R.shake > 0) R.shake = Math.max(0, R.shake - dt * 14);
+    if (R.redFlash > 0) R.redFlash -= dt;
+    if (R.biscPulse > 0) R.biscPulse -= dt;
+    if (R.healPulse > 0) R.healPulse -= dt;
+    if (R.banner) { R.banner.t += dt; if (R.banner.t > (R.banner.small ? 2.2 : 2.6)) R.banner = null; }
+    if (R.quip) { R.quip.t += dt; if (R.quip.t > 4.2) R.quip = null; }
+    if (R.pl.hop > 0) R.pl.hop -= dt;
+  }
+
+  // ---------------------------------------------------------------- drawing helpers
+  function oval(ctx, x, y, rx, ry, color) {
+    ctx.fillStyle = color;
+    x = Math.round(x); y = Math.round(y);
+    for (var dy = -ry; dy <= ry; dy++) {
+      var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.01))));
+      if (w > 0) ctx.fillRect(x - w, y + dy, w * 2, 1);
+    }
+  }
+  function disc(ctx, x, y, r, color) { if (r > 0) oval(ctx, x, y, r, r, color); }
+  function dots(ctx, x, y, r, squash, n, phase, color) {
+    ctx.fillStyle = color;
+    for (var i = 0; i < n; i++) {
+      var a = phase + i * TAU / n;
+      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * squash), 1, 1);
+    }
+  }
+  function sprRot(ctx, key, x, y, ang, sc, alpha) {
+    var f = TB.frame(key);
+    if (!f || alpha <= 0) return;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(ang);
+    if (sc !== 1) ctx.scale(sc, sc);
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    ctx.drawImage(f.img, f.x, f.y, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
+    ctx.restore();
+  }
+  // a sprite scaled about its feet
+  function sprS(ctx, key, x, y, sc, flip, img, alpha) {
+    var f = TB.frame(key);
+    if (!f) return;
+    var w = Math.max(1, Math.round(f.w * sc)), h = Math.max(1, Math.round(f.h * sc));
+    var dx = Math.round(x - w / 2), dy = Math.round(y - h + 1);
+    if (alpha < 1) { if (alpha <= 0) return; ctx.globalAlpha = alpha; }
+    if (flip) {
+      ctx.save(); ctx.translate(dx + w, dy); ctx.scale(-1, 1);
+      ctx.drawImage(img || f.img, f.x, f.y, f.w, f.h, 0, 0, w, h);
+      ctx.restore();
+    } else ctx.drawImage(img || f.img, f.x, f.y, f.w, f.h, dx, dy, w, h);
+    ctx.globalAlpha = 1;
+  }
+  function plain() { O.flip = false; O.img = null; O.alpha = null; O.tl = false; return O; }
+  function byY(a, b) { return a.y - b.y; }
+
+  // ---------------------------------------------------------------- the world
+  function drawEnemy(ctx, e, cx, cy) {
+    var k = e.k, sx = Math.round(e.x - cx), sy = Math.round(e.y - cy);
+    var alpha = e.spawnT > 0 ? clamp(1 - e.spawnT / 0.45, 0.1, 1) : 1;
+    var lift = Math.round(e.z + (k.hover ? k.hover + Math.sin(e.t * 3 + e.ph) * 1.5 : 0));
+    plain();
+    if (k.boss) { ctx.globalAlpha = 0.6 * alpha; TB.sprRect(ctx, "delve/shadow_m", sx - k.r - 6, sy - 4, k.r * 2 + 12, 8); ctx.globalAlpha = 1; }
+    else { O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, k.big ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O); }
+    var f1 = (Math.floor(e.t * k.fps) & 1) === 1, key = f1 ? k.f1 : k.f0;
+    if (e.small && e.kind === "pill") key = f1 ? k.h1 : k.h0;
+    var white = e.flash > 0;
+    if (e.kind === "cracker" && e.state === 1) white = white || ((e.st * (e.st < 0.5 ? 16 : 8)) | 0) % 2 === 0;
+    if (e.state === 1 && (e.kind === "doorbell" || e.kind === "clipper")) sx += (R.tick & 2) ? 1 : -1;
+    if (e.kind === "boss_vacuum" && e.state === 0 && e.st < 0.45) sx += (R.tick & 2) ? 1 : -1;
+    var img = white ? whiteOf(k) : null;
+    var sc = e.scale, flip = e.face < 0;
+    if (e.lull > 0 && !k.boss) sc *= 0.76;
+    if (sc !== 1 && !(e.small && e.kind === "pill" && k.h0 !== k.f0)) sprS(ctx, key, sx, sy - lift, sc, flip, img, alpha);
+    else { O.flip = flip; O.img = img; O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, key, sx, sy - lift, O); }
+    plain();
+    if (e.carry) TB.spr(ctx, "delve/pick_biscuit", sx, sy - lift - k.h + 4, O);
+    if (e.stun > 0 && e.stun < 50) TB.spr(ctx, "delve/howl_note_" + ((R.tick >> 4) & 1), sx + 3, sy - lift - Math.round(k.h * sc) - 1 + ((R.tick >> 3) & 1), O);
+    if (e.kind === "boss_vacuum" && e.state === 2) {
+      for (var i = 0; i < 3; i++) { var a = R.time * 5 + i * TAU / 3; TB.spr(ctx, "delve/courage_" + (i & 1), sx + Math.cos(a) * 14, sy - k.h - 2 + Math.sin(a) * 4, O); }
+    }
+  }
+
+  function drawDog(ctx, d, cx, cy) {
+    if (d.hidden) return;
+    var sx = Math.round(d.x - cx), sy = Math.round(d.y - cy);
+    plain();
+    TB.spr(ctx, "delve/shadow_s", sx, sy + 1, O);
+    var key = dogFrame(d);
+    O.img = d.img;
+    var z = d.hop > 0 ? Math.round(Math.sin(clamp(d.hop / 0.3, 0, 1) * Math.PI) * 4) : 0;
+    if (d === R.pl) {
+      if (d.inv > 0 && !R.falling && !R.cleared && ((R.tick >> 2) & 1)) O.alpha = 0.4;
+      if (d.hurtT > 0) { var w = null; try { w = TB.tinted("tibbie", "#ffffff"); } catch (e) { w = null; } if (w) { O.img = w; O.alpha = null; } }
+    }
+    TB.spr(ctx, key, sx, sy + 2 - z, O);
+    plain();
+  }
+
+  function drawGround(ctx, cx, cy) {
+    var i, zs = R.zones, hz = R.haz;
+    for (i = 0; i < zs.length; i++) {
+      var z = zs[i];
+      ctx.globalAlpha = clamp(z.t, 0, 1);
+      if (TB.has("delve/pit")) TB.sprRect(ctx, "delve/pit", z.x - z.r - cx, z.y - z.r * 0.72 - cy, z.r * 2, z.r * 1.44);
+      else oval(ctx, z.x - cx, z.y - cy, z.r, Math.round(z.r * 0.7), "#1c1420");
+      ctx.globalAlpha = 1;
+    }
+    for (i = 0; i < R.powers.length; i++) { var p = R.powers[i], def = POW[p.id]; if (def.ground) def.ground(p, ctx, cx, cy); }
+    var s = R.stairs;
+    if (s) {
+      plain();
+      TB.spr(ctx, "delve/stairs_down", s.x - cx, s.y - cy, O);
+      dots(ctx, s.x - cx, s.y - 7 - cy, 11 + Math.sin(R.time * 4) * 1.5, 0.8, 14, R.time, "rgba(242,192,64,0.8)");
+    }
+    // where the lightning will land
+    for (i = 0; i < hz.length; i++) {
+      var h = hz[i];
+      if (h.wait > 0) continue;
+      var k = h.t / h.delay, x = h.x - cx, y = h.y - cy, blink = (R.tick >> (k > 0.6 ? 1 : 3)) & 1;
+      oval(ctx, x, y, h.r, Math.round(h.r * 0.7), blink ? "rgba(255,236,150,0.38)" : "rgba(242,160,64,0.24)");
+      dots(ctx, x, y, h.r, 0.7, 14, R.time * 3, blink ? "#fff4dc" : "#f2c040");
+      ctx.fillStyle = "#fff4dc";
+      ctx.fillRect(Math.round(x), Math.round(y) - 3, 1, 4); ctx.fillRect(Math.round(x), Math.round(y) + 2, 1, 1);
+    }
+    // boss tells
+    var b = R.boss;
+    if (b && !b.dead && b.spawnT <= 0) {
+      if (b.kind === "boss_cone" && b.state >= 1) {
+        var bl = (R.tick >> 2) & 1;
+        oval(ctx, b.dx - cx, b.dy - cy, 25, 17, bl ? "rgba(255,236,150,0.34)" : "rgba(242,160,64,0.22)");
+        dots(ctx, b.dx - cx, b.dy - cy, 25, 0.68, 22, R.time * 2, "#fff4dc");
+      } else if (b.kind === "boss_vacuum" && b.state === 0 && b.st < 0.45) {
+        ctx.fillStyle = (R.tick >> 2) & 1 ? "#fff4dc" : "#f2c040";
+        for (var q = 2; q < 12; q++) ctx.fillRect(Math.round(b.x + b.dx * q * 12 - cx) - 1, Math.round(b.y - 6 + b.dy * q * 12 - cy) - 1, 2, 2);
+      }
+    }
+  }
+
+  function drawPicks(ctx, cx, cy) {
+    var ps = R.picks, w = view.w + 8, h = view.h + 8, vet = isVet(R.floor) && has2("turkey");
+    plain();
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i], x = p.x - cx, y = p.y - cy;
+      if (x < -8 || y < -8 || x > w || y > h) continue;
+      var bob = Math.sin(p.t * 5) > 0 ? 1 : 0, key;
+      if (p.type === 0) key = p.v >= 5 ? "delve/courage_big" : ((p.t * 6) | 0) & 1 ? "delve/courage_1" : "delve/courage_0";
+      else if (p.type === 1) key = "delve/pick_biscuit";
+      else if (p.type === 2) key = vet ? "delve2/turkey" : "delve/pick_heart";
+      else key = "delve/pick_magnet";
+      TB.spr(ctx, key, x, y + 3 - bob, O);
+    }
+  }
+
+  function drawFx(ctx, cx, cy) {
+    var fx = R.fx, i;
+    plain();
+    for (i = 0; i < fx.length; i++) {
+      var f = fx[i], k = f.t / f.life, x = f.x - cx, y = f.y - cy, r;
+      switch (f.type) {
+        case FX_POP:
+          if (f.c === 2) sprS(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y + 6, 2, false, null, 1);
+          else { O.alpha = f.c === 1 ? 0.7 : null; TB.spr(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y, O); O.alpha = null; }
+          break;
+        case FX_RING:
+          r = f.b * (1 - (1 - k) * (1 - k));
+          ctx.globalAlpha = clamp(1.15 - k, 0, 1);
+          TB.sprRect(ctx, "delve/bark_ring_" + Math.min(2, (k * 3) | 0), x - r, y - r * 0.82, r * 2, r * 1.64);
+          if (f.c) { r *= 0.72; TB.sprRect(ctx, "delve/bark_ring_" + Math.min(2, (k * 3) | 0), x - r, y - r * 0.82, r * 2, r * 1.64); }
+          ctx.globalAlpha = 1;
+          break;
+        case FX_CONE:
+          sprRot(ctx, "delve/bark_cone", x + Math.cos(f.a) * (10 + k * (f.b - 14)), y + Math.sin(f.a) * (10 + k * (f.b - 14)), f.a, f.c * (0.7 + 0.7 * k), 1 - k * k);
+          if (k > 0.3) sprRot(ctx, "delve/bark_cone", x + Math.cos(f.a) * (10 + (k - 0.3) * (f.b - 14)), y + Math.sin(f.a) * (10 + (k - 0.3) * (f.b - 14)), f.a, f.c * (0.5 + 0.6 * k), 0.7 - k * 0.6);
+          break;
+        case FX_SPR:
+          O.alpha = k > 0.6 ? clamp((1 - k) / 0.4, 0, 1) : null;
+          TB.spr(ctx, f.key, x + f.b * f.t, y + f.c * f.t, O);
+          O.alpha = null;
+          break;
+        case FX_TRAIL:
+          sprRot(ctx, "delve/zoom_trail", x, y, f.a, 1, 1 - k);
+          break;
+        case FX_BEAM:
+          ctx.globalAlpha = clamp(1.2 - k * 1.2, 0, 1);
+          TB.sprRect(ctx, "delve/sun_beam", x - f.b / 2, Math.min(0, y - 32), f.b, y - Math.min(0, y - 32));
+          ctx.globalAlpha = 1;
+          oval(ctx, x, y, Math.round(f.b * (1 + k)), Math.round(f.b * 0.6 * (1 + k)), "rgba(255,226,120," + (0.5 * (1 - k)).toFixed(2) + ")");
+          break;
+        case FX_BOLT:
+          if (k < 0.25) { ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fillRect(0, 0, view.w, view.h); }
+          O.alpha = clamp(1.3 - k * 1.3, 0, 1);
+          for (var yy = y; yy > -32; yy -= 31) TB.spr(ctx, "delve/lightning", x + (((yy | 0) >> 3) & 1 ? 1 : -1), yy, O);
+          O.alpha = null;
+          oval(ctx, x, y, 10, 6, "rgba(255,255,255," + (0.6 * (1 - k)).toFixed(2) + ")");
+          break;
+        case FX_CIRC:
+          r = f.b * (1 - (1 - k) * (1 - k));
+          ctx.globalAlpha = clamp(1.2 - k, 0, 1);
+          dots(ctx, x, y, r, 0.82, clamp((r * 0.9) | 0, 10, 56), f.t, f.key || "#fff4dc");
+          ctx.globalAlpha = 1;
+          break;
+      }
+    }
+    plain();
+  }
+
+  function drawWorld(ctx) {
+    var c = R.cam, sh = R.shake, vet = isVet(R.floor), i;
+    var cx = Math.round(c.x + (sh > 0 ? rr(-sh, sh) : 0)), cy = Math.round(c.y + (sh > 0 ? rr(-sh, sh) : 0));
+    ctx.fillStyle = vet ? "#27414a" : "#1c1420";
+    ctx.fillRect(0, 0, view.w, view.h);
+    if (R.mapCanvas) {
+      var sx = Math.max(0, cx), sy = Math.max(0, cy), ex = Math.min(PW, cx + view.w), ey = Math.min(PH, cy + view.h);
+      if (ex > sx && ey > sy) ctx.drawImage(R.mapCanvas, sx, sy, ex - sx, ey - sy, sx - cx, sy - cy, ex - sx, ey - sy);
+    } else {
+      var tx0 = Math.max(0, cx >> 4), ty0 = Math.max(0, cy >> 4), tx1 = Math.min(AW - 1, (cx + view.w) >> 4), ty1 = Math.min(AH - 1, (cy + view.h) >> 4);
+      O.flip = false; O.img = null; O.alpha = null; O.tl = true;
+      for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) TB.spr(ctx, R.tiles[ty * AW + tx], tx * T - cx, ty * T - cy, O);
+    }
+    plain();
+    var props = R.props, dl = R.dl, flick = (R.tick >> 3) & 1;
+    dl.length = 0;
+    for (i = 0; i < props.length; i++) {
+      var p = props[i];
+      if (p.x - cx < -20 || p.x - cx > view.w + 20) continue;
+      if (p.back) TB.spr(ctx, p.key2 && flick ? p.key2 : p.key, p.x - cx, p.y - cy, O);
+      else dl.push(p);
+    }
+    drawGround(ctx, cx, cy);
+    drawPicks(ctx, cx, cy);
+
+    // everything that stands up, back to front
+    var en = R.en, mx = view.w + 40, my = view.h + 90;
+    for (i = 0; i < en.length; i++) {
+      var e = en[i], ex2 = e.x - cx, ey2 = e.y - cy;
+      if (ex2 < -40 || ey2 < -20 || ex2 > mx || ey2 > my) continue;
+      dl.push(e);
+    }
+    for (i = 0; i < R.comps.length; i++) dl.push(R.comps[i]);
+    dl.push(R.pl);
+    if (R.chest) dl.push(R.chest);
+    if (R.jar) dl.push(R.jar);
+    if (R.jampa) dl.push(R.jampa);
+    dl.sort(byY);
+    for (i = 0; i < dl.length; i++) {
+      var a = dl[i];
+      if (a.dk === 0) drawEnemy(ctx, a, cx, cy);
+      else if (a.dk === 1) drawDog(ctx, a, cx, cy);
+      else if (a.dk === 2) { plain(); TB.spr(ctx, a.key2 && ((R.tick >> 4) & 1) ? a.key2 : a.key, a.x - cx, a.y - cy, O); }
+      else if (a.dk === 3) {
+        plain();
+        TB.spr(ctx, "delve/shadow_s", a.x - cx, a.y - cy + 1, O);
+        TB.spr(ctx, a.open ? art2("treat_jar_open", art2("treat_jar", "delve/chest_open")) : art2("treat_jar", "delve/chest"), a.x - cx, a.y - cy, O);
+        if (!a.open) dots(ctx, a.x - cx, a.y - 10 - cy, 13 + Math.sin(R.time * 4) * 2, 0.9, 12, -R.time, "rgba(242,192,64,0.9)");
+      } else if (a.dk === 4) {
+        plain();
+        var drop = a.t < 0.3 ? Math.round((1 - a.t / 0.3) * 20) : 0;
+        TB.spr(ctx, "delve/shadow_s", a.x - cx, a.y - cy + 1, O);
+        TB.spr(ctx, a.open ? "delve/chest_open" : "delve/chest", a.x - cx, a.y - cy - drop, O);
+      } else if (a.dk === 5) {
+        plain();
+        TB.spr(ctx, "delve/shadow_s", a.x - cx, a.y - cy + 1, O);
+        O.img = a.img;
+        TB.spr(ctx, "tibbie/sit_down", a.x - cx, a.y - cy + 2, O);
+        plain();
+        if (!a.talking) TB.spr(ctx, "items/bubble_exclaim", a.x - cx, a.y - cy - 20 + Math.round(Math.sin(R.time * 5)), O);
+      }
+    }
+    // powers and sparks on top
+    for (i = 0; i < R.powers.length; i++) { var pw = R.powers[i], def = POW[pw.id]; if (def.draw) def.draw(pw, ctx, cx, cy); }
+    var pl = R.pl, up = false;
+    for (i = 0; i < R.powers.length; i++) if (R.powers[i].id === "shield" && R.powers[i].charge) up = true;
+    if (up && !R.falling) { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 8, O); O.alpha = null; }
+    if (R.falling > 0) { plain(); TB.spr(ctx, "items/bubble_zzz", pl.x - cx, pl.y - cy - 20 - Math.round((1.7 - R.falling) * 3), O); }
+    // the mailbag's slow purple post
+    var sh2 = R.shots;
+    plain();
+    for (i = 0; i < sh2.length; i++) {
+      var s2 = sh2[i], wob = (R.tick >> 2) & 1;
+      ctx.fillStyle = "rgba(28,20,32,0.3)";
+      ctx.fillRect(Math.round(s2.x - cx) - 2, Math.round(s2.y - cy) + 7, 4, 1);
+      TB.spr(ctx, "delve/enemy_shot", s2.x - cx, s2.y - cy + 2 + wob, O);
+    }
+    drawFx(ctx, cx, cy);
+    var ts = R.texts;
+    for (i = 0; i < ts.length; i++) {
+      var t = ts[i];
+      TB.text(ctx, t.s, t.x - cx, t.y - cy - t.t * 16, { align: "center", color: t.c, shadow: TB.COL.plum, alpha: clamp(1.6 - t.t * 1.8, 0, 1) });
+    }
+    // which way to the stairs, the chest, the dog
+    if (R.cleared) {
+      if (R.stairs) pointer(ctx, R.stairs.x - cx, R.stairs.y - 8 - cy);
+      if (R.jar && !R.jar.open) pointer(ctx, R.jar.x - cx, R.jar.y - 10 - cy);
+      if (R.chest && !R.chest.open) pointer(ctx, R.chest.x - cx, R.chest.y - 8 - cy);
+      if (R.jampa) pointer(ctx, R.jampa.x - cx, R.jampa.y - 10 - cy);
+    } else if (R.boss && !R.boss.dead) pointer(ctx, R.boss.x - cx, R.boss.y - 16 - cy);
+  }
+
+  // an arrow on the rim of the screen toward something that is off it
+  function pointer(ctx, x, y) {
+    var top = (view.w < 300 ? 30 : 18) + (R.boss && !R.boss.dead ? 22 : 0), m = 7;
+    if (x >= 0 && x < view.w && y >= top && y < view.h - 8) return;
+    var px = clamp(x, m, view.w - m), py = clamp(y, top + m, view.h - 12 - m);
+    var dx = x - px, dy = y - py, key = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "ui/i_arrow_l" : "ui/i_arrow_r") : (dy < 0 ? "ui/i_arrow_u" : "ui/i_arrow_d");
+    var bob = (R.tick >> 3) & 1;
+    plain(); O.tl = true;
+    ctx.fillStyle = "rgba(43,29,42,0.7)"; ctx.fillRect(Math.round(px) - 6, Math.round(py) - 6, 12, 12);
+    TB.spr(ctx, key, Math.round(px) - 4 + (key.slice(-1) === "l" ? -bob : key.slice(-1) === "r" ? bob : 0), Math.round(py) - 4 + (key.slice(-1) === "u" ? -bob : key.slice(-1) === "d" ? bob : 0), O);
+    plain();
+  }
+
+  // ---------------------------------------------------------------- HUD
+  function drawHud(ctx) {
+    var narrow = view.w < 300, i, live = R.phase === "play" && !R.cards && !ui.busy() && !R.falling && R.fadeOut <= 0;
+    ctx.fillStyle = "rgba(43,29,42,0.6)";
+    ctx.fillRect(0, 0, view.w, narrow ? 26 : 14);
+    // courage
+    var n = R.maxHp / 2, pulse = R.healPulse > 0 && ((R.tick >> 2) & 1);
+    plain(); O.tl = true;
+    for (i = 0; i < n; i++) {
+      var v = R.hp - i * 2, x = 3 + i * 9, y = 3 - (pulse && v > 0 ? 1 : 0);
+      TB.spr(ctx, v >= 2 ? "ui/i_heart" : "ui/i_heart_empty", x, y, O);
+      if (v === 1) { var f = TB.frame("ui/i_heart"); if (f) ctx.drawImage(f.img, f.x, f.y, 4, f.h, x, y, 4, f.h); }
+    }
+    // biscuits and the pause button, top right
+    var bs = String(R.biscuits), bx = view.w - 17 - TB.measure(bs);
+    TB.text(ctx, bs, bx, 3, { color: R.biscPulse > 0 ? TB.COL.gold : TB.COL.cream });
+    TB.spr(ctx, "ui/i_biscuit", bx - 10, 3 - (R.biscPulse > 0 ? 1 : 0), O);
+    ctx.fillStyle = TB.COL.cream;
+    ctx.fillRect(view.w - 11, 3, 2, 7); ctx.fillRect(view.w - 7, 3, 2, 7);
+    if (live) ui.hot(view.w - 24, 0, 24, 20, pauseMenu);
+    // floor and quota, or the boss
+    var cx = Math.round(view.w / 2), fy = narrow ? 15 : 3, label = "Floor " + R.floor, lw = TB.measure(label), bw = 44;
+    var boss = R.boss && !R.boss.dead ? R.boss : null;
+    if (isBoss(R.floor)) {
+      TB.text(ctx, label, cx, fy, { align: "center", color: TB.COL.cream });
+      if (boss) {
+        var by = narrow ? 30 : 18, bbw = Math.min(170, view.w - 24), nm = KINDS[boss.kind].name;
+        TB.text(ctx, nm, cx, by, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum, font: "b" });
+        TB.bar(ctx, cx - Math.round(bbw / 2), by + 13, bbw, boss.hp / boss.mhp, "ui/bar_fill_red");
+      }
+    } else {
+      var x0 = cx - Math.round((lw + 5 + bw) / 2);
+      TB.text(ctx, label, x0, fy, { color: TB.COL.cream });
+      TB.bar(ctx, x0 + lw + 5, fy + 2, bw, R.cleared ? 1 : R.kills / R.quota, "ui/bar_fill_green");
+    }
+    // courage motes along the bottom
+    TB.bar(ctx, 0, view.h - 5, view.w, R.xp / R.xpNeed, "ui/bar_fill_blue");
+    TB.text(ctx, "Lv " + R.level, 3, view.h - 15, { color: TB.COL.cream, shadow: TB.COL.plum });
+    plain();
+
+    // banner
+    var b = R.banner;
+    if (b && !R.cards && R.phase === "play") {
+      var a = b.t < 0.25 ? b.t / 0.25 : clamp(((b.small ? 2.2 : 2.6) - b.t) / 0.5, 0, 1), yy = Math.round(view.h * 0.26);
+      TB.text(ctx, b.title, cx, yy, { font: "b", align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: a });
+      if (b.sub) TB.text(ctx, b.sub, cx, yy + 14, { align: "center", color: TB.COL.gold, shadow: TB.COL.plum, alpha: a });
+    }
+    // somebody speaks up
+    var q = R.quip;
+    if (q && !R.cards && R.phase === "play") {
+      var qa = q.t < 0.25 ? q.t / 0.25 : clamp((4.2 - q.t) / 0.5, 0, 1);
+      var maxW = Math.min(view.w - 12, 230), lines = TB.wrap(q.who + ": " + q.text, maxW - 12), qh = lines.length * 10 + 7, qw = 0;
+      for (i = 0; i < lines.length; i++) qw = Math.max(qw, TB.measure(lines[i]));
+      qw += 12;
+      var qx = Math.round((view.w - qw) / 2), qy = view.h - 22 - qh;
+      if (qx + qw > view.w - 40) qy = view.h - 48 - qh; // clear of the bark button
+      ctx.globalAlpha = qa;
+      TB.box(ctx, "ui/panel_dark", qx, qy, qw, qh);
+      ctx.globalAlpha = 1;
+      for (i = 0; i < lines.length; i++) TB.text(ctx, lines[i], qx + 6, qy + 4 + i * 10, { color: TB.COL.cream, alpha: qa });
+    }
+    // the Big Bark button: for thumbs, and a reminder for keys
+    var btx = view.w - 33, bty = view.h - 41;
+    var down = ui.isPressed(btx, bty, 28, 28) || R.bigCd > 3.3;
+    plain(); O.tl = true; O.alpha = R.bigCd > 0 ? 0.55 : 0.92;
+    TB.spr(ctx, down ? "ui/btn_bark_down" : "ui/btn_bark", btx, bty, O);
+    plain();
+    if (R.bigCd > 0) {
+      var hh = Math.round(24 * (R.bigCd / 3.5));
+      ctx.fillStyle = "rgba(43,29,42,0.5)";
+      ctx.fillRect(btx + 3, bty + 2 + (24 - hh), 22, hh);
+    } else if (!input.touch && R.floor === 1 && R.time < 12) TB.text(ctx, "B", btx + 14, bty - 9, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    if (live) ui.hot(btx - 4, bty - 4, 36, 36, null, function (isDown) { if (isDown && R && R.phase === "play" && !R.cards && !ui.busy()) bigBark(); });
+    // the thumb stick, where the thumb is
+    if (joy.on && live) {
+      dots(ctx, joy.sx, joy.sy, 16, 1, 20, 0, "rgba(255,244,220,0.5)");
+      disc(ctx, Math.round(joy.sx + joy.x * 14), Math.round(joy.sy + joy.y * 14), 5, "rgba(255,244,220,0.45)");
+    }
+    if (R.redFlash > 0) {
+      ctx.fillStyle = "rgba(210,79,64," + (R.redFlash * 1.1).toFixed(2) + ")";
+      ctx.fillRect(0, 0, view.w, 3); ctx.fillRect(0, view.h - 3, view.w, 3); ctx.fillRect(0, 0, 3, view.h); ctx.fillRect(view.w - 3, 0, 3, view.h);
+    }
+  }
+
+  // ---------------------------------------------------------------- cards: start, level up, the end
+  function frame1(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);
+  }
+  function backdrop(ctx) {
+    plain(); O.tl = true;
+    for (var y = 0; y < view.h; y += T) for (var x = 0; x < view.w; x += T) TB.spr(ctx, ((x * 7 + y * 13) >> 4) % 5 === 0 ? "delve/floor_1" : "delve/floor_0", x, y, O);
+    plain();
+    ctx.fillStyle = "rgba(28,20,32,0.62)";
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
+
+  function begin() {
+    if (R.phase !== "card") return;
+    R.phase = "play";
+    sfx("select", 1, 1);
+    startFloor(1);
+  }
+  function back() {
+    if (R.phase !== "card" || R.exited) return;
+    R.exited = true;
+    sfx("back", 1, 1);
+    var cb = R.onExit;
+    if (cb) cb(null);
+  }
+
+  function updateStartCard() {
+    quietHeld(R.cardHeld); // an arrow still held from the walk to the cave door
+    if (R.cardT < 0.3 || ui.busy()) return;
+    if (input.pressed("left") || input.pressed("right") || input.pressed("up") || input.pressed("down")) { R.sel = 1 - R.sel; sfx("move", 1, 1); }
+    if (input.pressed("confirm")) { input.consume("confirm"); if (R.sel === 0) begin(); else back(); }
+    else if (input.pressed("cancel")) { input.consume("cancel"); back(); }
+  }
+
+  function drawStartCard(ctx) {
+    var st = TB.state, i, members = [{ def: R.pl.def, power: "Bark", note: "you" }];
+    for (i = 0; i < R.comps.length; i++) members.push({ def: R.comps[i].def, power: R.comps[i].power ? R.comps[i].power.name : "" });
+    backdrop(ctx);
+    var n = members.length, cols = view.w >= 270;
+    var w = Math.min(view.w - 8, cols ? 304 : 214);
+    var owned = CHARM_IDS.filter(function (id) { return ch(id) > 0; });
+    var tip = TB.wrap(n > 1 ? "You only move. The pack barks by itself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark." : "You only move, and you bark by yourself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark.", w - 18);
+    var big = view.h >= 330, rowH = big ? 38 : 20;
+    var bodyH = cols ? 72 : n * rowH;
+    var charmH = owned.length ? 20 : 12;
+    var h = 22 + (cols ? 0 : 11) + bodyH + charmH + tip.length * 10 + 4 + 22 + 6;
+    var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
+    TB.box(ctx, "ui/panel", x, y, w, h);
+    TB.text(ctx, "The Dream Caves", x + 9, y + 5, { font: "b" });
+    var best = st.delve.best ? "Best: floor " + st.delve.best : "First time down";
+    if (cols) TB.text(ctx, best, x + w - 9, y + 7, { align: "right", color: TB.COL.inkSoft });
+    else TB.text(ctx, best, x + 9, y + 19, { color: TB.COL.inkSoft });
+    var cy = y + 22 + (cols ? 0 : 11);
+    if (cols) {
+      var colW = Math.floor((w - 12) / n);
+      for (i = 0; i < n; i++) {
+        var m = members[i], mx = x + 6 + i * colW + Math.floor(colW / 2);
+        TB.box(ctx, "ui/slot", mx - 18, cy, 36, 36, 4);
+        TB.drawPortrait(ctx, m.def.coat, m.def.markings, mx - 16, cy + 2, "happy");
+        TB.text(ctx, m.def.name, mx, cy + 38, { align: "center", color: TB.COL.ink });
+        var pl2 = TB.wrap(m.power, colW - 4);
+        for (var q = 0; q < pl2.length && q < 2; q++) TB.text(ctx, pl2[q], mx, cy + 49 + q * 10, { align: "center", color: TB.COL.blue });
+      }
+    } else {
+      for (i = 0; i < n; i++) {
+        var mm = members[i], ry = cy + i * rowH;
+        if (big) {
+          TB.box(ctx, "ui/slot", x + 8, ry, 36, 36, 4);
+          TB.drawPortrait(ctx, mm.def.coat, mm.def.markings, x + 10, ry + 2, "happy");
+          TB.text(ctx, mm.def.name, x + 50, ry + 7, { color: TB.COL.ink });
+          TB.text(ctx, mm.power, x + 50, ry + 19, { color: TB.COL.blue });
+        } else {
+          TB.spr(ctx, "ui/i_paw", x + 9, ry + 1, { tl: true });
+          TB.text(ctx, mm.def.name, x + 20, ry + 1, { color: TB.COL.ink });
+          TB.text(ctx, mm.power, x + 20, ry + 10, { color: TB.COL.blue });
+        }
+      }
+    }
+    cy += bodyH + 2;
+    if (owned.length) {
+      var step = Math.min(24, Math.floor((w - 18) / owned.length));
+      for (i = 0; i < owned.length; i++) {
+        TB.spr(ctx, "items/" + owned[i], x + 9 + i * step, cy, { tl: true });
+        TB.text(ctx, String(ch(owned[i])), x + 9 + i * step + 16, cy + 8, { color: TB.COL.inkSoft });
+      }
+    } else TB.text(ctx, w < 236 ? "No charms yet." : "No charms yet. Chests sometimes hold one.", x + 9, cy + 1, { color: TB.COL.dim });
+    cy += charmH;
+    for (i = 0; i < tip.length; i++) TB.text(ctx, tip[i], x + 9, cy + i * 10, { color: TB.COL.inkSoft });
+    cy += tip.length * 10 + 4;
+    var bw = Math.floor((w - 24) / 2);
+    if (!input.touch) TB.box(ctx, "ui/selector", (R.sel === 0 ? x + 8 : x + 16 + bw) - 2, cy - 2, bw + 4, 20, 4);
+    TB.button(ctx, "Begin", x + 8, cy, bw, begin);
+    TB.button(ctx, "Back", x + 16 + bw, cy, bw, back);
+  }
+
+  function drawCards(ctx) {
+    var cards = R.cards, n = cards.length, i, j;
+    ctx.fillStyle = "rgba(28,20,32,0.6)";
+    ctx.fillRect(0, 0, view.w, view.h);
+    var cw = Math.floor((view.w - 12 - (n - 1) * 4) / n), horiz = cw >= 86 && view.h < 300;
+    if (horiz) cw = Math.min(cw, 108); else cw = Math.min(view.w - 10, 214);
+    var tw = horiz ? cw - 12 : cw - 42, hs = [], maxH = 0;
+    for (i = 0; i < n; i++) {
+      var c = cards[i];
+      if (!c.tl || c.tw !== tw) { c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); }
+      var hh = (horiz ? 32 : 6) + c.tl.length * 12 + (c.sub ? 10 : 0) + c.dl.length * 10 + 7;
+      if (!horiz && hh < 36) hh = 36;
+      hs.push(hh); if (hh > maxH) maxH = hh;
+    }
+    var totalH = horiz ? maxH : 0;
+    if (!horiz) for (i = 0; i < n; i++) totalH += hs[i] + 4;
+    var top = Math.max(22, Math.round((view.h - totalH) / 2) + 6);
+    TB.text(ctx, "Courage level " + R.level, view.w / 2, top - 19, { font: "b", align: "center", color: TB.COL.gold, shadow: TB.COL.plum });
+    var x = horiz ? Math.round((view.w - (cw * n + 4 * (n - 1))) / 2) : Math.round((view.w - cw) / 2), y = top;
+    var ready = R.cardLock <= 0;
+    for (i = 0; i < n; i++) {
+      var cd = cards[i], ch2 = horiz ? maxH : hs[i], sel = i === R.sel && !input.touch;
+      TB.box(ctx, sel ? "ui/panel_light" : "ui/panel", x, y, cw, ch2);
+      if (sel) frame1(ctx, x - 1, y - 1, cw + 2, ch2 + 2, TB.COL.gold);
+      var ix = horiz ? x + Math.floor(cw / 2) : x + 20, iy = horiz ? y + 29 : y + Math.floor(ch2 / 2) + 12;
+      if (cd.dog) { plain(); O.img = cd.dog.img; TB.spr(ctx, sitKey(cd.dog), ix, iy, O); plain(); }
+      else { var fr = TB.frame(cd.icon); plain(); if (fr) TB.spr(ctx, cd.icon, ix, iy - 4 - Math.floor((16 - fr.h) / 2), O); }
+      var tx = horiz ? x + 6 : x + 38, ty = horiz ? y + 32 : y + 5;
+      for (j = 0; j < cd.tl.length; j++) { TB.text(ctx, cd.tl[j], tx, ty, { font: "b" }); ty += 12; }
+      if (cd.sub) { TB.text(ctx, cd.sub, tx, ty, { color: TB.COL.goldDark }); ty += 10; }
+      for (j = 0; j < cd.dl.length; j++) { TB.text(ctx, cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }
+      if (ready) (function (idx) { ui.hot(x, y, cw, ch2, function () { if (R && R.cards && R.cardLock <= 0) { R.sel = idx; pickCard(idx); } }); })(i);
+      if (horiz) x += cw + 4; else y += ch2 + 4;
+    }
+    if (!input.touch && ready) TB.text(ctx, "Arrows to choose, Space to take it", view.w / 2, Math.min(view.h - 16, (horiz ? top + maxH : y) + 3), { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+  }
+
+  var END_TITLE = { faint: "You wake in the good bed.", bail: "You wake with a start.", woke: "You wake up, rested.", triumph: "You were very brave." };
+
+  function drawEndCard(ctx) {
+    var e = R.end, i, lines = [], hasFr = false;
+    ctx.fillStyle = "rgba(28,20,32," + clamp(R.cardT * 2, 0, 0.72).toFixed(2) + ")";
+    ctx.fillRect(0, 0, view.w, view.h);
+    if (R.cardT < 0.35) return;
+    for (i = 0; i < R.comps.length; i++) if (R.comps[i].id === "francois") hasFr = true;
+    var w = Math.min(view.w - 8, 224), tw = w - 18;
+    var title = TB.wrap(END_TITLE[e.outcome] || END_TITLE.woke, tw, "b");
+    var note = e.outcome === "faint" ? "It was only a dream. You were quite brave in it."
+      : e.outcome === "bail" ? "Half the biscuits rolled under the bed."
+      : e.outcome === "triumph" ? (hasFr ? "François stood on his hind legs. He rarely does." : "You get a treat. Everybody gets a treat.")
+      : "Everything you found came up with you.";
+    var noteL = TB.wrap(note, tw);
+    lines.push(["Deepest floor", String(e.floor), e.best ? "new best!" : ""]);
+    lines.push(["Jitters shooed", String(e.shooed), ""]);
+    lines.push(["Biscuits", "+" + e.kept, e.kept < e.got ? "half of " + e.got : ""]);
+    var resL = e.rescued ? TB.wrap("Jampa followed you up. He is by the cave door.", tw) : []; // one line is wider than a phone
+    var extra = (e.items.length ? 20 : 0) + (e.charms.length ? 20 : 0) + (resL.length ? resL.length * 10 + 2 : 0);
+    var h = 8 + 26 + title.length * 12 + noteL.length * 10 + 6 + lines.length * 11 + extra + 6 + 18 + 7;
+    if (h > view.h - 4) { h -= noteL.length * 10; noteL = []; } // a short screen: the numbers matter more than the aside
+    var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
+    if (y + h > view.h) y = view.h - h; // whatever else does not fit, the button must: it is the only way out by touch
+    TB.box(ctx, "ui/panel", x, y, w, h);
+    // the pack, asleep or pleased with itself
+    var dogs = [R.pl].concat(R.comps), gap = Math.min(26, Math.floor((w - 20) / dogs.length)), dx0 = x + Math.round(w / 2) - Math.round(((dogs.length - 1) * gap) / 2);
+    for (i = 0; i < dogs.length; i++) {
+      var d = dogs[i], key;
+      plain(); O.img = d.img;
+      if (e.outcome === "faint" || e.outcome === "bail") key = d.pup && TB.has("tibbie/pup_sleep") ? "tibbie/pup_sleep" : "tibbie/sleep_0";
+      else if (d.pup) key = sitKey(d);
+      else if (e.outcome === "triumph" && d.id === "francois" && TB.has("tibbie/dance_0")) key = danceKey(R.cardT);
+      else key = TB.has("tibbie/happy_0") ? "tibbie/happy_" + (Math.floor(R.cardT * 6 + i) % 2) : "tibbie/sit_down";
+      TB.spr(ctx, key, dx0 + i * gap, y + 31, O);
+    }
+    plain();
+    if (e.outcome === "triumph" && has2("sticker_brave")) TB.spr(ctx, "delve2/sticker_brave", x + w - 14, y + 22, O);
+    var cy = y + 34;
+    for (i = 0; i < title.length; i++) { TB.text(ctx, title[i], x + w / 2, cy, { font: "b", align: "center" }); cy += 12; }
+    for (i = 0; i < noteL.length; i++) { TB.text(ctx, noteL[i], x + w / 2, cy, { align: "center", color: TB.COL.inkSoft }); cy += 10; }
+    cy += 6;
+    for (i = 0; i < lines.length; i++) {
+      var L = lines[i];
+      TB.text(ctx, L[0], x + 10, cy, { color: TB.COL.ink });
+      var rx = x + w - 10;
+      if (L[2]) rx -= TB.text(ctx, L[2], rx, cy, { align: "right", color: L[2] === "new best!" ? TB.COL.red : TB.COL.dim }) + 5;
+      TB.text(ctx, L[1], rx, cy, { align: "right", color: TB.COL.goldDark });
+      cy += 11;
+    }
+    if (e.items.length) {
+      TB.text(ctx, "Found", x + 10, cy + 5, { color: TB.COL.ink });
+      for (i = 0; i < e.items.length && i < 8; i++) TB.spr(ctx, TB.has("items/" + e.items[i]) ? "items/" + e.items[i] : "items/star", x + w - 26 - i * 18, cy + 1, { tl: true });
+      cy += 20;
+    }
+    if (e.charms.length) {
+      TB.text(ctx, "Charms", x + 10, cy + 5, { color: TB.COL.ink });
+      for (i = 0; i < e.charms.length && i < 8; i++) TB.spr(ctx, "items/" + e.charms[i], x + w - 26 - i * 18, cy + 1, { tl: true });
+      cy += 20;
+    }
+    for (i = 0; i < resL.length; i++) TB.text(ctx, resL[i], x + w / 2, cy + i * 10, { align: "center", color: TB.COL.green });
+    if (resL.length) cy += resL.length * 10 + 2;
+    cy += 6;
+    if (R.cardT > 0.9) TB.button(ctx, "Good dog", x + Math.round(w / 2) - 40, cy, 80, finish);
+  }
+
+  function updateEndCard() {
+    if (R.cardT < 0.9 || ui.busy()) return;
+    if (input.pressed("confirm") || input.pressed("cancel")) { input.consume("confirm"); input.consume("cancel"); finish(); }
+  }
+
+  // ---------------------------------------------------------------- a thumb stick of our own
+  // The valley's drag stick drops out when a second finger lands on a button; down here that would
+  // cost a heart, so the caves track their own pointer.
+  var evX = 0, evY = 0;
+  function evPos(e) {
+    var c = view.canvas, r = c.getBoundingClientRect();
+    evX = (e.clientX - r.left) / view.scale; evY = (e.clientY - r.top) / view.scale;
+  }
+  function hotAt(x, y) {
+    var hs = ui.hots;
+    for (var i = 0; i < hs.length; i++) { var h = hs[i]; if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return true; }
+    return false;
+  }
+  function pDown(e) {
+    // A finger that went away without a pointerup must not steer for ever: the same pointer coming down
+    // again, or a new first finger of the same kind, means the old one is gone.
+    if (joy.id !== -1 && (e.pointerId === joy.id || (e.isPrimary && e.pointerType === joy.type))) joyReset();
+    if (!R || R.phase !== "play" || joy.id !== -1 || ui.busy() || R.cards) return;
+    evPos(e);
+    if (hotAt(evX, evY)) return;
+    joy.id = e.pointerId; joy.type = e.pointerType; joy.sx = joy.cx = evX; joy.sy = joy.cy = evY; joy.x = 0; joy.y = 0; joy.on = false;
+  }
+  function pMove(e) {
+    if (e.pointerId !== joy.id) return;
+    evPos(e);
+    var dx = evX - joy.sx, dy = evY - joy.sy, d = Math.sqrt(dx * dx + dy * dy);
+    joy.cx = evX; joy.cy = evY;
+    if (d > 4) joy.on = true;
+    if (!joy.on) return;
+    if (d > 28) { joy.sx = evX - (dx / d) * 28; joy.sy = evY - (dy / d) * 28; d = 28; } // the base follows a long drag
+    var m = Math.min(1, d / 18);
+    if (m < 0.22 || d === 0) { joy.x = 0; joy.y = 0; } else { joy.x = (dx / d) * m; joy.y = (dy / d) * m; }
+  }
+  function pUp(e) { if (e.pointerId === joy.id) joyReset(); }
+  function joyReset() { joy.id = -1; joy.x = 0; joy.y = 0; joy.on = false; }
+  function bind() {
+    var c = view.canvas;
+    if (joy.bound || !c || !c.addEventListener) return;
+    c.addEventListener("pointerdown", pDown);
+    c.addEventListener("pointermove", pMove);
+    c.addEventListener("pointerup", pUp);
+    c.addEventListener("pointercancel", pUp);
+    if (window.addEventListener) window.addEventListener("blur", joyReset);
+    joy.bound = true;
+  }
+  function unbind() {
+    var c = view.canvas;
+    joyReset();
+    if (!joy.bound || !c || !c.removeEventListener) return;
+    c.removeEventListener("pointerdown", pDown);
+    c.removeEventListener("pointermove", pMove);
+    c.removeEventListener("pointerup", pUp);
+    c.removeEventListener("pointercancel", pUp);
+    if (window.removeEventListener) window.removeEventListener("blur", joyReset);
+    joy.bound = false;
+  }
+
+  // ---------------------------------------------------------------- the scene
+  var scene = {
+    enter: function (opts) {
+      newRun(opts || {});
+      bind();
+      ensureSheet2();
+      music("cave");
+    },
+    update: function (dt) {
+      if (!R) return;
+      R.cardT += dt;
+      if (R.phase === "card") { updateStartCard(); return; }
+      if (R.phase === "end") { updateEndCard(); return; }
+      if (ui.busy()) return;
+      if (R.fadeOut > 0) { R.fadeOut -= dt; if (R.fadeOut <= 0) startFloor(R.floor + 1); return; }
+      if (R.fade > 0) R.fade -= dt * 2.5;
+      if (R.cards) { updateCards(dt); return; }
+      if (R.pendingLevels > 0 && !R.falling) { openLevelCards(); if (R.cards) return; }
+      if (!R.falling) {
+        if (input.pressed("cancel") || input.pressed("menu")) { pauseMenu(); return; }
+        if (input.pressed("bark") || input.pressed("confirm")) bigBark();
+      }
+      step(dt);
+    },
+    draw: function (ctx) {
+      if (!R) { ctx.fillStyle = "#1c1420"; ctx.fillRect(0, 0, view.w, view.h); return; }
+      if (R.phase === "card") { drawStartCard(ctx); return; }
+      drawWorld(ctx);
+      drawHud(ctx);
+      var dark = 0;
+      if (R.fade > 0) dark = R.fade;
+      if (R.fadeOut > 0) dark = Math.max(dark, 1 - R.fadeOut / 0.32);
+      if (R.falling > 0) dark = Math.max(dark, (1 - R.falling / 1.7) * 0.7);
+      if (dark > 0) { ctx.fillStyle = "rgba(28,20,32," + clamp(dark, 0, 1).toFixed(2) + ")"; ctx.fillRect(0, 0, view.w, view.h); }
+      if (R.cards) drawCards(ctx);
+      if (R.phase === "end") drawEndCard(ctx);
+    },
+    exit: function () {
+      unbind();
+      R = null;
+    },
+  };
+
+  delve.scene = scene;
+  delve.start = function (opts) { TB.setScene(scene, opts || {}); };
+  // for tests
+  delve.run = function () { return R; };
+  delve.goto = function (n) { if (R && R.phase === "play") startFloor(n); };
+  delve.kinds = KINDS; delve.powers = POW; delve.charms = CHARMS;
+})();

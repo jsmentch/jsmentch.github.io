@@ -1,0 +1,17 @@
+/* Little Lions: page shell. The game draws everything on one canvas. */
+html, body { margin: 0; height: 100%; background: #2b1d2a; overflow: hidden; overscroll-behavior: none; }
+body { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: #fff4dc; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tb-stage { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: flex-start; }
+#tb-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; outline: none; background: #2b1d2a; }
+.tb-loading { position: fixed; left: 0; right: 0; top: 45%; margin: 0; text-align: center; font-size: 14px; letter-spacing: 0.04em; color: #f2c040; }
+.tb-home { position: fixed; left: 8px; bottom: 6px; font-size: 10px; color: rgba(255, 244, 220, 0.35); text-decoration: none; z-index: 2; }
+.tb-home:hover, .tb-home:focus { color: #f2c040; }
+/* in the valley the bottom-left corner belongs to the left thumb: the link shows on the title only */
+.tb-in-game .tb-home { display: none; }
+.tb-about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tb-ask { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(28, 18, 30, 0.6); z-index: 5; }
+.tb-ask-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: #e8decb; border: 4px solid #6b4430; box-shadow: 0 0 0 4px #2b1d2a; color: #3a2530; min-width: 220px; max-width: 320px; }
+.tb-ask-card label { font-size: 14px; font-weight: 700; }
+.tb-ask-card input { font: inherit; font-size: 18px; padding: 6px 8px; border: 3px solid #6b4430; background: #fff4dc; color: #3a2530; border-radius: 0; outline: none; -webkit-user-select: text; user-select: text; }
+.tb-ask-card input:focus { border-color: #c48422; }
+.tb-ask-card button { font: inherit; font-size: 15px; font-weight: 700; padding: 6px 10px; border: 3px solid #6b4430; background: #f2c040; color: #3a2530; cursor: pointer; border-radius: 0; }

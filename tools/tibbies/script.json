@@ -1,0 +1,287 @@
+{
+ "francois": {
+  "intro": [
+   "Bonjour. You climbed the whole hill. Sit. Get your breath back.",
+   "I am François. Head Lookout. That is the wall. This is my spot on it.",
+   "We watch the valley. If something comes, we bark. That is the whole job.",
+   "It is a long wall. You'll have noticed it is mostly empty.",
+   "There used to be a little lion on every stone. They've drifted off down the valley.",
+   "I can't go looking. Someone must keep watch. And lunch is at noon.",
+   "So. Find the little lions, mon ami. Bring them home to the wall.",
+   "Start in the courtyard. One is small and loud. One is old and pretends not to hear.",
+   "And if you see a balloon, bark at it. I'll explain later. Just bark."
+  ],
+  "idle_wall": [
+   "The valley is quiet. I like it quiet. Quiet is the job going well.",
+   "I can stand on my hind legs, you know. I rarely do. One doesn't spend it all at once.",
+   "The wind is from the village. Someone is frying something. Noted.",
+   "A lookout looks out. People complicate it.",
+   "I've been photographed again. From below. Not my best angle, but they will insist.",
+   "That cloud has the look of a thunderstorm. I'd rather it didn't.",
+   "Walks are good. Walks that end at a table are better.",
+   "From here you can see every road home. That's why we sit here."
+  ],
+  "idle_cafe": [
+   "Outdoor dining. The only civilised kind. One eats, one watches the street.",
+   "The table by the wall. Always. It has a view of the door and of the kitchen.",
+   "The cook says nothing is for me. Then a green bean falls. Every day. Remarkable.",
+   "Cheese first, then turkey, then a small rest. I don't make the rules. I follow them.",
+   "I'm not begging. I'm dining adjacent.",
+   "A terrace, some sun, something on a plate. You'll find most problems shrink."
+  ],
+  "bean": [
+   "A green bean. For me? You have excellent instincts.",
+   "Crisp. Fresh. Snapped, not cut. Bon.",
+   "People ask why green beans. I ask them why not, and they have nothing.",
+   "I shall remember this. I remember every bean."
+  ],
+  "pingpong_challenge": [
+   "You play ping pong? No? Good. Pick up a paddle.",
+   "House rules. First to five. The ball is not for chewing. I'm looking at you.",
+   "I should warn you. This is the one thing I do quickly."
+  ],
+  "pingpong_win": [
+   "Game. Don't be discouraged. You lost to the best.",
+   "You have a good paw. It simply wasn't where the ball was.",
+   "Again tomorrow, mon ami. I'm here every afternoon."
+  ],
+  "pingpong_lose": [
+   "Hm. Well played. I shall say that once and never again.",
+   "Bon. The better dog won. Today.",
+   "The sun was in my eyes. That isn't an excuse. It's a report."
+  ],
+  "balloon_spotted": [
+   "Balloon. BALLOON. There. Over the east ridge.",
+   "It has no business up there. Nothing that size should be that quiet.",
+   "Bark at it. Go on. Everything you have.",
+   "I don't care for them. I have never cared for them. Bark."
+  ],
+  "balloon_gone": [
+   "Gone. Good. The sky is the right shape again.",
+   "You bark well. From the chest. That's the way.",
+   "We won't speak of it. Well done."
+  ],
+  "fireworks": [
+   "I'm not hiding. I'm inspecting the underside of this table.",
+   "It's a sound table. Good legs. I may be some time.",
+   "Whoever invented fireworks did not consult a dog.",
+   "Sit with me, if you like. There's room. We'll say no more about it."
+  ],
+  "music": [
+   "One moment. I'm listening. Executive Producer. The title comes with headphones.",
+   "The bass is too polite. Tell him it should arrive like dinner.",
+   "The second verse drags. I'd cut four bars and take a short walk.",
+   "That part. There. That's the part. More of that, less of everything else.",
+   "Good. Not finished, but good. Tell Jeff I said one more pass."
+  ],
+  "pack_milestones": {
+   "1": [
+    "One home. The wall is one dog less empty. That's how it's done.",
+    "The village road is open to you now. There's a café. I may be at it."
+   ],
+   "2": [
+    "Two. Now we can cover both ends. I'll set a watch. A good watch earns biscuits.",
+    "The gardener says you may use the bean garden. Grow beans. That's advice."
+   ],
+   "3": [
+    "Three. A small attitude of tibbies. That's the word for a group of us.",
+    "The meadow gate is unlatched. Mind the flowers. Someone there is sensitive."
+   ],
+   "4": [
+    "Four. Good. There is something under the monastery I should show you.",
+    "The Dream Caves. The door by the old stairs. Find me before you go down."
+   ],
+   "5": [
+    "Five on the wall. I heard barking from both ends this morning. Lovely.",
+    "The pine forest is open. One of them only comes out at night. Take a nap first."
+   ],
+   "7": [
+    "Seven. I had to move along to make room. I haven't had to do that in years.",
+    "The lake road is clear. There's a beach. Don't come back wet. I say it as a friend."
+   ],
+   "10": [
+    "Ten. The cook has started counting bowls out loud. A good sign.",
+    "The snow has eased on the pass. Go up. Dress warmly. You're already dressed. Bon."
+   ],
+   "14": [
+    "Fourteen. The wall hums at dusk now. You did that.",
+    "One path left. Up the hill, to the stupa. An old friend of mine sits there. Be polite."
+   ],
+   "20": [
+    "Twenty. A lion on every stone. I counted twice. Then once more, for pleasure.",
+    "Come up to the wall at sunset, mon ami. All of you. There's something I'd like to see."
+   ]
+  },
+  "caves_intro": [
+   "Every valley has bad dreams. Ours roll downhill and collect under the monastery.",
+   "We call them Jitters. Balloons. Bangs. The vacuum. A doorbell with nobody at it.",
+   "Bark and they pop into stars. If your courage runs out, you wake in your bed. No harm.",
+   "One of ours went down to keep them company. Floor five. Take friends. Bring Jampa home."
+  ],
+  "sunset": [
+   "There. Look along the wall. A little lion on every stone.",
+   "I used to watch this valley alone. It's a lot of valley for one dog.",
+   "A lookout doesn't do very much. He sits where he can see the roads home.",
+   "And when someone he loves comes up the hill, he says so. Loudly.",
+   "That's all of it. That's the whole job. You all know it now.",
+   "The valley is in good paws. I checked each pair.",
+   "The sun goes down. It does that. Tomorrow it comes back, and we watch that too.",
+   "Wherever you walk, look up at the wall. I'll be on it. I'm always on it.",
+   "Now. Hush, all of you. This is the good part."
+  ],
+  "after": [
+   "Still here, mon ami. Where else would I be?",
+   "Good watch last night. Yak barked at the moon. The moon took it well.",
+   "The wall runs itself now. I find I have time for a second lunch.",
+   "You brought them all home. I don't say this often. Thank you.",
+   "Go on. Walk the valley. I'll be here when you look up."
+  ],
+  "cheese": [
+   "Cheese. You've been talking to the cook. Good. Keep doing that.",
+   "A firm cheese. I have a soft spot for it. Don't tell the beans.",
+   "I'll take it over there, where nobody will ask me to share."
+  ],
+  "turkey": [
+   "Turkey. Stand back. I need room to appreciate this.",
+   "I like all meats equally. Turkey slightly more equally.",
+   "This is the best thing that has happened today. It's early, but I'm confident."
+  ],
+  "treat_full": [
+   "One of each is a meal. Two of each is a nap. Ask me tomorrow.",
+   "I couldn't. I could. I shouldn't. Tomorrow."
+  ],
+  "walk_start": [
+   "A walk? Did you say walk? ...Yes. Yes, I'll come.",
+   "The wall can manage an hour. Lead on. I'll supervise from behind.",
+   "Walk. One of the great words. Go. I'm right behind you."
+  ],
+  "walk_no": [
+   "A walk. I'd like nothing better. But someone must stay on the wall. Bring one more home, then ask me again."
+  ],
+  "walk_done": [
+   "One walk a day, at my age. Ask me tomorrow. I'll act surprised."
+  ],
+  "walk_end": [
+   "That was a proper walk. Back to work. The valley won't watch itself.",
+   "Good. My legs are short and I've used all of them. Back to the wall."
+  ],
+  "walk_zone": {
+   "village": "The village. I know every doorstep that has ever dropped a crumb.",
+   "garden": "The bean garden. I inspect it daily. For quality.",
+   "meadow": "Smell that. Clover. I could lie in this until someone carried me home.",
+   "forest": "Pines. Quiet. The sort of quiet I approve of.",
+   "lake": "The lake. I walk beside water. I don't go in it. There was a bath once.",
+   "pass": "Snow. Cold on the feet, wonderful on the face.",
+   "hilltop": "You can see the whole wall from here. Look how small I usually am.",
+   "courtyard": "Home. It always smells like home. Juniper and other dogs."
+  },
+  "storm": [
+   "Thunder. I don't care for it. I've made that clear to the sky.",
+   "I'm not shaking. The wall is shaking. I'm holding it steady.",
+   "It can rain. Rain I allow. It's the shouting I object to.",
+   "Sit with me. Just until it stops telling us things."
+  ],
+  "comforted": [
+   "There. It's passing. I was never worried. Thank you for sitting.",
+   "Better. You sit very well. That's rarer than you'd think."
+  ],
+  "dance": [
+   "I don't do that often. Don't tell the others I can.",
+   "The tibbie dance. For special occasions. This qualified."
+  ],
+  "vet": [
+   "They say there's a waiting room at the bottom of the caves. I have sat in waiting rooms. Bark at everything in it."
+  ],
+  "vet_done": [
+   "You went all the way through the waiting room. I never managed it without a biscuit after. So. Here is yours."
+  ]
+ },
+ "dedication": [
+  "For François.",
+  "He kept watch.",
+  "He loved green beans, cheese, turkey, a good walk and outdoor dining.",
+  "He was photographed an unusual number of times. Not one too many."
+ ],
+ "signs": {
+  "courtyard": "Monastery courtyard. Lookouts on duty. Please wipe your paws.",
+  "village": "Little Lion Village. Café, trader, ping pong. No balloons.",
+  "garden": "The Bean Garden. Beans are counted. The gardener knows who you are.",
+  "meadow": "The Meadow. Flowers may be sniffed. Lying in them is under review.",
+  "forest": "Pine Forest. Keep to the path, or at least know where it is. Look up.",
+  "lake": "Still Lake. Swimming optional. Shaking dry near others is not.",
+  "pass": "The Snowy Pass. Cold beyond this point. No leopards reported today.",
+  "hilltop": "Stupa Hill. Turn the wheels clockwise. Take your time. Everyone does.",
+  "caves": "The Dream Caves. Mind your courage. Drop it and you wake up in bed.",
+  "xmas": "Somebody has put a tree in the courtyard and hung it with things. The red quilt under it is warm. François has tested it thoroughly."
+ },
+ "humans": {
+  "monk": [
+   "Good morning, little one. The wall has been waiting for you.",
+   "We never sold a single one of them. You don't sell a friend.",
+   "My bed was cold last night. I'm not complaining. I'm hinting.",
+   "The wheels turn easily today. Give one a spin as you pass. It's good for the valley.",
+   "François was up before the bell again. He always is."
+  ],
+  "cook": [
+   "Nothing falls off my chopping board by accident. That's between us and François.",
+   "He takes his beans on the terrace. Outdoors or not at all, that one.",
+   "Momos are hot, cheese is fresh, butter tea's on. Biscuits only, no credit.",
+   "Somebody barks when it's dinner time. To the minute. I've stopped using the gong.",
+   "Sit anywhere. Not there. That's his table."
+  ],
+  "trader": [
+   "Blankets, bells, balls and scarves. Fair prices. Fairer if you bring a charmer.",
+   "A khata is for giving, not keeping. That's rather the point of it.",
+   "There's a dog on my awning. I've stopped asking how.",
+   "Squeaky toys are final sale. I can't take them back. I can still hear the last one.",
+   "Biscuits on the counter, please. I don't take sticks. I've been offered."
+  ],
+  "gardener": [
+   "Beans want sun, water and patience. You have four legs. You can manage the water.",
+   "Plant today, pick tomorrow or the day after. They grow whether you watch or not.",
+   "I count my beans every evening. Every evening the count is wrong.",
+   "Snap one. Hear that? That's a ripe bean. François can hear it from the wall.",
+   "Carrots, pumpkins, sunflowers. But beans first. In this valley, always beans first."
+  ],
+  "kid": [
+   "I counted the dogs on the wall. Then one moved and I had to start again.",
+   "Granny says the little lions keep the valley safe. I think they just like the view.",
+   "If you bark at the balloon, I'll wave at it. Between us it won't know what to think.",
+   "Can you do tricks? The old fox-red one can stand up like a person. I saw it once. Nobody believes me.",
+   "I dropped a ball by the lake. If you dig it up, it's yours."
+  ],
+  "granny": [
+   "Sit, little one. No? Then stand there and be admired.",
+   "When I was a girl there was a lion on every stone of that wall. It's filling up again. Good.",
+   "The old fox-coloured one comes by at lunch and looks at my soup. Just looks. It works every time.",
+   "A dog that sits beside you and says nothing. That's worth ten that fetch.",
+   "Mind the thunder, if it comes. The brave ones need company most."
+  ]
+ },
+ "thoughts": {
+  "too_scary": "Not yet. My paws say no. Maybe when there are more of us.",
+  "dig_nothing": "Nothing. Good hole, though.",
+  "dig_found": "Something's down here. I knew it. I always know it.",
+  "bark": "That felt important.",
+  "sit": "Sitting. I'm very good at this.",
+  "night": "It's dark. Everything smells louder.",
+  "balloon": "That thing in the sky is wrong. I should tell it so.",
+  "hungry": "I could eat. I can always eat. That isn't news.",
+  "wall_view": "You can see every road from up here. No wonder he never leaves.",
+  "water": "Wet. Up to the ankles is plenty.",
+  "snow": "Cold paws. The fur between my toes was made for this.",
+  "cave_wake": "I'm in my bed. It was only a dream. I was quite brave in it."
+ },
+ "tips": [
+  "Bark at balloons. They don't belong up there, and they know it.",
+  "Sniff before you dig. A good nose saves a lot of holes.",
+  "Tibbies on the wall earn biscuits even while you're away. Lookouts never clock off.",
+  "Crops grow in real time. Plant beans before bed.",
+  "Every tibbie wants something. Listen to how they complain.",
+  "Some tibbies only come out at night. Some only when the sun is up.",
+  "A tibbie walking with you shares its talent. Choose your company for the job.",
+  "In the Dream Caves nobody gets hurt. Run out of courage and you wake up in bed.",
+  "François takes lunch on the café terrace at noon. A green bean is always welcome.",
+  "Tibbies kept watch from the monastery walls and barked to alert the mastiffs below."
+ ]
+}
