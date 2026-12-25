@@ -1,7 +1,7 @@
 ---
 layout: page
 title: Projects
-permalink: /projects
+permalink: /projects/
 wide: true
 description: >-
   Research systems, machine learning projects, and visual experiments across brain data, behavior, audio, images, and tools for collaborative science.
@@ -124,7 +124,7 @@ image: /assets/img/share/projects.jpg
         <li>Psychophysics</li>
         <li>Pharmacology</li>
         <li>Autism</li>
-        <li>Clinical Studies</li>
+        <li>Clinical studies</li>
         <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
@@ -193,7 +193,7 @@ image: /assets/img/share/projects.jpg
     <a class="work-row" id="alzheimers-trials-abington" href="{{ '/projects/alzheimers-clinical-trials-abington/' | relative_url }}">
       <strong>Clinical</strong>
       <span>Alzheimer’s clinical trial coordination</span>
-      <em>Phase II/III trials with patients, caregivers and clinicians</em>
+      <em>Phase II/III trials with patients, caregivers, and clinicians</em>
     </a>
     <a class="work-row" id="deep-sea-marine-biology" href="{{ '/projects/deep-sea-marine-biology/' | relative_url }}">
       <strong>Fieldwork</strong>

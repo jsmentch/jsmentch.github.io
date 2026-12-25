@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Infrared photography & full-spectrum camera mods
-description: "A low-stakes but very hands-on side project in computational curiosity—modifying old consumer cameras for near-infrared, experimenting with optics and…"
+description: "A hands-on side project: modifying old consumer cameras for near-infrared and experimenting with optics and post-processing."
 kicker: Photography · Hardware · DIY
 subtitle: A low-stakes but very hands-on side project in computational curiosity—modifying old consumer cameras for near-infrared, experimenting with optics and post-processing, and learning by taking apart hardware cheap enough to risk but good enough to teach something meaningful.
 stats:
@@ -39,11 +39,11 @@ Green plants and grass can take on a bright pink or purple appearance depending 
 
 <div class="figure-grid">
 <figure>
-<img width="1800" height="1200" loading="lazy" decoding="async" src="{{ '/assets/ir/2.jpg' | relative_url }}" alt="Grass in near-infrared with purple-shifted foliage">
+<img width="900" height="600" loading="lazy" decoding="async" src="{{ '/assets/ir/thumbs/2.jpg' | relative_url }}" alt="Grass in near-infrared with purple-shifted foliage">
 <figcaption>Grass in near-infrared with purple-shifted foliage.</figcaption>
 </figure>
 <figure>
-<img width="1800" height="1200" loading="lazy" decoding="async" src="{{ '/assets/ir/3.jpg' | relative_url }}" alt="Plants photographed in infrared">
+<img width="900" height="600" loading="lazy" decoding="async" src="{{ '/assets/ir/thumbs/3.jpg' | relative_url }}" alt="Plants photographed in infrared">
 <figcaption>Plants photographed in infrared.</figcaption>
 </figure>
 </div>
@@ -78,11 +78,11 @@ I also experimented with stacking colored filters from an old flashlight between
 
 <div class="figure-grid">
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir/telephoto.jpg' | relative_url }}" alt="Telephoto lens mounted onto the LG G3">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir/thumbs/telephoto.jpg' | relative_url }}" alt="Telephoto lens mounted onto the LG G3">
 <figcaption>Telephoto lens mounted onto the G3.</figcaption>
 </figure>
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir/setup-pic.jpg' | relative_url }}" alt="Field setup with improvised phone and lens mount">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir/thumbs/setup-pic.jpg' | relative_url }}" alt="Field setup with improvised phone and lens mount">
 <figcaption>The field setup—improvised, awkward, but functional.</figcaption>
 </figure>
 </div>
@@ -162,23 +162,23 @@ The Sony exported JPEG only, which limited how aggressively I could push the fil
 
 <div class="figure-grid">
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir2/1.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir2/thumbs/1.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
 <figcaption>Sony sample (1).</figcaption>
 </figure>
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir2/2.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir2/thumbs/2.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
 <figcaption>Sony sample (2).</figcaption>
 </figure>
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir2/3.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir2/thumbs/3.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
 <figcaption>Sony sample (3).</figcaption>
 </figure>
 <figure>
-<img width="1800" height="1350" loading="lazy" decoding="async" src="{{ '/assets/ir2/4.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
+<img width="900" height="675" loading="lazy" decoding="async" src="{{ '/assets/ir2/thumbs/4.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
 <figcaption>Sony sample (4).</figcaption>
 </figure>
 <figure>
-<img width="1350" height="1800" loading="lazy" decoding="async" src="{{ '/assets/ir2/5.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
+<img width="900" height="1200" loading="lazy" decoding="async" src="{{ '/assets/ir2/thumbs/5.jpg' | relative_url }}" alt="Sample infrared photo from DSC-H20">
 <figcaption>Sony sample (5).</figcaption>
 </figure>
 </div>

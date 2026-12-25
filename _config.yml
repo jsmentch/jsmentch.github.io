@@ -51,6 +51,7 @@ spotify_artist_url: "https://open.spotify.com/artist/690EwgYpY3YkC3iAGs63QX"
 
 exclude:
   - TODO.md
+  - tools
   - .claude
   - README.md
   - Gemfile

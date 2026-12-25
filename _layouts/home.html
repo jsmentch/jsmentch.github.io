@@ -16,9 +16,9 @@ layout: default
         <h1 id="hero-title">Jeff Mentch</h1>
         <p class="tagline">{{ site.description }}</p>
         <div class="hero-actions">
-          <a href="{{ '/projects' | relative_url }}" class="btn btn-primary">View projects</a>
-          <a href="{{ '/about' | relative_url }}" class="btn btn-secondary">About</a>
-          <a href="{{ '/resume' | relative_url }}" class="btn btn-ghost">Resume</a>
+          <a href="{{ '/projects/' | relative_url }}" class="btn btn-primary">View projects</a>
+          <a href="{{ '/about/' | relative_url }}" class="btn btn-secondary">About</a>
+          <a href="{{ '/resume/' | relative_url }}" class="btn btn-ghost">Resume</a>
         </div>
         <dl class="hero-stats" aria-label="Research focus">
           <div>
@@ -140,7 +140,7 @@ layout: default
     <section class="home-section" aria-labelledby="featured-work-title">
       <div class="section-heading motion-reveal">
         <p class="eyebrow">Selected work</p>
-        <h2 id="featured-work-title">Models, datasets and tools</h2>
+        <h2 id="featured-work-title">Models, datasets, and tools</h2>
       </div>
       <div class="project-grid motion-reveal-stagger">
         <a class="project-card feature" href="{{ '/projects/naturalistic-encoding/' | relative_url }}">
@@ -180,7 +180,7 @@ layout: default
           </div>
         </a>
       </div>
-      <p class="section-more motion-reveal"><a href="{{ '/projects' | relative_url }}">All projects</a></p>
+      <p class="section-more motion-reveal"><a href="{{ '/projects/' | relative_url }}">All projects</a></p>
     </section>
 
     <section class="home-section" aria-labelledby="papers-title">
@@ -215,7 +215,7 @@ layout: default
           <em>Current Biology</em>
         </a>
       </div>
-      <p class="section-more motion-reveal"><a href="{{ '/publications' | relative_url }}">All publications, with BibTeX</a></p>
+      <p class="section-more motion-reveal"><a href="{{ '/publications/' | relative_url }}">All publications, with BibTeX</a></p>
     </section>
 
     <section class="home-section home-contact motion-reveal" aria-labelledby="contact-title">
@@ -225,7 +225,7 @@ layout: default
         <p>Questions, collaborations, or notes to compare on messy human data: email is the best way to reach me.</p>
         <div class="hero-actions">
           <a href="mailto:{{ site.email }}" class="btn btn-primary">Email me</a>
-          <a href="{{ '/about' | relative_url }}" class="btn btn-secondary">About</a>
+          <a href="{{ '/about/' | relative_url }}" class="btn btn-secondary">About</a>
           <a href="https://github.com/{{ site.github_username }}" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
       </div>

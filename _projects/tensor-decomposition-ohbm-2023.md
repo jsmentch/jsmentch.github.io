@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Brain networks via tensor decomposition
-description: "Identifying shared brain networks in a clinically rich dataset using NASCAR tensor decomposition on naturalistic movie-viewing and resting-state fMRI—without the…"
+description: "Identifying shared brain networks in a clinically rich dataset using NASCAR tensor decomposition on naturalistic movie-viewing and resting-state fMRI."
 kicker: OHBM 2023 · Oral · Naturalistic fMRI · Tensor methods
 subtitle: >-
   Identifying shared brain networks in a clinically rich dataset using NASCAR tensor decomposition on naturalistic movie-viewing and resting-state fMRI—without the independence constraints of conventional ICA.
@@ -24,6 +24,7 @@ links:
   - label: Slides PDF
     url: "https://github.com/jsmentch/ohbm_2023/raw/main/OHBM_2023_talk_slides.pdf"
 image: /assets/img/share/tensor-decomposition-ohbm-2023.jpg
+date: 2023-07-01
 ---
 
 ## Overview

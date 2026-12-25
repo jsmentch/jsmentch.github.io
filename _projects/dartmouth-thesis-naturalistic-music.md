@@ -9,10 +9,11 @@ stats:
   - label: Degree
     value: MA in Digital Musics, Dartmouth
   - label: Themes
-    value: Naturalistic audio · encoding-style modeling
+    value: Naturalistic audio · computational modeling
   - label: Role
     value: Thesis lead
 image: /assets/img/share/dartmouth-thesis-naturalistic-music.jpg
+date: 2017-06-01
 ---
 
 ## Overview

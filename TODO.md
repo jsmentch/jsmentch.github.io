@@ -141,7 +141,7 @@ Needs Jeff
 - [x] `assets/diybar/` (2 MB) removed
 - [x] `/lab/` is already `noindex,nofollow` and unlinked (the earlier note was wrong); still decide whether to keep it
 - [ ] The RSS feed is published but has no posts
-- [ ] Every page shares one link-preview image (the reaction-diffusion artwork from before the cortex hero)
+- [x] Every page shares one link-preview image (fixed 24 December: one card per page in `assets/img/share/`)
 
 Next to build (all picked up on 24 December, below)
 
@@ -173,7 +173,33 @@ Needs Jeff
 
 Next to build
 - [ ] "Decode the movie" for the encoding page (needs a small exported slice of results)
-- [ ] Per-page link-preview images
-- [ ] Share cards for demo results; a daily seed and a second inhibition type for the balance game
-- [ ] Publications page; a "Now" line; field notes on how the demos work
+- [x] Per-page link-preview images
+- [x] A daily seed for the balance game
+- [ ] Share cards for demo results; a second inhibition type for the balance game
+- [x] Publications page
+- [ ] A "Now" line; field notes on how the demos work
 - [ ] Generative art page from the IllustratorArt repo
+
+## Workflow pass, 24 December 2026 (late)
+
+Done and live
+- [x] "Build an encoding model" on the encoding page (`_includes/encode-test.html`, `assets/js/encode.js`, `assets/css/encode.css`): a simulated two-minute movie with five feature timelines and three simulated regions; ridge regression fit on minute one and tested on minute two, with a "smallest feature set" goal. All of it is simulated and the page says so
+- [x] "What an AUROC of 0.97 means" on the speech page (`_includes/screen-test.html`, `assets/js/screen.js`, `assets/css/screen.css`): 200 simulated scores, a movable threshold, live counts, an ROC curve, and a pair-drawing check of what AUROC means
+- [x] `/publications/` (`publications.md`, `_data/publications.yml`, `assets/js/publications.js`, `assets/css/publications.css`): five papers with titles, authors, and volume details taken from Crossref (and the CVF page for ICCV), BibTeX to copy, plus the OHBM talk and both theses. Linked from the home page and the footer
+- [x] One link-preview card per page (`assets/img/share/`), set with `image:` in each page's front matter. Regenerate with `python3 tools/share-cards.py` after changing a title, kicker, or description (needs PIL and numpy; `tools/` is not published)
+- [x] Hold the balance: "Today's network" (same cells and background input for everyone on a given local date, with its own best time) and a "Copy result" line
+- [x] `/projects/`, `/about/`, `/resume/`, and `/publications/` now answer with a trailing slash too (they were 404 on GitHub Pages); the old addresses redirect
+- [x] Infrared page: the nine grid photos load 900 px versions (2.5 MB down to 0.76 MB); the originals stay in `assets/ir/` and `assets/ir2/`
+- [x] Eight project pages carry a real `date:` (paper or degree dates), so search engines stop seeing "published today" on every deploy
+- [x] Meta descriptions end on a whole sentence instead of a cut-off one; GABA subscripts in the body text; Oxford commas; the resume PDF's title reads "Jeff Mentch - Resume" instead of the Word file name
+
+Needs Jeff
+- [ ] eLife title: the record at Crossref and eLife spells it "Pregistered"; the home page and `/publications/` show "Preregistered", the encoding page shows "Pregistered", and the BibTeX carries the record's spelling with a note. Pick one
+- [ ] Publications: titles follow the publisher records (title case for three of them); the home page list uses sentence case
+- [ ] Project dates I could not source: add `date: YYYY-MM-DD` to the deep-sea, Gulf of Mexico sonification, infrared, Neuroscout, and ReadNet pages. The eight I set use the first of the month where only a month was known (ICCV October 2021, OHBM July 2023, MA June 2017, Abington August 2015, Current Biology September 2019)
+- [ ] Music thesis page: the kicker and About say "stimulus reconstruction" and "neural decoding"; the facts column said "encoding-style modeling" (now "computational modeling"). Which direction was the thesis?
+- [ ] Speech demo: the page never says what the challenge asked models to predict, so the demo uses stand-in "positives" and "negatives". Give the real label wording if you want it used
+- [ ] Encoding demo: faces, speech, motion, music, and brightness are toy features; confirm you are happy with them standing in for the study's feature spaces
+- [ ] Deep-sea link-preview card carries the line "Mosaic courtesy of the Fisher Lab at Penn State"; confirm or reword
+- [ ] Not tried by a person: the daily game on a phone, the real clipboard copy (BibTeX and game result), and all of the new demos in Safari and Firefox
+

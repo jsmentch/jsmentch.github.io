@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Gulf of Mexico mosaic sonification
-description: "A browser-based p5.js tool for sonifying and visualizing deep-sea coral mosaic imagery from Gulf of Mexico dive sites—turning spatial survey data into an…"
+description: "A browser-based p5.js tool for sonifying and visualizing deep-sea coral mosaic imagery from Gulf of Mexico dive sites."
 kicker: Data sonification · Visualization · Marine science
 subtitle: >-
   A browser-based p5.js tool for sonifying and visualizing deep-sea coral mosaic imagery from Gulf of Mexico dive sites—turning spatial survey data into an interactive audiovisual exploration.

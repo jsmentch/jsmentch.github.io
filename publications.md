@@ -1,7 +1,7 @@
 ---
 layout: page
 title: Publications
-permalink: /publications
+permalink: /publications/
 description: >-
   Papers by Jeff Mentch with one-sentence summaries, BibTeX entries, and links to the matching project pages, plus a recorded talk and a master's thesis.
 image: /assets/img/share/publications.jpg

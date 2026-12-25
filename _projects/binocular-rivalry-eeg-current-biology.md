@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Slower binocular rivalry in the autistic brain
-description: "Co-authored EEG study showing slower neural and behavioral rivalry dynamics in autism, with neural signals predicting symptom severity and classifying diagnostic…"
+description: "Co-authored EEG study showing slower rivalry dynamics in autism, with neural signals predicting symptom severity and classifying diagnostic status."
 kicker: Rivalry · Autism · EEG · Computational neuroscience
 subtitle: >-
   Co-authored EEG study showing slower neural and behavioral rivalry dynamics in autism, with neural signals predicting symptom severity and classifying diagnostic status.
@@ -16,6 +16,7 @@ links:
   - label: Paper (Current Biology)
     url: "https://doi.org/10.1016/j.cub.2019.07.026"
 image: /assets/img/share/binocular-rivalry-eeg-current-biology.jpg
+date: 2019-09-01
 ---
 
 ## Overview

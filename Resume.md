@@ -1,7 +1,7 @@
 ---
 layout: page
 title: Resume
-permalink: /resume
+permalink: /resume/
 description: >-
   Resume of Jeff Mentch: data scientist with a PhD in Speech and Hearing Bioscience and Technology and 7+ years of applied machine learning on multimodal data.
 image: /assets/img/share/resume.jpg
@@ -35,7 +35,7 @@ image: /assets/img/share/resume.jpg
 <li>Co-developed Image2Reverb, an end-to-end conditional GAN translating RGB images into acoustic impulse responses; trained on 11K+ image-audio pairs of 265 spaces, evaluated with T60 error and a 31-expert perceptual study. ICCV 2021. <a class="resume-more" href="{{ '/projects/image2reverb/' | relative_url }}">See the project</a></li>
 <li>Built reusable multimodal feature extraction pipelines across visual, audio, motion, and semantic feature spaces that standardized downstream ML workflows across multiple projects and reduced analysis setup time. <a class="resume-more" href="{{ '/projects/neuroscout-feature-visualizer/' | relative_url }}">See the project</a></li>
 <li>Identified condition-specific shifts in multimodal encoding across perceptual hierarchies in the brain, turning high-dimensional neuroimaging model outputs into interpretable evidence about sensory information processing.</li>
-<li>Developed and deployed a web-based annotation platform to flexibly label audiovisual movie stimuli for downstream neuroimaging, behavioral, and ML research projects, adopted by the lab and collaborators across institutions.</li>
+<li>Developed and deployed a web-based annotation platform to flexibly label audiovisual movie stimuli for downstream neuroimaging, behavioral, and ML research projects, adopted by the lab and collaborators across institutions. <a class="resume-more" href="{{ '/projects/neuroscout-feature-visualizer/' | relative_url }}">See the project</a></li>
 <li>Engineered a pediatric speech dataset for a $30K public ML competition, building preprocessing and feature extraction pipelines for anonymized child audio recordings that generated 315 submissions and a top AUROC of 0.97. <a class="resume-more" href="{{ '/projects/pediatric-speech-dataset/' | relative_url }}">See the project</a></li>
 <li>Collaborated, coordinated, and communicated across cross-functional, multidisciplinary, and multi-institutional research project teams, including the supervision and mentorship of 3 research assistants.</li>
 </ul>

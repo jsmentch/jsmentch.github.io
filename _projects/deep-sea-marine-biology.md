@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Deep-sea marine biology
-description: "Early research experience that taught me how to work carefully with unfamiliar systems, collect data under constraints, and stay curious outside the path I…"
+description: "Early research experience that taught me how to work carefully with unfamiliar systems and collect data under constraints."
 kicker: Fieldwork · Deep sea · Coral
 subtitle: >-
   Early research experience that taught me how to work carefully with unfamiliar systems, collect data under constraints, and stay curious outside the path I eventually took into ML and neuroscience.

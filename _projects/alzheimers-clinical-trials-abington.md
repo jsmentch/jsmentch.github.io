@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Alzheimer’s clinical trial coordination
-description: "Coordinated Phase II/III Alzheimer’s clinical trials, working directly with patients, caregivers, clinicians, and study protocols to support compliant…"
+description: "Coordinated Phase II/III Alzheimer’s clinical trials, working directly with patients, caregivers, clinicians, and study protocols."
 kicker: Clinical research · Alzheimer’s · Phase II/III
 subtitle: >-
   Coordinated Phase II/III Alzheimer’s clinical trials, working directly with patients, caregivers, clinicians, and study protocols to support compliant, patient-centered research execution.
@@ -13,6 +13,7 @@ stats:
   - label: Focus
     value: Patient-facing · protocol compliance
 image: /assets/img/share/alzheimers-clinical-trials-abington.jpg
+date: 2015-08-01
 ---
 
 ## Overview

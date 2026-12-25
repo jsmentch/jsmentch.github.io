@@ -1,7 +1,7 @@
 ---
 layout: project
 title: Neuroscout web tools
-description: "Browser tools for naturalistic movie research in the Neuroscout ecosystem: a p5.js feature visualizer for high-dimensional stimulus annotations, plus a web platform…"
+description: "Browser tools for naturalistic movie research in the Neuroscout ecosystem: a p5.js feature visualizer and a web platform for labeling audiovisual movies."
 kicker: Web app · Visualization · Annotation
 subtitle: >-
   Browser tools for naturalistic movie research in the Neuroscout ecosystem: a p5.js feature visualizer for high-dimensional stimulus annotations, plus a web platform we used to label audiovisual movies for downstream neuroimaging, behavior, and ML.

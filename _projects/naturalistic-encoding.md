@@ -35,6 +35,7 @@ links:
   - label: Preregistration (revision)
     url: "https://osf.io/47kj6"
 image: /assets/img/share/naturalistic-encoding.jpg
+date: 2026-06-10
 ---
 
 ## Project snapshot
