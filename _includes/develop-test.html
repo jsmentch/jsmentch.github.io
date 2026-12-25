@@ -1,0 +1,36 @@
+<section class="flip develop" data-develop aria-labelledby="develop-title" data-develop-raw="{{ '/assets/ir/raw-frame.jpg' | relative_url }}" data-develop-mine="{{ '/assets/ir/edited-frame.jpg' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/demo.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/develop.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="develop-title">Develop an infrared frame</h2>
+<p class="flip-intro">This is a frame straight out of the modified phone: a flat pink wash. The infrared look comes from three edits. Make them yourself, and drag the divider to compare with the raw frame.</p>
+<div class="develop-stage" data-develop-stage>
+<canvas class="develop-canvas" data-develop-canvas width="914" height="662" role="img" aria-label="An infrared photograph of a person and a small dog beside a road sign, raw on the left of the divider and developed on the right"></canvas>
+<span class="develop-tag develop-tag--raw" data-develop-tag-raw>Raw</span>
+<span class="develop-tag develop-tag--out" data-develop-tag-out>Yours</span>
+</div>
+<label class="demo-range"><span>Raw</span><input type="range" min="0" max="100" value="50" data-develop-split aria-label="Divider between the raw frame and your edit"><span>Yours</span></label>
+<p class="demo-label" id="develop-wb">1. White balance: tell the camera what should be gray</p>
+<div class="demo-row" role="group" aria-labelledby="develop-wb">
+<button type="button" data-develop-wb="off" aria-pressed="true">Off</button>
+<button type="button" data-develop-wb="sidewalk" aria-pressed="false">The sidewalk</button>
+<button type="button" data-develop-wb="grass" aria-pressed="false">The grass</button>
+<button type="button" data-develop-wb="sky" aria-pressed="false">The sky</button>
+</div>
+<p class="demo-label" id="develop-swap">2. Channels</p>
+<div class="demo-row" role="group" aria-labelledby="develop-swap">
+<button type="button" data-develop-swap aria-pressed="false">Swap red and blue</button>
+</div>
+<p class="demo-label" id="develop-grade">3. Push the grade</p>
+<label class="demo-range"><span>Flat</span><input type="range" min="0" max="100" value="0" data-develop-grade aria-labelledby="develop-grade"><span>Strong</span></label>
+<div class="demo-row">
+<button type="button" data-develop-auto>Do all three</button>
+<button type="button" data-develop-mine aria-pressed="false">Show my finished edit</button>
+<button type="button" data-develop-reset>Start over</button>
+</div>
+<p class="demo-caption" data-develop-caption aria-live="polite">You can also click anything in the photo to white balance on it.</p>
+<p class="flip-note flip-note--quiet">These are simplified versions of the edits, run in your browser. My finished edit was made in Lightroom and Photoshop from another frame of the same scene, which is why the walker has moved.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/develop.js' | relative_url }}" defer></script>
+</section>

@@ -1,0 +1,61 @@
+/* "Untangle overlapping networks" (markup in _includes/untangle-test.html). */
+
+.untangle-mixed {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 1.1rem;
+  border-radius: 10px;
+  background: #000;
+}
+
+.untangle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.untangle-rows {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.untangle-row {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.untangle-row canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.untangle-row span {
+  display: block;
+  min-height: 1.5rem;
+  padding: 0 0.7rem 0.4rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-align: right;
+}
+
+.untangle-row.is-empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 680 / 184;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 700px) {
+  .untangle-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}

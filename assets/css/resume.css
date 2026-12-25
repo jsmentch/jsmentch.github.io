@@ -1,0 +1,143 @@
+/* The web resume (Resume.md). */
+
+.resume h2 {
+  margin: 2.6rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.35rem;
+}
+
+.resume-actions {
+  margin: 1.2rem 0 0;
+}
+
+.page-content .resume-actions .btn-primary,
+.page-content .resume-actions .btn-primary:hover {
+  border-color: transparent;
+  color: var(--bg);
+}
+
+.page-content .resume-actions .btn-ghost {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.resume-role {
+  margin: 0 0 1.6rem;
+}
+
+.resume-role header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1.5rem;
+  align-items: baseline;
+  margin-bottom: 0.55rem;
+}
+
+.resume-role h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.page-content .resume-place {
+  grid-column: 1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.page-content .resume-dates {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.resume-role ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.resume-role li {
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.resume-role li + li {
+  margin-top: 0.5rem;
+}
+
+.page-content a.resume-more {
+  margin-left: 0.15rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.resume-skills {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.resume-skills div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.resume-skills dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  padding-top: 0.2rem;
+}
+
+.resume-skills dd {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 640px) {
+  .resume-role header {
+    grid-template-columns: 1fr;
+  }
+
+  .page-content .resume-dates {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .resume-skills div {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .resume-actions,
+  .radio-fab,
+  [data-radio-open],
+  canvas {
+    display: none !important;
+  }
+
+  body,
+  .resume h3,
+  .page-content p,
+  .page-content li,
+  .resume-skills dd,
+  .page-content a {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

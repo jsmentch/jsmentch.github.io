@@ -37,6 +37,8 @@ An alternative is NASCAR—a stable, robust method for identifying brain network
 
 In this work we applied NASCAR to fMRI during naturalistic stimulation and at rest in a clinically rich dataset, linking resting-state and movie-driven components and relating temporal modes to stimulus features.
 
+{% include untangle-test.html %}
+
 ## Figures
 
 <p class="project-caption"><img width="1370" height="6349" loading="lazy" decoding="async" src="{{ '/assets/projects/tensor-decomposition/gale-shapley.jpg' | relative_url }}" alt="Gale-Shapley matched spatial components from resting state and the movie The Present"></p>

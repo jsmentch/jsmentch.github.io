@@ -103,6 +103,8 @@ Because the files needed heavy manipulation, shooting RAW/DNG helped whenever po
 
 <p class="project-caption"><strong>Raw image (left)</strong> vs <strong>edited infrared result (right).</strong></p>
 
+{% include develop-test.html %}
+
 ### Unexpected bonus: night vision
 
 A funny side effect of the LG conversion was that the phone’s IR autofocus emitter became visible to the modified sensor. In a completely dark room, the phone could effectively illuminate the scene with its own IR pulses, creating a crude night-vision view on screen.

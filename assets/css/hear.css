@@ -1,0 +1,130 @@
+/* "See what a model hears" (markup in _includes/hear-test.html). */
+
+.hear-spectrum {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  margin-bottom: 1.1rem;
+  border-radius: 10px;
+  background: #000;
+}
+
+.hear-notes {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-bottom: 1.2rem;
+}
+
+.hear-notes button {
+  --level: 0;
+  position: relative;
+  overflow: hidden;
+  height: 6.5rem;
+  padding: 0 0 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.hear-notes button.is-sharp {
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--text-muted);
+}
+
+.hear-notes button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0.75;
+  transform: scaleY(var(--level));
+  transform-origin: bottom;
+}
+
+.hear-notes button.is-top::before {
+  background: var(--accent-2);
+}
+
+.hear-notes button span {
+  position: relative;
+  text-shadow: 0 0 4px #000;
+}
+
+.hear-notes button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hear-meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1.5rem;
+  margin: 0 0 0.4rem;
+}
+
+.hear-meters dt {
+  margin-bottom: 0.3rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.hear-meters dd {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  margin: 0;
+}
+
+.hear-bar {
+  flex: 1;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hear-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.hear-value {
+  min-width: 4.6rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .hear-notes {
+    gap: 0.15rem;
+  }
+
+  .hear-notes button {
+    height: 5.5rem;
+    font-size: 0.6rem;
+    border-radius: 6px;
+  }
+
+  .hear-meters {
+    grid-template-columns: 1fr;
+  }
+}

@@ -20,6 +20,8 @@ My Dartmouth thesis explored how complex, naturalistic music can be linked to hu
 
 The project used a large audio corpus and neural data to ask how acoustic structure relates to perceptual and brain representations. It was one of my earliest substantial projects combining signal processing, modeling, and neuroscience, and it laid groundwork for later work in naturalistic stimuli, encoding models, and multimodal analysis.
 
+{% include hear-test.html %}
+
 ## Why it matters
 
 This thesis was an early bridge between music technology, perception, and computational neuroscience. It also marks the point where my work began to converge on a consistent theme: using rich real-world stimuli, rather than simplified lab stimuli, to study brain function.

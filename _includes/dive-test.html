@@ -1,4 +1,4 @@
-<section class="flip dive" data-dive aria-labelledby="dive-title" data-dive-photo="{{ '/assets/dive/h1.jpg' | relative_url }}" data-dive-map="{{ '/assets/dive/h1-classes.png' | relative_url }}">
+<section class="flip dive" data-dive aria-labelledby="dive-title" data-dive-photo="{{ '/assets/dive/h1.jpg' | relative_url }}" data-dive-map="{{ '/assets/dive/h1-classes.png' | relative_url }}" data-dive-sounds="{{ '/assets/dive/sounds/' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/dive.css' | relative_url }}">
 <p class="eyebrow">Try it</p>
@@ -23,11 +23,12 @@
 <div class="dive-toggles">
 <button type="button" data-dive-sound aria-pressed="true">Sound on</button>
 <button type="button" data-dive-marks aria-pressed="false">Show the annotations</button>
+<button type="button" data-dive-voices aria-pressed="false">Use my 2016 recordings</button>
 </div>
 </div>
 </div>
 <p class="dive-headline" data-dive-headline aria-live="polite"></p>
-<p class="flip-note flip-note--quiet">The mosaic and annotations are of site H1 in Mississippi Canyon 751, from the Lophelia II project, courtesy of the Fisher Lab at Penn State. This is a small rebuild of <a href="{{ '/projects/gom-mosaic-sonification/' | relative_url }}">a sonification I made in 2016</a>; that version used recorded sounds, and the voices here are synthesized.</p>
+<p class="flip-note flip-note--quiet">The mosaic and annotations are of site H1 in Mississippi Canyon 751, from the Lophelia II project, courtesy of the Fisher Lab at Penn State. This is a small rebuild of <a href="{{ '/projects/gom-mosaic-sonification/' | relative_url }}">a sonification I made in 2016</a>; the voices here are synthesized unless you switch on the recordings I made for that version, which are a 1 MB download.</p>
 <noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
 <script src="{{ '/assets/js/dive.js' | relative_url }}" defer></script>
 </section>

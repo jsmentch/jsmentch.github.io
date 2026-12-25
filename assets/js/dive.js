@@ -7,9 +7,11 @@
  * the light set the loudness of one synthesized voice each, so the visitor
  * hears the make-up of the patch they are looking at.
  *
- * The 2016 sketch looped recorded sounds. The voices here are synthesized so
- * the page stays small; the mapping idea (low steady tones for coral and
- * substrate, brighter pulses for animals that move) is the same.
+ * The 2016 sketch looped recorded sounds. The voices here are synthesized by
+ * default so the page stays small; the mapping idea (low steady tones for
+ * coral and substrate, brighter pulses for animals that move) is the same.
+ * The original loops, cut to eight bars each, load only if the visitor asks
+ * for them.
  */
 (function () {
   "use strict";
@@ -25,6 +27,7 @@
   var endBtn = root.querySelector("[data-dive-end]");
   var soundBtn = root.querySelector("[data-dive-sound]");
   var marksBtn = root.querySelector("[data-dive-marks]");
+  var voicesBtn = root.querySelector("[data-dive-voices]");
   var listEl = root.querySelector("[data-dive-list]");
   var foundEl = root.querySelector("[data-dive-found]");
   var surveyedEl = root.querySelector("[data-dive-surveyed]");
@@ -52,6 +55,28 @@
 
   var PHOTO = root.getAttribute("data-dive-photo");
   var MAP = root.getAttribute("data-dive-map");
+  var SOUNDS = root.getAttribute("data-dive-sounds");
+
+  // The 2016 recordings: one loop per class, all cut to the same eight bars
+  // at 140 bpm so they stay in time, except the coral skeleton drone. Each
+  // file has a quarter second of the loop repeated at both ends, so the loop
+  // points sit inside audio that is already periodic. `gain` evens out how
+  // loud the stems were recorded.
+  var BARS = (8 * 4 * 60) / 140;
+  var RECORDED = {
+    urchin: { file: "urchin", gain: 0.9 },
+    fish: { file: "fish", gain: 1.4 },
+    crab: { file: "crab", gain: 2.5 },
+    lophelia_dead: { file: "lophelia_dead", gain: 0.32, loop: 11.6223 },
+    sponge: { file: "sponge", gain: 1.5 },
+    lophelia_live: { file: "lophelia_live", gain: 0.44 },
+    anemone: { file: "anemone", gain: 1.5 },
+    callogorgia: { file: "callogorgia", gain: 0.31 },
+    mussel: { file: "mussels", gain: 0.85 },
+    paramuricea: { file: "paramuricea", gain: 0.34 },
+    tubeworms: { file: "tubeworm", gain: 0.5 },
+    brittlestar: { file: "brittlestar", gain: 1 }
+  };
   var RADIUS = 0.12; // light radius as a share of the picture's width
   var FOLLOW = 7; // how quickly the light catches the pointer, per second
   var GROUND_FULL = 0.3; // share of the light a substrate must fill to be at full level
@@ -368,6 +393,8 @@
   var master = null;
   var voices = [];
   var nextBlip = CLASSES.map(function () { return 0; });
+  var recorded = null; // per class: { gain } once the 2016 loops are playing
+  var recordedState = "off"; // "off" | "loading" | "on" | "failed"
 
   function buildAudio() {
     if (audio || !AC) return;
@@ -455,13 +482,90 @@
     o.stop(when + length + 0.02);
   }
 
+  function decode(buffer) {
+    return new Promise(function (resolve, reject) {
+      var p = audio.decodeAudioData(buffer, resolve, reject);
+      if (p && p.then) p.then(resolve, reject);
+    });
+  }
+
+  function loadRecorded() {
+    if (recordedState === "loading" || recordedState === "on") return Promise.resolve();
+    buildAudio();
+    if (!audio || !SOUNDS || !window.fetch) {
+      recordedState = "failed";
+      return Promise.resolve();
+    }
+    recordedState = "loading";
+    syncVoicesButton();
+    var jobs = CLASSES.map(function (c) {
+      var spec = RECORDED[c.id];
+      if (!spec) return Promise.resolve(null);
+      return fetch(SOUNDS + spec.file + ".m4a")
+        .then(function (response) {
+          if (!response.ok) throw new Error("missing");
+          return response.arrayBuffer();
+        })
+        .then(decode);
+    });
+    return Promise.all(jobs).then(
+      function (buffers) {
+        var when = audio.currentTime + 0.1;
+        recorded = buffers.map(function (buffer, i) {
+          if (!buffer) return null;
+          var spec = RECORDED[CLASSES[i].id];
+          var source = audio.createBufferSource();
+          var gain = audio.createGain();
+          source.buffer = buffer;
+          source.loop = true;
+          source.loopStart = 0.3;
+          source.loopEnd = 0.3 + (spec.loop || BARS);
+          gain.gain.value = 0;
+          source.connect(gain);
+          gain.connect(master);
+          source.start(when, 0.3);
+          return { gain: gain, weight: spec.gain };
+        });
+        recordedState = "on";
+        syncVoicesButton();
+        updateSound();
+      },
+      function () {
+        recordedState = "failed";
+        syncVoicesButton();
+      }
+    );
+  }
+
+  function syncVoicesButton() {
+    if (!voicesBtn) return;
+    voicesBtn.setAttribute("aria-pressed", recordedState === "on" ? "true" : "false");
+    voicesBtn.disabled = recordedState === "loading";
+    voicesBtn.textContent =
+      recordedState === "loading"
+        ? "Loading the recordings"
+        : recordedState === "on"
+          ? "2016 recordings on"
+          : recordedState === "failed"
+            ? "Recordings unavailable here"
+            : "Use my 2016 recordings";
+  }
+
   function updateSound() {
     if (!audio) return;
     var now = audio.currentTime;
     var on = diving && soundOn && !document.hidden;
+    var useRecorded = recordedState === "on" && recorded;
     master.gain.setTargetAtTime(on ? 0.8 : 0, now, 0.15);
     for (var i = 0; i < CLASSES.length; i++) {
       var c = CLASSES[i];
+      if (recorded && recorded[i]) {
+        recorded[i].gain.gain.setTargetAtTime(useRecorded ? levels[i] * recorded[i].weight * 0.55 : 0, now, 0.25);
+      }
+      if (useRecorded && recorded[i]) {
+        voices[i].gain.gain.setTargetAtTime(0, now, 0.25);
+        continue;
+      }
       if (c.kind === "ground") {
         voices[i].gain.gain.setTargetAtTime(levels[i] * (c.level || 0.5) * 0.3, now, 0.25);
       } else if (on && levels[i] > 0.02 && now >= nextBlip[i]) {
@@ -569,6 +673,25 @@
     }
     updateSound();
   });
+  if (voicesBtn) {
+    voicesBtn.addEventListener("click", function () {
+      if (recordedState === "on") {
+        recordedState = "off";
+        syncVoicesButton();
+        updateSound();
+        return;
+      }
+      if (recorded) {
+        recordedState = "on";
+        syncVoicesButton();
+        updateSound();
+        return;
+      }
+      if (audio && audio.state === "suspended") audio.resume();
+      loadRecorded();
+    });
+  }
+
   marksBtn.addEventListener("click", function () {
     showMarks = !showMarks;
     marksBtn.setAttribute("aria-pressed", showMarks ? "true" : "false");
@@ -614,9 +737,14 @@
         total: total(),
         surveyed: Math.round(surveyed() * 1000) / 1000,
         levels: lv,
-        audio: audio ? audio.state : "none"
+        audio: audio ? audio.state : "none",
+        recorded: recordedState,
+        recordedGains: recorded
+          ? recorded.map(function (r) { return r ? Math.round(r.gain.gain.value * 1000) / 1000 : null; })
+          : null
       };
     },
+    recordings: loadRecorded,
     where: function (id) {
       // Centre of the cells marked with one class, as picture fractions.
       var k = -1;

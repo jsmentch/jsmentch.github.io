@@ -66,5 +66,9 @@ I studied one corner of this in people: [how GABA shapes what we consciously see
 - [Watch your perception flip]({{ '/projects/binocular-rivalry-eeg-current-biology/#flip-title' | relative_url }}): a sphere of dots that turns both ways at once.
 - [Where did you look?]({{ '/projects/naturalistic-gaze-salience/#gaze-title' | relative_url }}): explore a scene through a small window, then compare your path with a salience model.
 - [Hear what an impulse response does]({{ '/projects/image2reverb/#reverb-title' | relative_url }}): put a clap, or your own voice, in a cathedral.
+- [Fly a light over the seafloor]({{ '/projects/deep-sea-marine-biology/#dive-title' | relative_url }}): steer across a real deep-sea coral mound and hear what lives on it.
+- [Untangle overlapping networks]({{ '/projects/tensor-decomposition-ohbm-2023/#untangle-title' | relative_url }}): run a small tensor decomposition and watch it pull three hidden networks apart.
+- [See what a model hears]({{ '/projects/dartmouth-thesis-naturalistic-music/#hear-title' | relative_url }}): play a melody, or hum, and watch the sound become numbers.
+- [Develop an infrared frame]({{ '/projects/infrared-camera-conversion/#develop-title' | relative_url }}): take a raw frame from a hacked phone camera through three edits.
 
 <script src="{{ '/assets/js/balance.js' | relative_url }}" defer></script>

@@ -1,0 +1,36 @@
+<section class="flip untangle" data-untangle aria-labelledby="untangle-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/demo.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/untangle.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="untangle-title">Untangle overlapping networks</h2>
+<p class="flip-intro">A movie-watching scan is a block of numbers: every location, at every moment, in every person. Hidden in this toy scan are three networks. Each has a place, a time course, and a strength in each person, and they overlap. A tensor decomposition pulls them apart by using all three at once.</p>
+<p class="demo-label">What the scanner records · six people, one movie</p>
+<canvas class="untangle-mixed" data-untangle-mixed width="720" height="132" role="img" aria-label="Six small brain maps, one per person, flickering as three hidden networks mix together"></canvas>
+<p class="demo-label" id="untangle-rank">How many networks to look for</p>
+<div class="demo-row" role="group" aria-labelledby="untangle-rank">
+<button type="button" data-untangle-rank="2" aria-pressed="false">2</button>
+<button type="button" data-untangle-rank="3" aria-pressed="true">3</button>
+<button type="button" data-untangle-rank="4" aria-pressed="false">4</button>
+</div>
+<p class="demo-label" id="untangle-noise">Scanner noise</p>
+<label class="demo-range"><span>Clean</span><input type="range" min="0" max="100" value="35" data-untangle-noise aria-labelledby="untangle-noise"><span>Noisy</span></label>
+<div class="demo-row">
+<button type="button" data-untangle-run>Untangle it</button>
+<button type="button" data-untangle-new>New brain</button>
+</div>
+<div class="untangle-grid">
+<div>
+<p class="demo-label">Recovered · where, when, who</p>
+<div class="untangle-rows" data-untangle-found></div>
+</div>
+<div>
+<p class="demo-label">Hidden networks · the answer</p>
+<div class="untangle-rows" data-untangle-truth></div>
+</div>
+</div>
+<p class="demo-caption" data-untangle-caption aria-live="polite">Press “Untangle it” to run the decomposition.</p>
+<p class="flip-note flip-note--quiet">This runs a small canonical polyadic decomposition by alternating least squares in your browser, on made-up data. NASCAR computes the same kind of decomposition, far more robustly, on real fMRI. Each recovered network is paired with its closest hidden one to score the match.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/untangle.js' | relative_url }}" defer></script>
+</section>

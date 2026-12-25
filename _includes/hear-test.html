@@ -1,0 +1,28 @@
+<section class="flip hear" data-hear aria-labelledby="hear-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/demo.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/hear.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="hear-title">See what a model hears</h2>
+<p class="flip-intro">Before a model can link music to the brain, the sound has to become numbers. These are four common descriptions of a sound, computed live: its spectrum over time, which of the twelve notes are sounding, how loud it is, and how bright. Play something and watch them move.</p>
+<p class="demo-label" id="hear-sources">Sound</p>
+<div class="demo-row" role="group" aria-labelledby="hear-sources">
+<button type="button" data-hear-source="melody" aria-pressed="false">Melody</button>
+<button type="button" data-hear-source="chords" aria-pressed="false">Chords</button>
+<button type="button" data-hear-source="beat" aria-pressed="false">Beat</button>
+<button type="button" data-hear-source="mic" aria-pressed="false">Use the microphone</button>
+<button type="button" data-hear-stop disabled>Stop</button>
+</div>
+<p class="demo-label">Spectrum over time · low notes at the bottom</p>
+<canvas class="hear-spectrum" data-hear-spectrum width="720" height="220" role="img" aria-label="A scrolling spectrogram of the sound that is playing"></canvas>
+<p class="demo-label" id="hear-notes">Notes sounding · tap one to play it</p>
+<div class="hear-notes" role="group" aria-labelledby="hear-notes" data-hear-notes></div>
+<dl class="hear-meters">
+<div><dt>Loudness</dt><dd><span class="hear-bar"><span data-hear-loud></span></span><span class="hear-value" data-hear-loud-text>quiet</span></dd></div>
+<div><dt>Brightness</dt><dd><span class="hear-bar"><span data-hear-bright></span></span><span class="hear-value" data-hear-bright-text>none</span></dd></div>
+</dl>
+<p class="demo-caption" data-hear-caption aria-live="polite">Pick a sound, or tap a note.</p>
+<p class="flip-note flip-note--quiet">The sounds are synthesized on this page. A single note also lights up fainter neighbors, usually the note a fifth above: those are its overtones, and a model hears them too. The microphone stays in your browser; nothing is recorded or uploaded.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/hear.js' | relative_url }}" defer></script>
+</section>
