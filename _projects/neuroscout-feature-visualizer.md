@@ -14,7 +14,7 @@ stats:
     value: Explorable features · structured labels
 links:
   - label: Live feature visualizer
-    url: "https://jsmentch.github.io/feature_visualizer/visualizer/"
+    url: "https://jeffmentch.com/feature_visualizer/visualizer/"
   - label: Feature visualizer repository
     url: "https://github.com/jsmentch/feature_visualizer"
 ---

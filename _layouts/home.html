@@ -60,7 +60,7 @@ layout: default
       <div class="play-grid motion-reveal-stagger">
         <a class="play-card play-card--wide" href="{{ '/play/' | relative_url }}">
           <div class="play-visual" aria-hidden="true">
-            <canvas data-mini-balance></canvas>
+            <canvas data-mini-balance aria-hidden="true"></canvas>
           </div>
           <div class="play-body">
             <p class="play-kicker">Game · 1 to 2 minutes</p>
@@ -71,7 +71,7 @@ layout: default
         </a>
         <a class="play-card" href="{{ '/projects/binocular-rivalry-eeg-current-biology/' | relative_url }}#flip-title">
           <div class="play-visual play-visual--sphere" aria-hidden="true">
-            <canvas data-mini-sphere></canvas>
+            <canvas data-mini-sphere aria-hidden="true"></canvas>
           </div>
           <div class="play-body">
             <p class="play-kicker">Perception · 1 minute</p>
@@ -82,8 +82,8 @@ layout: default
         </a>
         <a class="play-card" href="{{ '/projects/naturalistic-gaze-salience/' | relative_url }}#gaze-title">
           <div class="play-visual play-visual--gaze" data-mini-gaze aria-hidden="true">
-            <img src="{{ '/assets/gaze/sign.jpg' | relative_url }}" alt="" loading="lazy" decoding="async">
-            <img class="play-visual-sharp" src="{{ '/assets/gaze/sign.jpg' | relative_url }}" alt="" loading="lazy" decoding="async">
+            <img width="960" height="720" src="{{ '/assets/gaze/sign.jpg' | relative_url }}" alt="" loading="lazy" decoding="async">
+            <img width="960" height="720" class="play-visual-sharp" src="{{ '/assets/gaze/sign.jpg' | relative_url }}" alt="" loading="lazy" decoding="async">
           </div>
           <div class="play-body">
             <p class="play-kicker">Attention · 8 seconds</p>
@@ -99,15 +99,15 @@ layout: default
           <span>Hear a room</span>
           <em>Put a clap, or your own voice, in a stairwell or a cathedral</em>
         </a>
-        <a class="work-row" href="https://jsmentch.github.io/feature_visualizer/visualizer/" target="_blank" rel="noopener noreferrer">
+        <a class="work-row" href="https://jeffmentch.com/feature_visualizer/visualizer/" target="_blank" rel="noopener noreferrer">
           <strong>Live</strong>
           <span>Movie feature visualizer</span>
           <em>Watch the audio and visual features a model tracks in a movie, moment by moment</em>
         </a>
-        <a class="work-row" href="https://jsmentch.github.io/GOM_MosaicSoniVisualization/" target="_blank" rel="noopener noreferrer">
-          <strong>Live</strong>
-          <span>Deep-sea coral sonification</span>
-          <em>Hear survey imagery from Gulf of Mexico dive sites</em>
+        <a class="work-row" href="{{ '/projects/deep-sea-marine-biology/' | relative_url }}#dive-title">
+          <strong>Try</strong>
+          <span>Fly a light over the seafloor</span>
+          <em>Steer across a real deep-sea coral mound and hear what lives on it</em>
         </a>
       </div>
     </section>
@@ -120,7 +120,7 @@ layout: default
       <div class="project-grid motion-reveal-stagger">
         <a class="project-card feature" href="{{ '/projects/naturalistic-encoding/' | relative_url }}">
           <div class="project-visual project-visual--figure">
-            <img loading="lazy" decoding="async" src="{{ '/assets/projects/naturalistic-encoding/methods_modelAV.jpg' | relative_url }}" alt="Schematic of the stacked encoding model: movie features feed audio and visual models that predict brain activity">
+            <img width="2279" height="1263" loading="lazy" decoding="async" src="{{ '/assets/projects/naturalistic-encoding/methods_modelAV.jpg' | relative_url }}" alt="Schematic of the stacked encoding model: movie features feed audio and visual models that predict brain activity">
           </div>
           <div class="project-body">
             <p class="project-type">eLife reviewed preprint · PhD thesis</p>

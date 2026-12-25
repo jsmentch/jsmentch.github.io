@@ -14,7 +14,7 @@ stats:
     value: Legacy prototype (GitHub Pages)
 links:
   - label: Live demo
-    url: "https://jsmentch.github.io/GOM_MosaicSoniVisualization/"
+    url: "https://jeffmentch.com/GOM_MosaicSoniVisualization/"
   - label: Repository
     url: "https://github.com/jsmentch/GOM_MosaicSoniVisualization"
 ---
@@ -24,6 +24,8 @@ links:
 This is a p5.js prototype for data sonification and visualization aimed at deep-sea coral mosaic dive sites in the Gulf of Mexico. The idea was to make large mosaic composites easier to explore by coupling visual navigation with sonified mappings of the underlying data—bridging marine survey imagery and interactive audio.
 
 The project sits alongside earlier marine biology / fieldwork interests and was a playground for mapping scientific imagery into creative, perceptible forms on the web.
+
+A lighter rebuild of the idea, with synthesized voices in place of the recorded loops, runs on the [deep-sea marine biology page]({{ '/projects/deep-sea-marine-biology/' | relative_url }}#dive-title). The original loads more than 100 MB of sound and imagery, so give it a minute on a slow connection.
 
 ## My role
 

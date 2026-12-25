@@ -2,7 +2,7 @@
 layout: project
 title: ReadNet pediatric speech dataset
 description: >-
-  Dataset engineering, QA/QC, and public ML challenge preparation for ReadNet, a child speech dataset supporting automated early literacy screening and reading-risk prediction research.
+  Dataset engineering, QA/QC, and public ML challenge preparation for ReadNet, a child speech dataset for automated early literacy screening.
 kicker: Dataset engineering · Child speech · Public ML challenge · Early literacy
 subtitle: >-
   Dataset engineering, QA/QC, and challenge preparation for a large-scale child speech resource supporting automated early literacy screening.

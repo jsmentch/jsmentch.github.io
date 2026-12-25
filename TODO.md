@@ -124,3 +124,32 @@ Next to build (brainstorm)
 - [ ] Short "Now" line on the home page; newsletter or RSS for new projects
 - [ ] Field notes: a few short write-ups (how the cortex scene works, how the salience model works)
 - [ ] Dim cortex backdrop on inner pages
+
+## Deep audit and dive demo, 24 December 2026
+
+Done (not yet pushed when written)
+- [x] "Fly a light over the seafloor" on the deep-sea page (`_includes/dive-test.html`, `assets/js/dive.js`, `assets/css/dive.css`, `assets/dive/`): the H1 mosaic and its annotations from the 2016 sketch's repo, shrunk to 150 KB, with synthesized voices
+- [x] Deep-sea page: stats and a "Where this comes from" section taken from the 2016 sketch's README (Fisher Lab, Lophelia II, Deepwater Horizon, E/V Nautilus 2014)
+- [x] Sonification page points to the rebuild; home "Try" row now opens the on-site demo
+- [x] Demo links use jeffmentch.com directly instead of redirecting through jsmentch.github.io
+- [x] Image sizes on the home page and infrared page (12 images), decorative canvases hidden from screen readers, flip timeline labelled
+- [x] About and Projects have their own descriptions; speech page description shortened to fit
+
+Needs Jeff
+- [ ] Confirm the deep-sea facts (lab, years, cruise) and that the mosaic may be shown here with the Fisher Lab credit
+- [ ] Dependabot's 21 alerts are in `Gemfile.lock`, which only local preview uses (GitHub builds the site with its own gems). The Mac's Ruby 2.6 blocks most upgrades; a newer Ruby or a GitHub Actions build would clear them
+- [ ] `assets/diybar/` (2 MB) is still published and unused
+- [ ] `/lab/` has no description and is not marked noindex; decide whether it is public
+- [ ] The RSS feed is published but has no posts
+- [ ] Every page shares one link-preview image, and it is the old artwork
+
+Next to build
+- [ ] Infrared page: drag-to-compare slider from `sidebyside.jpg` (visible versus infrared)
+- [ ] Dive demo: the original recorded loops, compressed to short clips; a 2009 versus 2010 comparison if the 2009 mosaic is available
+- [ ] Music thesis page: a live "what a model hears" view (spectrogram and pitch classes from a melody or the microphone)
+- [ ] Tensor page: a toy decomposition you can pull apart, and a stated finding
+- [ ] Movie feature visualizer brought onto the site instead of a link out
+- [ ] Resume as a web page as well as a PDF
+- [ ] Per-page link-preview images
+- [ ] Self-hosted font (removes the only third-party request besides Spotify)
+- [ ] Generative art page from the IllustratorArt repo

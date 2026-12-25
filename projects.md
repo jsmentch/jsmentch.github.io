@@ -3,6 +3,8 @@ layout: page
 title: Projects
 permalink: /projects
 wide: true
+description: >-
+  Research systems, machine learning projects, and visual experiments across brain data, behavior, audio, images, and tools for collaborative science.
 ---
 
 <section class="projects-intro motion-reveal">
@@ -191,7 +193,7 @@ wide: true
     <a class="work-row" id="deep-sea-marine-biology" href="{{ '/projects/deep-sea-marine-biology/' | relative_url }}">
       <strong>Fieldwork</strong>
       <span>Deep-sea marine biology</span>
-      <em>Early research on deep-sea coral ecology</em>
+      <em>Early research on deep-sea coral ecology, with a coral mound to explore</em>
     </a>
     <a class="work-row" id="infrared-camera" href="{{ '/projects/infrared-camera-conversion/' | relative_url }}">
       <strong>Photo</strong>

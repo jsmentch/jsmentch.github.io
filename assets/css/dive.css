@@ -1,0 +1,230 @@
+/* "Fly a light over the seafloor" (markup in _includes/dive-test.html).
+   Shares the box, heading and note styles with the flip test (flip.css). */
+
+.dive-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.dive-stage {
+  position: relative;
+  aspect-ratio: 960 / 1205;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.dive-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dive-stage.is-diving {
+  cursor: none;
+  /* Dragging a finger steers the light instead of scrolling, only during a dive. */
+  touch-action: none;
+}
+
+.dive-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dive-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+.dive-cover[hidden] {
+  display: none;
+}
+
+.dive-cover p {
+  max-width: 16rem;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.dive-end {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.dive-end[hidden] {
+  display: none;
+}
+
+.dive-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+
+.dive-stats div {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.dive-stats dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.dive-stats dd {
+  margin: 0.1rem 0 0;
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dive-label {
+  margin: 0 0 0.5rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.dive .dive-list {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.dive-list li {
+  display: grid;
+  grid-template-columns: 0.7rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-faint);
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+.dive-list li.is-found {
+  color: var(--text);
+}
+
+.dive-swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  opacity: 0.35;
+}
+
+.dive-list li.is-found .dive-swatch {
+  opacity: 1;
+}
+
+.dive-bar {
+  display: block;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dive-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.dive-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dive-toggles button {
+  min-height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.dive-toggles button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.dive-toggles button:focus-visible,
+.dive-end:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dive-headline {
+  margin: 1.2rem 0 0;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dive-headline:empty {
+  display: none;
+}
+
+.dive .flip-note {
+  margin-top: 1.1rem;
+}
+
+.dive .flip-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+@media (max-width: 700px) {
+  .dive-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dive .dive-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.9rem;
+  }
+
+  .dive-list li {
+    grid-template-columns: 0.7rem minmax(0, 1fr) 2.2rem;
+    font-size: 0.8rem;
+  }
+}

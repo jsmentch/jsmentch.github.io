@@ -1,0 +1,33 @@
+<section class="flip dive" data-dive aria-labelledby="dive-title" data-dive-photo="{{ '/assets/dive/h1.jpg' | relative_url }}" data-dive-map="{{ '/assets/dive/h1-classes.png' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/dive.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="dive-title">Fly a light over the seafloor</h2>
+<p class="flip-intro">This is a real coral mound in the Gulf of Mexico, stitched together from survey photographs. Scientists then marked what lives on it, patch by patch. Steer the light across the mound: everything it passes over has its own voice, so you hear what the patch is made of as well as see it.</p>
+<div class="dive-layout">
+<div class="dive-stage" data-dive-stage tabindex="0" role="application" aria-label="Seafloor mosaic. During a dive, move the pointer or use the arrow keys to steer the light.">
+<canvas class="dive-canvas" data-dive-canvas role="img" aria-label="A photo mosaic of a deep-sea coral mound, dark except where the light falls"></canvas>
+<button type="button" class="dive-end" data-dive-end hidden>Surface</button>
+<div class="dive-cover" data-dive-cover>
+<p data-dive-cover-text>Move to steer the light. On a phone, drag.</p>
+<button type="button" class="btn btn-primary" data-dive-start disabled>Start the dive</button>
+</div>
+</div>
+<div class="dive-panel">
+<dl class="dive-stats">
+<div><dt>Found</dt><dd data-dive-found>0 of 12</dd></div>
+<div><dt>Surveyed</dt><dd data-dive-surveyed>0%</dd></div>
+</dl>
+<p class="dive-label">Under the light</p>
+<ul class="dive-list" data-dive-list aria-live="off"></ul>
+<div class="dive-toggles">
+<button type="button" data-dive-sound aria-pressed="true">Sound on</button>
+<button type="button" data-dive-marks aria-pressed="false">Show the annotations</button>
+</div>
+</div>
+</div>
+<p class="dive-headline" data-dive-headline aria-live="polite"></p>
+<p class="flip-note flip-note--quiet">The mosaic and annotations are of site H1 in Mississippi Canyon 751, from the Lophelia II project, courtesy of the Fisher Lab at Penn State. This is a small rebuild of <a href="{{ '/projects/gom-mosaic-sonification/' | relative_url }}">a sonification I made in 2016</a>; that version used recorded sounds, and the voices here are synthesized.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/dive.js' | relative_url }}" defer></script>
+</section>
