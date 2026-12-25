@@ -1,0 +1,47 @@
+<section class="flip screen" data-screen aria-labelledby="screen-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/demo.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/screen.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="screen-title">What an AUROC of 0.97 means</h2>
+<p class="flip-intro">AUROC is the chance that a model scores a randomly chosen positive above a randomly chosen negative: 1.0 is perfect and 0.5 is a coin flip. Here are 200 made-up recordings, 100 that a screening model should flag (positives) and 100 that it should not (negatives), each with a simulated score from 0 to 1. Everything at or above the threshold gets flagged. Move the threshold, then lower the model quality to see what the same catch costs.</p>
+<p class="demo-label" id="screen-quality">Model quality · AUROC</p>
+<div class="demo-row" role="group" aria-labelledby="screen-quality">
+<button type="button" data-screen-quality="0.97" aria-pressed="true">0.97</button>
+<button type="button" data-screen-quality="0.85" aria-pressed="false">0.85</button>
+<button type="button" data-screen-quality="0.7" aria-pressed="false">0.70</button>
+<button type="button" data-screen-quality="0.5" aria-pressed="false">0.50 (chance)</button>
+</div>
+<p class="demo-label">Simulated scores, 0 to 1 · drag the line or use the slider</p>
+<canvas class="screen-hist" data-screen-hist width="720" height="360" role="img" aria-label="Dot histogram of 200 simulated scores from 0 to 1. Positives are circles above the axis, negatives are squares below it, and a vertical line marks the threshold."></canvas>
+<p class="screen-legend"><span><span class="screen-key screen-key--pos" aria-hidden="true"></span>Positives: circles above the axis</span><span><span class="screen-key screen-key--neg" aria-hidden="true"></span>Negatives: squares below the axis</span><span><span class="screen-key screen-key--miss" aria-hidden="true"></span>Hollow: on the wrong side of the threshold</span></p>
+<p class="demo-label"><span id="screen-threshold">Threshold</span> · flag every score at or above <span data-screen-tvalue>0.50</span></p>
+<label class="demo-range"><span>Flag more</span><input type="range" min="0" max="50" step="1" value="25" data-screen-threshold aria-labelledby="screen-threshold"><span>Flag fewer</span></label>
+<div class="screen-panel">
+<div>
+<p class="demo-label">ROC curve · the dot is your threshold</p>
+<canvas class="screen-roc" data-screen-roc width="260" height="260" role="img" aria-label="ROC curve for these scores: the share of positives caught against the share of negatives flagged, at every threshold."></canvas>
+</div>
+<div>
+<p class="demo-label">At this threshold</p>
+<dl class="screen-stats">
+<div><dt>Caught</dt><dd data-screen-caught>–</dd></div>
+<div><dt>Missed</dt><dd data-screen-missed>–</dd></div>
+<div><dt>False alarms</dt><dd data-screen-alarms>–</dd></div>
+<div><dt>Correct passes</dt><dd data-screen-passes>–</dd></div>
+<div><dt>Sensitivity · share of positives caught</dt><dd data-screen-sens>–</dd></div>
+<div><dt>Specificity · share of negatives passed</dt><dd data-screen-spec>–</dd></div>
+<div class="screen-stats-wide"><dt>AUROC of these 200 scores · the same at every threshold</dt><dd data-screen-auroc>–</dd></div>
+</dl>
+</div>
+</div>
+<p class="demo-caption" data-screen-caption aria-live="polite"></p>
+<div class="demo-row">
+<button type="button" data-screen-pick>Pick one from each group</button>
+<button type="button" data-screen-pick-many>Pick 100 pairs</button>
+</div>
+<p class="demo-caption" data-screen-pair aria-live="polite"></p>
+<p class="flip-note flip-note--quiet">The scores are simulated to match an AUROC. They are not the challenge data or any child's recording, and the positive and negative groups are stand-ins, not the challenge's own labels. 0.97 is the figure this page reports for the winning solutions on the competition test set. The AUROC shown is computed exactly from the 200 scores with the rank-sum method.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/screen.js' | relative_url }}" defer></script>
+</section>

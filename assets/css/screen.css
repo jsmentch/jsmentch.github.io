@@ -1,0 +1,132 @@
+/* "What an AUROC of 0.97 means" (markup in _includes/screen-test.html).
+   The box, heading and note styles come from flip.css, the controls from
+   demo.css. */
+
+.screen-hist {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.6rem;
+  border-radius: 10px;
+  background: #000;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.screen-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin: 0 0 1.1rem;
+  color: var(--text-faint);
+  font-size: 0.8rem;
+}
+
+.screen-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.screen-key {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+}
+
+.screen-key--pos {
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+
+.screen-key--neg {
+  background: var(--accent-4);
+}
+
+.screen-key--miss {
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+}
+
+.screen-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-bottom: 0.4rem;
+}
+
+.screen-roc {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #000;
+}
+
+.screen-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.screen-stats div {
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.screen-stats .screen-stats-wide {
+  grid-column: 1 / -1;
+}
+
+.screen-stats dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.screen-stats dd {
+  margin: 0.1rem 0 0;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .screen-panel {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .screen-roc {
+    max-width: 16rem;
+  }
+
+  .screen-stats dd {
+    font-size: 1rem;
+  }
+}
+
+/* On a phone the two end labels would leave the 51-step slider under 100px
+   wide, so give it the full row and put the labels beneath its ends. */
+@media (max-width: 480px) {
+  .screen .demo-range {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.1rem 0.7rem;
+  }
+
+  .screen .demo-range input[type="range"] {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .screen .demo-range span:last-child {
+    text-align: right;
+  }
+}

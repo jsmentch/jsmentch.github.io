@@ -20,6 +20,7 @@ links:
     url: https://openaccess.thecvf.com/content/ICCV2021/papers/Singh_Image2Reverb_Cross-Modal_Reverb_Impulse_Response_Synthesis_ICCV_2021_paper.pdf
   - label: Code
     url: https://github.com/nikhilsinghmus/image2reverb
+image: /assets/img/share/image2reverb.jpg
 ---
 
 ## Why it matters

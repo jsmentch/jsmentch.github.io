@@ -1,0 +1,239 @@
+/* "Build an encoding model" (markup in _includes/encode-test.html).
+   The box, heading and note styles come from flip.css; the buttons, labels,
+   slider and caption come from demo.css. */
+
+.encode {
+  --encode-col: 7.2rem;
+  --encode-gap: 0.6rem;
+}
+
+/* Feature tracks: one toggle and one timeline per row. */
+
+.encode-halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 0.3rem calc(var(--encode-col) + var(--encode-gap));
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.encode-halves span + span {
+  padding-left: 0.4rem;
+}
+
+.encode-tracks {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.encode .encode-track {
+  display: grid;
+  grid-template-columns: var(--encode-col) minmax(0, 1fr);
+  gap: var(--encode-gap);
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.encode .encode-track button {
+  width: 100%;
+  padding: 0 0.7rem;
+  text-align: left;
+}
+
+.encode-track canvas {
+  display: block;
+  width: 100%;
+  height: 2.6rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.encode-key {
+  max-width: 40rem;
+  margin: 0 0 1.2rem;
+  color: var(--text-faint);
+  font-size: 0.8rem;
+}
+
+/* Held-out response. */
+
+.encode-result {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  border-radius: 10px;
+  background: #000;
+}
+
+.encode-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  margin: 0.45rem 0 1.1rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+/* A swatch stays on the same line as its label when the legend wraps. */
+.encode-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.encode-swatch {
+  flex: none;
+  width: 1rem;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.encode-swatch--measured {
+  background: rgba(244, 240, 232, 0.6);
+}
+
+.encode-swatch--model {
+  height: 3px;
+  background: var(--accent);
+}
+
+.encode-clock {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.encode-stats dt {
+  overflow-wrap: anywhere;
+}
+
+.encode-stats dd.is-found {
+  color: var(--accent);
+}
+
+/* Fitted weights: a bar from zero, and a mark for the true weight. */
+
+.encode-weights {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.encode-weight {
+  display: grid;
+  grid-template-columns: var(--encode-col) minmax(0, 1fr) 8.2rem;
+  gap: var(--encode-gap);
+  align-items: center;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.encode-weight.is-off .encode-weight-name {
+  color: var(--text-faint);
+}
+
+.encode-bar {
+  position: relative;
+  display: block;
+  height: 0.8rem;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Zero sits a fifth of the way along, so small negative weights still show. */
+.encode-bar::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 20%;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.encode-bar-fit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 20%;
+  width: 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.encode-bar-true {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 1px;
+  background: var(--accent-2);
+}
+
+.encode-bar-true[hidden] {
+  display: none;
+}
+
+.encode-weight-value {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.encode-weight-true {
+  color: var(--accent-2);
+}
+
+@media (max-width: 520px) {
+  .encode {
+    --encode-col: 6.2rem;
+    --encode-gap: 0.5rem;
+  }
+
+  .encode-halves-when {
+    display: none;
+  }
+
+  .encode .encode-track button {
+    padding: 0 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  .encode-result {
+    height: 9rem;
+  }
+
+  .encode-stats div {
+    padding: 0.6rem 0.5rem;
+  }
+
+  .encode-weight {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name value"
+      "bar bar";
+    gap: 0.3rem var(--encode-gap);
+  }
+
+  .encode-weight-name {
+    grid-area: name;
+  }
+
+  .encode-bar {
+    grid-area: bar;
+  }
+
+  .encode-weight-value {
+    grid-area: value;
+  }
+}

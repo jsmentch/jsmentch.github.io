@@ -23,6 +23,7 @@ links:
     url: "https://github.com/jsmentch/ohbm_2023/raw/main/mentch_ohbm2023_poster_v2.pdf"
   - label: Slides PDF
     url: "https://github.com/jsmentch/ohbm_2023/raw/main/OHBM_2023_talk_slides.pdf"
+image: /assets/img/share/tensor-decomposition-ohbm-2023.jpg
 ---
 
 ## Overview

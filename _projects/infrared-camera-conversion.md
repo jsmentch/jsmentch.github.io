@@ -16,6 +16,7 @@ links:
     url: "https://www.youtube.com/watch?v=aTo7g1O-2AE&t=449s"
   - label: IR editing workflow (Photoshop / Lightroom)
     url: "https://www.youtube.com/watch?v=ZMPWtK8aZaw"
+image: /assets/img/share/infrared-camera-conversion.jpg
 ---
 
 <p class="project-caption"><img width="1800" height="1350" src="{{ '/assets/ir/1.jpg' | relative_url }}" alt="Infrared sample photograph of Jeff's mother and François the dog"></p>

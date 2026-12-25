@@ -32,6 +32,7 @@ links:
     url: "https://github.com/drivendataorg/goodnight-moon"
   - label: Case Study
     url: "https://drivendata.co/case-studies/crowdsourcing-solutions-for-ai-assisted-early-literacy-screening"
+image: /assets/img/share/pediatric-speech-dataset.jpg
 ---
 
 I led the first-year data engineering and dataset preparation work for ReadNet, a cross-institution effort to use child speech data for earlier detection of reading challenges. My work focused on turning sensitive, heterogeneous pediatric speech recordings and assessment metadata into a standardized, quality-controlled, challenge-ready dataset for machine learning teams.
@@ -57,6 +58,8 @@ The goal was to make this kind of data useful for scalable modeling: improving a
 The resulting dataset supported the Goodnight Moon, Hello Early Literacy Screening challenge on DrivenData. Participants generated 315 submissions, and the winning solutions achieved 0.97 AUROC on the competition test set. The prize-winning solutions and write-ups were released openly, creating a public reference point for future work on automated literacy screening.
 
 > Public ML challenges are only as strong as the datasets behind them. This project required turning sensitive, messy, real-world child speech data into a benchmark that external teams could actually use.
+
+{% include screen-test.html %}
 
 ## Why this matters
 

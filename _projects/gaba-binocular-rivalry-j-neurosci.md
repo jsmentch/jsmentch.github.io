@@ -15,6 +15,7 @@ stats:
 links:
   - label: Paper (Journal of Neuroscience)
     url: "https://doi.org/10.1523/JNEUROSCI.0836-19.2019"
+image: /assets/img/share/gaba-binocular-rivalry-j-neurosci.jpg
 ---
 
 ## Overview

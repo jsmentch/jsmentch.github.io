@@ -12,6 +12,7 @@ stats:
     value: Phase II & III · Alzheimer’s disease
   - label: Focus
     value: Patient-facing · protocol compliance
+image: /assets/img/share/alzheimers-clinical-trials-abington.jpg
 ---
 
 ## Overview

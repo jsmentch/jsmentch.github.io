@@ -1,0 +1,214 @@
+# Publications shown at /publications (publications.md).
+#
+# Where each field comes from:
+#   - title, authors (in order, spelled as the record gives them), venue,
+#     volume, issue, pages, and article_number: the Crossref record for the
+#     DOI (https://api.crossref.org/works/<doi>), fetched 24 December 2026.
+#     The ICCV paper has no DOI on this site, so its fields come from the CVF
+#     open-access page and the BibTeX printed there.
+#   - role: only where _layouts/home.html already states one.
+#   - summary: one sentence taken from the matching page in _projects/.
+#   - project: the URL of that page; the page title is looked up at build time.
+#   - date: used only to sort newest first. Issue date for the two 2019 papers.
+#   - bibtex: the entry offered by the "Copy BibTeX" button. Authors are added
+#     from the authors list. Braces in a title only protect capitals; page
+#     ranges use the BibTeX double hyphen.
+#
+# Leave a field out if it cannot be checked against one of those sources.
+#
+# The eLife record spells the first word of the title "Pregistered". The page
+# shows the title as the home page has it ("Preregistered"); record_title keeps
+# the record's spelling and is what the BibTeX uses.
+
+papers:
+  - key: Mentch_2026_eLife
+    date: "2026-06-10"
+    year: 2026
+    title: "Preregistered movie-fMRI analyses reveal altered visual feature encoding in autism in pSTS"
+    record_title: "Pregistered movie-fMRI analyses reveal altered visual feature encoding in autism in pSTS"
+    url: "https://doi.org/10.7554/eLife.111008.1"
+    doi: "10.7554/eLife.111008.1"
+    authors:
+      - given: Jeff
+        family: Mentch
+        me: true
+      - given: Yibei
+        family: Chen
+      - given: Tamara
+        family: Vanderwal
+      - given: Satrajit S
+        family: Ghosh
+    venue: eLife
+    status: reviewed preprint
+    role: first author
+    summary: "Multimodal encoding models linked real-world movie features to whole-brain fMRI responses in 171 children and adolescents, revealing a shift in feature weighting in pSTS and nearby social and integration cortex in autism rather than a broad early-sensory enhancement effect."
+    project: /projects/naturalistic-encoding/
+    bibtex:
+      type: misc
+      title: "Pregistered movie-{fMRI} analyses reveal altered visual feature encoding in autism in {pSTS}"
+      howpublished: "eLife, reviewed preprint"
+      year: 2026
+      doi: "10.7554/eLife.111008.1"
+      url: "https://doi.org/10.7554/eLife.111008.1"
+
+  - key: Singh_2021_ICCV
+    date: "2021-10"
+    year: 2021
+    title: "Image2Reverb: Cross-Modal Reverb Impulse Response Synthesis"
+    url: "https://openaccess.thecvf.com/content/ICCV2021/html/Singh_Image2Reverb_Cross-Modal_Reverb_Impulse_Response_Synthesis_ICCV_2021_paper.html"
+    authors:
+      - given: Nikhil
+        family: Singh
+      - given: Jeff
+        family: Mentch
+        me: true
+      - given: Jerry
+        family: Ng
+      - given: Matthew
+        family: Beveridge
+      - given: Iddo
+        family: Drori
+    venue: "Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)"
+    pages: "286–295"
+    summary: "An end-to-end neural system generates an audio impulse response, a compact representation of how a space transforms sound, from an image of that space."
+    project: /projects/image2reverb/
+    bibtex:
+      type: inproceedings
+      title: "Image2Reverb: Cross-Modal Reverb Impulse Response Synthesis"
+      booktitle: "Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)"
+      pages: "286--295"
+      month: October
+      year: 2021
+      url: "https://openaccess.thecvf.com/content/ICCV2021/html/Singh_Image2Reverb_Cross-Modal_Reverb_Impulse_Response_Synthesis_ICCV_2021_paper.html"
+
+  - key: Haskins_2020_SciRep
+    date: "2020-08-31"
+    year: 2020
+    title: "Active vision in immersive, 360° real-world environments"
+    url: "https://doi.org/10.1038/s41598-020-71125-4"
+    doi: "10.1038/s41598-020-71125-4"
+    authors:
+      - given: Amanda J.
+        family: Haskins
+      - given: Jeff
+        family: Mentch
+        me: true
+      - given: Thomas L.
+        family: Botch
+      - given: Caroline E.
+        family: Robertson
+    venue: Scientific Reports
+    volume: 10
+    issue: 1
+    article_number: 14304
+    summary: "The project used immersive 360° scenes, high-resolution eye-tracking, and salience modeling to study how people allocate attention in naturalistic visual environments."
+    project: /projects/naturalistic-gaze-salience/
+    bibtex:
+      type: article
+      title: "Active vision in immersive, 360° real-world environments"
+      journal: Scientific Reports
+      volume: 10
+      number: 1
+      pages: "14304"
+      year: 2020
+      doi: "10.1038/s41598-020-71125-4"
+      url: "https://doi.org/10.1038/s41598-020-71125-4"
+
+  - key: Mentch_2019_JNeurosci
+    date: "2019-10-16"
+    year: 2019
+    title: "GABAergic Inhibition Gates Perceptual Awareness During Binocular Rivalry"
+    url: "https://doi.org/10.1523/JNEUROSCI.0836-19.2019"
+    doi: "10.1523/JNEUROSCI.0836-19.2019"
+    authors:
+      - given: Jeff
+        family: Mentch
+        me: true
+      - given: Alina
+        family: Spiegel
+      - given: Catherine
+        family: Ricciardi
+      - given: Caroline E.
+        family: Robertson
+    venue: The Journal of Neuroscience
+    volume: 39
+    issue: 42
+    pages: "8398–8407"
+    role: co-first author
+    summary: "In a double-blind crossover pharmacology study, both clobazam (GABA-A) and arbaclofen (GABA-B) increased perceptual suppression during binocular rivalry relative to placebo, providing causal evidence linking inhibition to perceptual awareness."
+    project: /projects/gaba-binocular-rivalry-j-neurosci/
+    bibtex:
+      type: article
+      title: "{GABAergic} Inhibition Gates Perceptual Awareness During Binocular Rivalry"
+      journal: The Journal of Neuroscience
+      volume: 39
+      number: 42
+      pages: "8398--8407"
+      year: 2019
+      doi: "10.1523/JNEUROSCI.0836-19.2019"
+      url: "https://doi.org/10.1523/JNEUROSCI.0836-19.2019"
+
+  - key: Spiegel_2019_CurrBiol
+    date: "2019-09"
+    year: 2019
+    title: "Slower Binocular Rivalry in the Autistic Brain"
+    url: "https://doi.org/10.1016/j.cub.2019.07.026"
+    doi: "10.1016/j.cub.2019.07.026"
+    authors:
+      - given: Alina
+        family: Spiegel
+      - given: Jeff
+        family: Mentch
+        me: true
+      - given: Amanda J.
+        family: Haskins
+      - given: Caroline E.
+        family: Robertson
+    venue: Current Biology
+    volume: 29
+    issue: 17
+    pages: "2948–2953.e3"
+    summary: "Binocular rivalry was slower in autism both behaviorally and neurally, and a neural marker derived from occipital EEG also predicted autism symptom severity."
+    project: /projects/binocular-rivalry-eeg-current-biology/
+    bibtex:
+      type: article
+      title: "Slower Binocular Rivalry in the Autistic Brain"
+      journal: Current Biology
+      volume: 29
+      number: 17
+      pages: "2948--2953.e3"
+      year: 2019
+      doi: "10.1016/j.cub.2019.07.026"
+      url: "https://doi.org/10.1016/j.cub.2019.07.026"
+
+# Talks and theses: only items this site already documents with a link.
+# heading says what the item is; it is not the title of the talk or thesis.
+# The thesis year is the MA degree date given in Resume.md (Jun 2017).
+other:
+  - key: thesis-harvard-phd
+    year: 2026
+    heading: "PhD dissertation, Harvard University, “Sensory Feature Representation in Autism: Insights From Naturalistic Neuroimaging”"
+    summary: "The dissertation’s central empirical work is the movie-fMRI encoding study listed above as an eLife reviewed preprint."
+    project: /projects/naturalistic-encoding/
+    links:
+      - label: Dissertation on ProQuest
+        url: "https://www.proquest.com/docview/3308462552"
+
+  - key: talk-ohbm-2023
+    year: 2023
+    heading: "Oral talk, OHBM 2023"
+    summary: "NASCAR tensor decomposition was applied to naturalistic movie-viewing and resting-state fMRI to identify shared brain networks in a clinically rich dataset, without the independence constraints of conventional ICA."
+    project: /projects/tensor-decomposition-ohbm-2023/
+    links:
+      - label: Recorded talk on YouTube
+        url: "https://www.youtube.com/watch?v=ytMdd_XGCN4"
+      - label: Slides (PDF)
+        url: "https://github.com/jsmentch/ohbm_2023/raw/main/OHBM_2023_talk_slides.pdf"
+      - label: Poster (PDF)
+        url: "https://github.com/jsmentch/ohbm_2023/raw/main/mentch_ohbm2023_poster_v2.pdf"
+
+  - key: thesis-dartmouth-ma
+    year: 2017
+    heading: "Master’s thesis, MA in Digital Musics, Dartmouth College"
+    summary: "The thesis linked naturalistic music stimuli to brain responses using computational modeling and a large-scale audio corpus."
+    project: /projects/dartmouth-thesis-naturalistic-music/

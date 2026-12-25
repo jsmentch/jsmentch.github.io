@@ -1,0 +1,235 @@
+/* The publications page (publications.md). Entries are rendered from
+   _data/publications.yml; the copy buttons are wired in
+   assets/js/publications.js. */
+
+.pubs h2 {
+  margin: 2.6rem 0 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.35rem;
+}
+
+.pubs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pub {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-content .pub-year {
+  margin: 0;
+  padding-top: 0.28rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pub-body {
+  min-width: 0;
+}
+
+.pub-title {
+  margin: 0 0 0.45rem;
+  font-size: 1.12rem;
+  line-height: 1.35;
+}
+
+.page-content .pub-authors {
+  margin: 0 0 0.2rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+/* The site owner in an author list: heavier as well as lighter in color, so
+   the mark does not depend on color. No underline: light text with a mint
+   underline is how this site draws links, and the name is not one. */
+.pub-me {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.page-content .pub-venue {
+  margin: 0 0 0.7rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.pub-role {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0.08rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--accent-2);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.page-content .pub-summary {
+  max-width: 40rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+  align-items: center;
+}
+
+.page-content a.pub-project {
+  display: inline-block;
+  padding: 0.6rem 0;
+  border-bottom: 0;
+  color: var(--accent);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-decoration-color: rgba(110, 231, 183, 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.page-content a.pub-project:hover {
+  color: var(--text);
+  text-decoration-color: var(--text);
+}
+
+.pub-copy {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pub-copy[hidden] {
+  display: none;
+}
+
+.pub-copy:hover {
+  border-color: rgba(110, 231, 183, 0.55);
+  color: var(--text);
+}
+
+.pub[data-pub-state="copied"] .pub-copy {
+  border-color: var(--accent);
+  background: rgba(110, 231, 183, 0.1);
+  color: var(--text);
+}
+
+.pubs a:focus-visible,
+.pub-copy:focus-visible,
+.pub-bibtex summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Kept in the layout while empty, so the live region is already there when
+   "Copied" is written into it. */
+.pub-status {
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.pub[data-pub-state="failed"] .pub-status {
+  color: var(--accent-3);
+}
+
+.pub-bibtex summary {
+  width: -moz-fit-content;
+  width: fit-content;
+  padding: 0.55rem 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pub-bibtex summary:hover,
+.pub-bibtex[open] summary {
+  color: var(--text-muted);
+}
+
+.pub-bibtex pre {
+  margin: 0.2rem 0 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pub-bibtex code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.page-content .pub-note,
+.page-content .pubs-source {
+  max-width: 40rem;
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.page-content .pub-note {
+  margin: 0.6rem 0 0;
+}
+
+.page-content .pubs-source {
+  margin: 1.1rem 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pub-copy {
+    transition:
+      border-color 0.12s ease,
+      color 0.12s ease,
+      background 0.12s ease;
+  }
+}
+
+@media (max-width: 640px) {
+  .pub {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.3rem 0;
+  }
+
+  .page-content .pub-year {
+    padding: 0 0 0.3rem;
+  }
+}
+
+@media print {
+  .pub-copy,
+  .pub-status {
+    display: none !important;
+  }
+}

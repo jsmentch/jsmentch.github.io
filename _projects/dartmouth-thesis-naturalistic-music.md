@@ -12,6 +12,7 @@ stats:
     value: Naturalistic audio · encoding-style modeling
   - label: Role
     value: Thesis lead
+image: /assets/img/share/dartmouth-thesis-naturalistic-music.jpg
 ---
 
 ## Overview

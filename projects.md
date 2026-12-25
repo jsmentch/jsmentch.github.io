@@ -5,6 +5,7 @@ permalink: /projects
 wide: true
 description: >-
   Research systems, machine learning projects, and visual experiments across brain data, behavior, audio, images, and tools for collaborative science.
+image: /assets/img/share/projects.jpg
 ---
 
 <section class="projects-intro motion-reveal">
@@ -39,6 +40,7 @@ description: >-
         <li>Predictive modeling</li>
         <li>fMRI</li>
         <li>Multimodal ML</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -86,6 +88,7 @@ description: >-
         <li>QA/QC</li>
         <li>ASR</li>
         <li>Public ML challenge</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>

@@ -12,6 +12,7 @@ stats:
     value: Lophelia II seafloor mosaics, Gulf of Mexico
   - label: At sea
     value: E/V Nautilus, 2014
+image: /assets/img/share/deep-sea-marine-biology.jpg
 ---
 
 ## Overview

@@ -34,6 +34,7 @@ links:
     url: "https://osf.io/h92gr"
   - label: Preregistration (revision)
     url: "https://osf.io/47kj6"
+image: /assets/img/share/naturalistic-encoding.jpg
 ---
 
 ## Project snapshot
@@ -62,6 +63,8 @@ The core technical task was to turn a naturalistic movie into structured feature
     <span class="project-figure-source">Source: eLife reviewed preprint / dissertation</span>
   </figcaption>
 </figure>
+
+{% include encode-test.html %}
 
 ## Key result
 

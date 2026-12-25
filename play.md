@@ -4,6 +4,7 @@ title: Hold the balance
 permalink: /play/
 wide: true
 description: A one-minute game about excitation and inhibition. Keep a small network of neurons between silence and seizure.
+image: /assets/img/share/play.jpg
 ---
 
 <link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
@@ -12,11 +13,16 @@ description: A one-minute game about excitation and inhibition. Keep a small net
 <p class="balance-lead">Every spike in this little network tries to set off its neighbors. Left alone, the activity either fades out or runs away. You are the inhibition: tap where it is getting too busy, and keep the network alive without letting it seize.</p>
 
 <section class="flip balance" data-balance aria-label="Hold the balance, a game">
+<div class="balance-modes" role="group" aria-label="Game mode">
+<button type="button" data-balance-mode="free" aria-pressed="true">Free play</button>
+<button type="button" data-balance-mode="daily" aria-pressed="false">Today’s network</button>
+<span class="balance-date" data-balance-date hidden></span>
+</div>
 <dl class="balance-hud">
 <div><dt>Time</dt><dd data-balance-time>0.0 s</dd></div>
 <div><dt>Signals carried</dt><dd data-balance-score>0</dd></div>
 <div><dt>Excitability</dt><dd data-balance-level>1.0</dd></div>
-<div><dt>Best</dt><dd data-balance-best>–</dd></div>
+<div><dt data-balance-best-label>Best</dt><dd data-balance-best>–</dd></div>
 </dl>
 <div class="balance-stage" data-balance-stage>
 <canvas class="balance-canvas" data-balance-canvas role="img" aria-label="A network of neurons. Bright cells are firing."></canvas>
@@ -45,6 +51,10 @@ description: A one-minute game about excitation and inhibition. Keep a small net
 <div><dt>Excitability at the end</dt><dd data-balance-r-level></dd></div>
 </dl>
 <p class="flip-note" data-balance-note></p>
+<div class="balance-share">
+<button type="button" class="btn btn-secondary" data-balance-copy>Copy result</button>
+<span class="balance-copied" data-balance-copied role="status"></span>
+</div>
 </div>
 <noscript><p class="flip-note">The game needs JavaScript.</p></noscript>
 </section>
@@ -55,7 +65,7 @@ Most neurons in the cortex are excitatory: when one fires, it pushes the cells i
 
 Inhibitory interneurons are a large part of what holds it there. They release GABA, which makes nearby cells briefly harder to fire. Too little inhibition and a network can fall into runaway, synchronized firing, which is roughly what a seizure is. Too much and it goes quiet, which is roughly how many anesthetics work.
 
-The "excitability" number is how many neighbors each spike tries to set off. It creeps up as you play, so the same network needs more and more inhibition to stay in range.
+The "excitability" number is how many neighbors each spike tries to set off. It creeps up as you play, so the same network needs more and more inhibition to stay in range. "Today's network" draws its layout and every chance event from the date, so everyone who plays that day gets the same cells and the same background input, and only the taps differ.
 
 This is a cartoon. It has about fifty cells, one kind of inhibition, and a person standing in for circuitry that does this job automatically, thousands of times a second.
 
@@ -70,5 +80,7 @@ I studied one corner of this in people: [how GABA shapes what we consciously see
 - [Untangle overlapping networks]({{ '/projects/tensor-decomposition-ohbm-2023/#untangle-title' | relative_url }}): run a small tensor decomposition and watch it pull three hidden networks apart.
 - [See what a model hears]({{ '/projects/dartmouth-thesis-naturalistic-music/#hear-title' | relative_url }}): play a melody, or hum, and watch the sound become numbers.
 - [Develop an infrared frame]({{ '/projects/infrared-camera-conversion/#develop-title' | relative_url }}): take a raw frame from a hacked phone camera through three edits.
+- [Build an encoding model]({{ '/projects/naturalistic-encoding/#encode-title' | relative_url }}): choose which movie features a model gets and see how well it predicts a simulated brain region.
+- [What an AUROC of 0.97 means]({{ '/projects/pediatric-speech-dataset/#screen-title' | relative_url }}): move a screening threshold and count who gets caught, missed, and flagged by mistake.
 
 <script src="{{ '/assets/js/balance.js' | relative_url }}" defer></script>

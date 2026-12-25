@@ -1,0 +1,49 @@
+<section class="flip encode" data-encode aria-labelledby="encode-title">
+<link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/demo.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/encode.css' | relative_url }}">
+<p class="eyebrow">Try it</p>
+<h2 id="encode-title">Build an encoding model</h2>
+<p class="flip-intro">An encoding model predicts a brain region’s response from what is happening in the movie. This toy movie is two minutes long and is described by five feature timelines. A simulated region follows a hidden mix of them, blurred and delayed by the slow blood-flow response, plus noise. Pick a region, then switch features on and off. Each time, the page fits a ridge regression on the first minute and tests it on the second.</p>
+<p class="demo-label" id="encode-region">Simulated brain region</p>
+<div class="demo-row" role="group" aria-labelledby="encode-region">
+<button type="button" data-encode-region="social" aria-pressed="true">Follows faces and voices</button>
+<button type="button" data-encode-region="visual" aria-pressed="false">Early visual</button>
+<button type="button" data-encode-region="auditory" aria-pressed="false">Auditory</button>
+</div>
+<p class="demo-label" id="encode-noise">Scanner noise</p>
+<label class="demo-range"><span>Clean</span><input type="range" min="0" max="100" value="20" data-encode-noise aria-labelledby="encode-noise"><span>Noisy</span></label>
+<p class="demo-label" id="encode-features">Movie features in the model</p>
+<div class="encode-halves" aria-hidden="true"><span><span class="encode-halves-when">Minute 1 · </span>fit</span><span><span class="encode-halves-when">Minute 2 · </span>test</span></div>
+<div class="encode-tracks" role="group" aria-labelledby="encode-features">
+<div class="demo-row encode-track"><button type="button" data-encode-feature="faces" aria-pressed="true">Faces</button><canvas data-encode-track="faces" width="560" height="44" role="img" aria-label="Timeline of when faces are on screen during the two-minute movie"></canvas></div>
+<div class="demo-row encode-track"><button type="button" data-encode-feature="speech" aria-pressed="true">Speech</button><canvas data-encode-track="speech" width="560" height="44" role="img" aria-label="Timeline of when someone is speaking during the two-minute movie"></canvas></div>
+<div class="demo-row encode-track"><button type="button" data-encode-feature="motion" aria-pressed="true">Motion</button><canvas data-encode-track="motion" width="560" height="44" role="img" aria-label="Timeline of how much the picture moves during the two-minute movie"></canvas></div>
+<div class="demo-row encode-track"><button type="button" data-encode-feature="music" aria-pressed="true">Music</button><canvas data-encode-track="music" width="560" height="44" role="img" aria-label="Timeline of how loud the music is during the two-minute movie"></canvas></div>
+<div class="demo-row encode-track"><button type="button" data-encode-feature="brightness" aria-pressed="true">Brightness</button><canvas data-encode-track="brightness" width="560" height="44" role="img" aria-label="Timeline of how bright the picture is during the two-minute movie"></canvas></div>
+</div>
+<p class="encode-key">Shaded: the feature as it happens in the movie. Line: the same feature after the blood-flow delay, which is what the model is given.</p>
+<p class="demo-label">Held-out minute · measured and predicted response</p>
+<canvas class="encode-result" data-encode-result width="720" height="200" role="img" aria-label="The simulated response during the held-out minute and the model’s prediction of it"></canvas>
+<p class="encode-legend"><span class="encode-legend-item"><span class="encode-swatch encode-swatch--measured" aria-hidden="true"></span>Measured (simulated)</span><span class="encode-legend-item"><span class="encode-swatch encode-swatch--model" aria-hidden="true"></span>Model prediction</span><span class="encode-clock">1:00 to 2:00</span></p>
+<dl class="flip-stats encode-stats">
+<div><dt>Held-out r</dt><dd data-encode-r>–</dd></div>
+<div><dt>Best possible r</dt><dd data-encode-best>–</dd></div>
+<div><dt>Features used</dt><dd data-encode-count>–</dd></div>
+</dl>
+<p class="demo-caption" data-encode-caption aria-live="polite"></p>
+<p class="demo-label">Fitted weights</p>
+<div class="encode-weights">
+<div class="encode-weight" data-encode-weight="faces"><span class="encode-weight-name">Faces</span><span class="encode-bar" aria-hidden="true"><span class="encode-bar-fit" data-encode-fit></span><span class="encode-bar-true" data-encode-true hidden></span></span><span class="encode-weight-value" data-encode-value>–</span></div>
+<div class="encode-weight" data-encode-weight="speech"><span class="encode-weight-name">Speech</span><span class="encode-bar" aria-hidden="true"><span class="encode-bar-fit" data-encode-fit></span><span class="encode-bar-true" data-encode-true hidden></span></span><span class="encode-weight-value" data-encode-value>–</span></div>
+<div class="encode-weight" data-encode-weight="motion"><span class="encode-weight-name">Motion</span><span class="encode-bar" aria-hidden="true"><span class="encode-bar-fit" data-encode-fit></span><span class="encode-bar-true" data-encode-true hidden></span></span><span class="encode-weight-value" data-encode-value>–</span></div>
+<div class="encode-weight" data-encode-weight="music"><span class="encode-weight-name">Music</span><span class="encode-bar" aria-hidden="true"><span class="encode-bar-fit" data-encode-fit></span><span class="encode-bar-true" data-encode-true hidden></span></span><span class="encode-weight-value" data-encode-value>–</span></div>
+<div class="encode-weight" data-encode-weight="brightness"><span class="encode-weight-name">Brightness</span><span class="encode-bar" aria-hidden="true"><span class="encode-bar-fit" data-encode-fit></span><span class="encode-bar-true" data-encode-true hidden></span></span><span class="encode-weight-value" data-encode-value>–</span></div>
+</div>
+<div class="demo-row">
+<button type="button" data-encode-reveal aria-pressed="false">Reveal the true weights</button>
+</div>
+<p class="flip-note flip-note--quiet">The movie, the five features, and the brain region are simulated, and the response is generated on this page from hidden weights plus noise. None of it is data from the study. The real analysis fit the same kind of model to fMRI data: ridge regression from movie features to the response at each location on the cortex, then a stacked model to weigh the feature spaces. Here, best possible r is the highest held-out r among all 31 combinations of the five features.</p>
+<noscript><p class="flip-note">This demo needs JavaScript.</p></noscript>
+<script src="{{ '/assets/js/encode.js' | relative_url }}" defer></script>
+</section>

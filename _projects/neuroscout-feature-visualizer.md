@@ -17,6 +17,7 @@ links:
     url: "https://jeffmentch.com/feature_visualizer/visualizer/"
   - label: Feature visualizer repository
     url: "https://github.com/jsmentch/feature_visualizer"
+image: /assets/img/share/neuroscout-feature-visualizer.jpg
 ---
 
 ## Overview

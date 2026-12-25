@@ -17,6 +17,7 @@ links:
     url: "https://jeffmentch.com/GOM_MosaicSoniVisualization/"
   - label: Repository
     url: "https://github.com/jsmentch/GOM_MosaicSoniVisualization"
+image: /assets/img/share/gom-mosaic-sonification.jpg
 ---
 
 ## Overview

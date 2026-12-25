@@ -15,6 +15,7 @@ stats:
 links:
   - label: Paper (Current Biology)
     url: "https://doi.org/10.1016/j.cub.2019.07.026"
+image: /assets/img/share/binocular-rivalry-eeg-current-biology.jpg
 ---
 
 ## Overview
