@@ -31,4 +31,4 @@ As an undergraduate I worked in the Fisher Lab at Penn State with survey data fr
 
 The mosaics were built from images collected in 2009 and 2010. The Deepwater Horizon oil spill happened in April 2010, so the dataset frames a major environmental disaster from both sides.
 
-In 2014 I went to sea in the Gulf as part of the Corps of Exploration aboard the E/V Nautilus. Watching life thousands of meters down while surrounded by oil infrastructure at the surface stayed with me, and in 2016 I turned one of the mosaics into [an interactive sonification]({{ '/projects/gom-mosaic-sonification/' | relative_url }}). The demo above is a lighter rebuild of that piece.
+In 2014 I went to sea in the Gulf as part of the Corps of Exploration aboard the E/V Nautilus. Watching life thousands of meters down while surrounded by oil infrastructure at the surface stayed with me, and in 2016 I turned one of the mosaics into [an interactive sonification]({{ '/projects/gom-mosaic-sonification/' | relative_url }}).<!--era:cut--> The demo above is a lighter rebuild of that piece.<!--/era:cut-->

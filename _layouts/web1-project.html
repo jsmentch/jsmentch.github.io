@@ -1,0 +1,38 @@
+---
+layout: web1
+---
+{%- comment -%}
+Turns a 1.0 project stub into a full page. The stub names the project
+(project_slug); the text comes from the matching page in _projects/.
+{%- endcomment -%}
+{%- assign proj = site.projects | where: "slug", page.project_slug | first -%}
+<article>
+<header>
+<p><a href="{{ '/1.0/#projects' | relative_url }}">Back to projects</a></p>
+<hgroup>
+{%- if proj.kicker %}
+<p>{{ proj.kicker }}</p>
+{%- endif %}
+<h1>{{ proj.title }}</h1>
+{%- if proj.subtitle %}
+<p>{{ proj.subtitle }}</p>
+{%- endif %}
+</hgroup>
+{%- if proj.stats %}
+<dl>
+{%- for stat in proj.stats %}
+<div><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>
+{%- endfor %}
+</dl>
+{%- endif %}
+{%- if proj.links %}
+<ul>
+{%- for link in proj.links %}
+<li><a href="{{ link.url }}">{{ link.label }}</a></li>
+{%- endfor %}
+</ul>
+{%- endif %}
+</header>
+{% include era-content.html html=proj.content prefix="/1.0" %}
+</article>
+<p><a href="{{ '/1.0/#projects' | relative_url }}">Back to projects</a></p>

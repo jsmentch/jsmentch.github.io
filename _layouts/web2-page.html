@@ -1,0 +1,17 @@
+---
+layout: web2
+---
+{%- comment -%}
+The jekyll-swiss page look for the 2.0 version: a very large title, a thin
+rule, then the text.
+{%- endcomment -%}
+<article class="container mx-auto px-2">
+  <header>
+    <h1 class="h0 py-4 mt-3 web2-title">{{ page.title | escape }}</h1>
+  </header>
+  <div class="col-4 sm-width-full border-top-thin">
+  </div>
+  <div class="prose mb-4 py-4 web2-body">
+    {{ content }}
+  </div>
+</article>

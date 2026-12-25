@@ -203,3 +203,24 @@ Needs Jeff
 - [ ] Deep-sea link-preview card carries the line "Mosaic courtesy of the Fisher Lab at Penn State"; confirm or reword
 - [ ] Not tried by a person: the daily game on a phone, the real clipboard copy (BibTeX and game result), and all of the new demos in Safari and Firefox
 
+
+## Versions pass, 25 December 2026
+
+Done
+- [x] Audit fixes from the late 24 December pass are live (30+ defects in the demos, header, and radio; see the commit "Fix 30+ audited defects")
+- [x] Three versions of the site, switchable from every page ("1.0 2.0 3.0" in the header on desktop and in the footer everywhere):
+  - 3.0 is the current site, at the normal addresses
+  - 2.0 (`/2.0/`, `_layouts/web2*.html`, `assets/css/web2.css`, `2.0/`) is the pre-2026 jekyll-swiss look: home, About, Resume, and a page per project. The theme's stylesheet is copied in with its MIT credit; no scripts, no third-party buttons
+  - 1.0 (`/1.0/`, `_layouts/web1*.html`, `assets/css/web1.css`, `1.0/`) is plain HTML on black with one 5 KB stylesheet and no scripts: one home page (about, contact, publications, talks, projects), a resume page, and a page per project
+- [x] All three are built from the same text: `_includes/about-body.md`, `_includes/resume-body.html`, `_data/publications.yml`, and `_projects/`. Demos are left out of 1.0 and 2.0 (`_includes/era-content.html`), with a note linking to the 3.0 page
+- [x] 1.0 and 2.0 pages are `noindex` with a canonical link to the 3.0 page and are not in the sitemap
+- [x] After adding or renaming a project, run `python3 tools/era-stubs.py` so it gets its 1.0 and 2.0 pages
+
+Needs Jeff
+- [ ] Pick the 1.0 look. Three stylesheets style the same HTML: `web1.css` (serif, in use), `web1-b.css` (Helvetica, red underlines), `web1-c.css` (monospace, amber). To switch, change the one stylesheet line in `_layouts/web1.html`
+- [ ] Switch captions: hovering a version shows a neutral line. Say if 3.0 should read "built with Claude"
+- [ ] 1.0 home shows the headshot in grayscale; remove the `<img>` line in `1.0/index.html` to drop it
+- [ ] 2.0 keeps the old Instagram icon (`social_username` in `_config.yml`) and the About page's linked period
+- [ ] The project order on the 1.0 and 2.0 home pages is a list of slugs near the top of `1.0/index.html` and `2.0/index.html`; reorder there if `projects.md` changes
+- [ ] Not tried by a person: 1.0 and 2.0 on a real phone, in Safari and Firefox, and printed
+- [ ] iPhone: check that the demos make sound with the ring switch on silent

@@ -1,0 +1,25 @@
+{%- comment -%}
+Links to this page in each version of the site: 1.0 (plain HTML), 2.0 (the
+pre-2026 look), and 3.0 (the full site). Each version styles .era-switch itself.
+Usage: {% include era-switch.html current="3.0" %}. Pass label="..." when a
+page shows the switch twice, so the two landmarks have different names.
+3.0 pages may set era1 and era2 in front matter; project pages map by address.
+1.0 and 2.0 pages set era1, era2, and era3 in front matter.
+{%- endcomment -%}
+{%- assign era_now = include.current | default: "3.0" -%}
+{%- assign era1_url = page.era1 | default: "/1.0/" -%}
+{%- assign era2_url = page.era2 | default: "/2.0/" -%}
+{%- assign era3_url = page.era3 | default: "/" -%}
+{%- if era_now == "3.0" -%}
+{%- assign era3_url = page.url -%}
+{%- if page.collection == "projects" -%}
+{%- assign era1_url = "/1.0" | append: page.url -%}
+{%- assign era2_url = "/2.0" | append: page.url -%}
+{%- endif -%}
+{%- endif -%}
+<nav class="era-switch" aria-label="{{ include.label | default: 'Site version' }}">
+<span class="era-switch-label">Version</span>
+<a href="{{ era1_url | relative_url }}" aria-label="Web 1.0 version of this page" title="1.0: plain HTML and one stylesheet, no scripts"{% if era_now == "1.0" %} aria-current="true"{% endif %}>1.0</a>
+<a href="{{ era2_url | relative_url }}" aria-label="Web 2.0 version of this page" title="2.0: the site as it looked from 2018 to early 2026"{% if era_now == "2.0" %} aria-current="true"{% endif %}>2.0</a>
+<a href="{{ era3_url | relative_url }}" aria-label="Web 3.0 version of this page" title="3.0: the current site"{% if era_now == "3.0" %} aria-current="true"{% endif %}>3.0</a>
+</nav>

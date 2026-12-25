@@ -1,0 +1,98 @@
+/* jeffmentch.com 1.0, typewriter look: one monospace size, 72 characters
+   wide, on a 1.6rem line. All vertical space is in half lines (.8rem). */
+:root {
+  --bg: #0b0c0a; --fg: #c9cbc0; --hi: #f3f4ec; --d: #9c9f93; --r: #5e6156; --a: #e2b25a; --v: #c08a72;
+  color-scheme: dark;
+  font: clamp(.875rem, .8rem + .4vw, 1rem)/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg); color: var(--fg);
+}
+* { box-sizing: border-box; }
+body { max-width: 76ch; margin: 0 auto; padding: 1.6rem 2ch 3.2rem; overflow-wrap: break-word; }
+::selection { background: var(--a); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+
+a { color: var(--a); text-underline-offset: .25em; }
+a:visited { color: var(--v); }
+a:hover, .era-switch a:hover, body > a:focus { background: var(--a); color: var(--bg); text-decoration: none; }
+body > a { position: absolute; left: -99rem; }
+body > a:focus { left: 2ch; top: .8rem; padding: 0 1ch; }
+
+/* Headings: weight, case, and typed rules */
+h1, h2, h3, strong, dl > dt, summary { color: var(--hi); font-weight: 700; }
+h2, h3 { font-size: 1rem; }
+h1 { margin: 0 0 .8rem; padding-bottom: calc(.8rem - 3px); border-bottom: 3px double var(--r); font-size: 1.25rem; line-height: 1.6rem; text-wrap: balance; }
+h2 { margin: 3.2rem 0 1.2rem; padding-bottom: calc(.4rem - 1px); border-bottom: 1px dashed var(--r); letter-spacing: .1em; text-transform: uppercase; }
+h3 { margin: 2.4rem 0 .8rem; }
+dl > div > dt, dl > dd, hgroup > p:first-child, figcaption, small, .project-caption, .project-link-sep, .resume-dates, .era-switch { color: var(--d); }
+
+/* One blank line after every block */
+p, ul, ol, dl, blockquote, details, figure, .hero-actions, .project-link-list, .figure-grid { margin: 0 0 1.6rem; }
+ul { padding-left: 2ch; list-style: "- "; }
+li::marker { color: var(--a); }
+section li + li { margin-top: .8rem; }
+hgroup > p:first-child { margin: 0; }
+article + p { margin-top: 3.2rem; }
+address { font-style: normal; }
+small { font-size: 1em; }
+sub, sup { line-height: 0; }
+hr { margin: 3.2rem 0 1.6rem; border: 0; border-top: 1px dashed var(--r); }
+blockquote { padding-left: 2ch; border-left: 1px solid var(--d); }
+summary { cursor: pointer; }
+details[open] > summary { margin-bottom: 1.6rem; }
+footer p { margin: 0; }
+
+/* Page top; the current version is bracketed */
+body > header { display: flex; flex-wrap: wrap; gap: 0 2ch; margin-bottom: 3.2rem; }
+body > header p, main > header p { margin: 0; }
+.era-switch { margin-left: auto; }
+.era-switch a { padding: .4rem .5ch; }
+.era-switch [aria-current] { color: var(--hi); font-weight: 700; text-decoration: none; }
+.era-switch [aria-current]::before { content: "["; }
+.era-switch [aria-current]::after { content: "]"; }
+
+/* Home page head */
+main > header { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 1.6rem 4ch; }
+main > header hgroup { flex: 1 1 40ch; }
+main > header img { width: 12ch; filter: grayscale(1); }
+
+/* Label and value rows; project terms */
+dl > div { display: flex; gap: 0 2ch; }
+dl > div > dt { flex: 0 0 20ch; }
+dd { margin: 0; min-width: 0; }
+dl > dd { margin: 0 0 .8rem 4ch; }
+
+/* Numbered references; inline link rows */
+#publications ul, #talks-and-theses ul { padding-left: 4ch; list-style: decimal; }
+[id^="pub-"]::marker { content: "[" counter(list-item) "] "; }
+article > header ul, .hero-actions, .project-link-list { display: flex; flex-wrap: wrap; gap: 0 3ch; padding: 0; list-style: none; }
+.project-link-list { gap: 0 1ch; }
+
+/* Resume roles: title and dates, place below */
+section > header { display: flex; flex-wrap: wrap; gap: 0 2ch; margin: 2.4rem 0 .8rem; }
+section > header > * { margin: 0; }
+section > header h3 { flex: auto; }
+.resume-place { order: 1; flex: 0 0 100%; }
+h2 + section > header { margin-top: 0; }
+
+/* Figures; wide ones may run past the column */
+img { display: block; max-width: 100%; height: auto; }
+figcaption { max-width: 72ch; margin: .8rem auto 0; }
+figcaption span { display: block; }
+.figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30ch), 1fr)); gap: 1.6rem 2ch; }
+.figure-grid figure, details :last-child { margin-bottom: 0; }
+.project-figure--wide { --w: max(100%, min(100ch, 100vw - 4ch)); width: var(--w); margin-inline: calc(50% - var(--w) / 2); }
+.project-figure--compact img { max-width: min(100%, 40ch); }
+.project-caption:has(img) + .project-caption { margin-top: -.8rem; }
+.era-note { padding: calc(.8rem - 1px) 2ch; border: 1px dashed var(--r); }
+
+@media (max-width: 32rem) {
+  dl > div { display: block; margin-bottom: .8rem; }
+  dl > dd { margin-left: 2ch; }
+}
+@media print {
+  :root { --bg: #fff; --fg: #000; --hi: #000; --d: #444; --r: #999; --a: #000; --v: #000; color-scheme: light; font-size: 10pt; }
+  body { max-width: none; padding: 0; }
+  body > a, .era-switch { display: none; }
+  main a[href^="http"]::after { content: " <" attr(href) ">"; }
+}

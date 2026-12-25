@@ -26,7 +26,7 @@ This is a p5.js prototype for data sonification and visualization aimed at deep-
 
 The project sits alongside earlier marine biology / fieldwork interests and was a playground for mapping scientific imagery into creative, perceptible forms on the web.
 
-A lighter rebuild of the idea, with synthesized voices and the option to switch on the original recorded loops, runs on the [deep-sea marine biology page]({{ '/projects/deep-sea-marine-biology/' | relative_url }}#dive-title). The original loads more than 100 MB of sound and imagery, so give it a minute on a slow connection.
+A lighter rebuild of the idea, with synthesized voices and the option to switch on the original recorded loops, runs on the <a data-era3 href="{{ '/projects/deep-sea-marine-biology/' | relative_url }}#dive-title">deep-sea marine biology page</a>. The original loads more than 100 MB of sound and imagery, so give it a minute on a slow connection.
 
 ## My role
 

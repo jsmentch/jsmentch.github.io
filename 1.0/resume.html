@@ -1,0 +1,19 @@
+---
+layout: web1
+title: Resume
+permalink: /1.0/resume/
+description: >-
+  Resume of Jeff Mentch: data scientist with a PhD in Speech and Hearing Bioscience and Technology and 7+ years of applied machine learning on multimodal data.
+era1: /1.0/resume/
+era2: /2.0/resume/
+era3: /resume/
+---
+{%- comment -%}
+The resume text is shared with the 3.0 page. Its "See the project" links are
+pointed at the 1.0 project pages so readers stay in this version.
+{%- endcomment -%}
+{%- capture resume -%}{% include resume-body.html %}{%- endcapture -%}
+{%- assign from = 'href="' | append: site.baseurl | append: '/projects/' -%}
+{%- assign to = 'href="' | append: site.baseurl | append: '/1.0/projects/' -%}
+<h1>Resume</h1>
+{{ resume | replace: from, to }}

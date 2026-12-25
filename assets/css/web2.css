@@ -1,0 +1,1018 @@
+/*
+  Stylesheet for the 2.0 version of jeffmentch.com (the pages under /2.0/).
+
+  Part 1 is the compiled stylesheet of the jekyll-swiss theme, version 1.0.0,
+  black color scheme, which this site used until March 2026. It is copied here
+  without changes.
+
+    jekyll-swiss, Copyright (c) 2016 broccolini
+    Released under the MIT License:
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+  Part 2, at the end of this file, holds the rules added for the 2.0 pages.
+*/
+
+/* ==========================================================================
+   Part 1. jekyll-swiss 1.0.0, black theme (unchanged)
+   ========================================================================== */
+
+.font-smoothing {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale; }
+
+/**
+  * Reset some basic elements
+*/
+* {
+  box-sizing: border-box !important;
+  margin: 0; }
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit; }
+
+body, h1, h2, h3, h4, h5, h6,
+p, blockquote, pre, hr,
+dl, dd, ol, ul, figure {
+  margin: 0;
+  padding: 0; }
+
+/**
+ * Basic styling
+ */
+body {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #181818;
+  background-color: #fff; }
+
+p {
+  margin-top: 0;
+  margin-bottom: 0.5em; }
+
+h1, h2, h3, h4, h5, h6 {
+  margin-top: 1em;
+  margin-bottom: 0.25em; }
+
+h1, .h1 {
+  font-size: 40px; }
+
+h2, .h2 {
+  font-size: 32px; }
+
+h3, .h3 {
+  font-size: 24px; }
+
+h4, .h4 {
+  font-size: 20px; }
+
+h5, .h5 {
+  font-size: 16px; }
+
+h6, .h6 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em; }
+
+a {
+  color: inherit;
+  text-decoration: none; }
+
+a:hover {
+  text-decoration: underline; }
+
+pre {
+  border-left: 8px solid #ddd;
+  margin: 32px 0;
+  padding-left: 16px;
+  width: 75%;
+  overflow-x: auto; }
+
+code {
+  color: #DC3918;
+  font-size: 16px;
+  padding: 1px 0px; }
+
+.prose a {
+  text-decoration: underline dotted; }
+  .prose a:hover {
+    text-decoration: underline; }
+.prose p, .prose ol, .prose ul {
+  font-size: 20px;
+  margin-bottom: 1em;
+  width: 100%; }
+  @media (min-width: 52em) {
+    .prose p, .prose ol, .prose ul {
+      width: 83.3333333333%; } }
+.prose ul, .prose ol {
+  padding-left: 40px; }
+.prose li {
+  margin-bottom: 0.5em; }
+  .prose li ul li, .prose li ol li {
+    margin-bottom: 0; }
+.prose img {
+  max-width: 100%; }
+  @media (min-width: 52em) {
+    .prose img {
+      max-width: 120%; } }
+.prose blockquote {
+  line-height: 1.375;
+  padding-left: 20px;
+  margin: 40px 0 40px -16px;
+  border-left: 8px solid #ddd;
+  font-style: italic; }
+  .prose blockquote p {
+    font-size: 24px; }
+  @media (min-width: 52em) {
+    .prose blockquote {
+      padding-left: 32px;
+      margin: 64px 0 64px -40px;
+      max-width: 110%; }
+      .prose blockquote p {
+        font-size: 32px; } }
+.prose hr {
+  color: #181818;
+  border-style: solid;
+  border-width: thin;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em; }
+.prose dt {
+  font-weight: bold;
+  font-style: italic;
+  line-height: 1.25; }
+.prose dd {
+  font-style: italic;
+  margin-bottom: 0.5em; }
+.prose table {
+  border-collapse: collapse;
+  display: block;
+  width: 100%;
+  margin-bottom: 1.5em;
+  overflow: auto;
+  word-break: normal;
+  word-break: keep-all; }
+  .prose table th {
+    font-weight: bold;
+    text-align: left; }
+  .prose table th,
+  .prose table td {
+    padding: 16px 32px 16px 2px;
+    border-top: 1px solid #181818;
+    border-bottom: 1px solid #181818; }
+  .prose table tr {
+    background-color: #fff;
+    border-top: 1px solid #181818; }
+  .prose table tr th {
+    border-top: 2px solid #181818;
+    border-bottom: 2px solid #181818; }
+
+/* Type utilities */
+.h0 {
+  font-size: 64px;
+  line-height: 1.0125;
+  margin-top: 0.85em;
+  word-wrap: break-word; }
+  @media (min-width: 52em) {
+    .h0 {
+      font-size: 128px; } }
+
+.text-right {
+  text-align: right; }
+
+.no-underline {
+  text-decoration: none !important; }
+  .no-underline:hover {
+    text-decoration: none !important; }
+
+.bold {
+  font-weight: bold; }
+
+.uppercase {
+  text-transform: uppercase; }
+
+.lh-condensed {
+  line-height: 1.25; }
+
+.list-reset {
+  list-style: none;
+  padding-left: 0; }
+
+/* Border utilities */
+.border-bottom-thick {
+  border-bottom: 2px solid;
+  border-color: currentColor; }
+
+.border-bottom-thin {
+  border-bottom: 1px solid;
+  border-color: currentColor; }
+
+.border-top-thick {
+  border-top: 2px solid;
+  border-color: currentColor; }
+
+.border-top-thin {
+  border-top: 1px solid;
+  border-color: currentColor; }
+
+.border-0 {
+  border: 0; }
+
+/* Theme color utilities */
+.header-background {
+  background-color: #181818; }
+
+.header-border {
+  border-color: #fff; }
+
+.header-title {
+  color: #fff; }
+
+.header-text {
+  color: #fff; }
+
+.header-social {
+  fill: #fff; }
+
+.header-social-accent {
+  fill: #E74727; }
+
+.header-link:hover {
+  color: #E74727 !important; }
+
+.text-accent {
+  color: #E74727; }
+
+/* Layout utilities */
+.container {
+  max-width: 64em; }
+
+.col-1 {
+  width: 8.3333333333%; }
+
+.col-2 {
+  width: 16.6666666667%; }
+
+.col-3 {
+  width: 25%; }
+
+.col-4 {
+  width: 33.3333333333%; }
+
+.col-5 {
+  width: 41.6666666667%; }
+
+.col-6 {
+  width: 50%; }
+
+.col-7 {
+  width: 58.3333333333%; }
+
+.col-8 {
+  width: 66.6666666667%; }
+
+.col-9 {
+  width: 75%; }
+
+.col-10 {
+  width: 83.3333333333%; }
+
+.col-11 {
+  width: 91.6666666667%; }
+
+.col-12 {
+  width: 100%; }
+
+@media (max-width: 52em) {
+  .sm-width-full {
+    width: 100% !important; } }
+.block {
+  display: block !important; }
+
+.inline-block {
+  display: inline-block !important; }
+
+.table {
+  display: table !important; }
+
+.left {
+  float: left; }
+
+.right {
+  float: right; }
+
+.clearfix:before,
+.clearfix:after {
+  content: " ";
+  display: table; }
+
+.clearfix:after {
+  clear: both; }
+
+.align-middle {
+  vertical-align: middle; }
+
+/* Padding */
+.px-0 {
+  padding-left: 0;
+  padding-right: 0; }
+
+.py-0 {
+  padding-top: 0;
+  padding-bottom: 0; }
+
+.px-1 {
+  padding-left: 8px;
+  padding-right: 8px; }
+
+.py-1 {
+  padding-top: 8px;
+  padding-bottom: 8px; }
+
+.px-2 {
+  padding-left: 16px;
+  padding-right: 16px; }
+
+.py-2 {
+  padding-top: 16px;
+  padding-bottom: 16px; }
+
+.px-3 {
+  padding-left: 32px;
+  padding-right: 32px; }
+
+.py-3 {
+  padding-top: 32px;
+  padding-bottom: 32px; }
+
+.px-4 {
+  padding-left: 64px;
+  padding-right: 64px; }
+
+.py-4 {
+  padding-top: 64px;
+  padding-bottom: 64px; }
+
+/* Margin */
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto; }
+
+.mt-0 {
+  margin-top: 0; }
+
+.mr-0 {
+  margin-right: 0; }
+
+.mb-0 {
+  margin-bottom: 0; }
+
+.ml-0 {
+  margin-left: 0; }
+
+.mt-1 {
+  margin-top: 8px; }
+
+.mr-1 {
+  margin-right: 8px; }
+
+.mb-1 {
+  margin-bottom: 8px; }
+
+.ml-1 {
+  margin-left: 8px; }
+
+.mt-2 {
+  margin-top: 16px; }
+
+.mr-2 {
+  margin-right: 16px; }
+
+.mb-2 {
+  margin-bottom: 16px; }
+
+.ml-2 {
+  margin-left: 16px; }
+
+.mt-3 {
+  margin-top: 32px; }
+
+.mr-3 {
+  margin-right: 32px; }
+
+.mb-3 {
+  margin-bottom: 32px; }
+
+.ml-3 {
+  margin-left: 32px; }
+
+.mt-4 {
+  margin-top: 64px; }
+
+.mr-4 {
+  margin-right: 64px; }
+
+.mb-4 {
+  margin-bottom: 64px; }
+
+.ml-4 {
+  margin-left: 64px; }
+
+@media (min-width: 52em) {
+  .mx-lg-auto {
+    margin-left: auto;
+    margin-right: auto; }
+
+  .mt-lg-0 {
+    margin-top: 0; }
+
+  .mr-lg-0 {
+    margin-right: 0; }
+
+  .mb-lg-0 {
+    margin-bottom: 0; }
+
+  .ml-lg-0 {
+    margin-left: 0; }
+
+  .mt-lg-1 {
+    margin-top: 8px; }
+
+  .mr-lg-1 {
+    margin-right: 8px; }
+
+  .mb-lg-1 {
+    margin-bottom: 8px; }
+
+  .ml-lg-1 {
+    margin-left: 8px; }
+
+  .mt-lg-2 {
+    margin-top: 16px; }
+
+  .mr-lg-2 {
+    margin-right: 16px; }
+
+  .mb-lg-2 {
+    margin-bottom: 16px; }
+
+  .ml-lg-2 {
+    margin-left: 16px; }
+
+  .mt-lg-3 {
+    margin-top: 32px; }
+
+  .mr-lg-3 {
+    margin-right: 32px; }
+
+  .mb-lg-3 {
+    margin-bottom: 32px; }
+
+  .ml-lg-3 {
+    margin-left: 32px; }
+
+  .mt-lg-4 {
+    margin-top: 64px; }
+
+  .mr-lg-4 {
+    margin-right: 64px; }
+
+  .mb-lg-4 {
+    margin-bottom: 64px; }
+
+  .ml-lg-4 {
+    margin-left: 64px; } }
+.link-social {
+  text-decoration: none;
+  font-weight: bold;
+  line-height: 1; }
+  .link-social:hover {
+    text-decoration: none !important; }
+
+.link-primary {
+  font-weight: bold;
+  text-decoration: none !important; }
+  .link-primary:hover {
+    color: #E74727;
+    text-decoration: none !important; }
+
+
+/* ==========================================================================
+   Part 2. Rules added for the 2.0 pages
+
+   No new colors. Everything below uses the theme's own values:
+     #181818  text and the home header          17.76:1 on #fff
+     #fff     page background, header text      17.76:1 on #181818
+     #E74727  the theme's red                    4.51:1 on #181818, 3.94:1 on #fff
+     #DC3918  the theme's "red-small"            4.52:1 on #fff
+     #ddd     the theme's light border (rules only, never text)
+   The bright red is too light for text on white, so red text on white uses
+   the theme's darker red. The bright red stays for the dots and for text on
+   the dark home header.
+   ========================================================================== */
+
+/* --- Basics ------------------------------------------------------------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%; }
+
+body {
+  overflow-wrap: break-word; }
+
+img {
+  max-width: 100%;
+  height: auto; }
+
+sub {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  bottom: -0.25em; }
+
+/* --- Skip link and keyboard focus --------------------------------------- */
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 10;
+  padding: 8px 16px;
+  border: 2px solid #181818;
+  background-color: #fff;
+  color: #181818;
+  font-weight: bold; }
+
+.skip-link:focus {
+  left: 8px; }
+
+a:focus,
+summary:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px; }
+
+a:focus:not(:focus-visible),
+summary:focus:not(:focus-visible) {
+  outline: none; }
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px; }
+
+/* --- Red text on white: the darker red ---------------------------------- */
+
+.text-accent {
+  color: #DC3918; }
+
+.link-primary:hover {
+  color: #DC3918; }
+
+.prose a {
+  color: #DC3918; }
+
+.prose a.link-primary {
+  color: inherit; }
+
+.prose a.link-primary:hover {
+  color: #DC3918; }
+
+/* --- Top bar: navigation and the version switch ------------------------- */
+
+.web2-nav {
+  display: inline-block;
+  vertical-align: top; }
+
+.era-switch {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0 0 16px 0;
+  white-space: nowrap; }
+
+.era-switch-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-right: 4px; }
+
+.era-switch a {
+  display: inline-block;
+  padding: 0 4px;
+  margin-left: 4px;
+  font-weight: bold;
+  text-decoration: none; }
+
+.era-switch a:hover {
+  color: #DC3918;
+  text-decoration: none; }
+
+/* The current version is underlined as well as colored. */
+.era-switch a[aria-current] {
+  color: #DC3918;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px; }
+
+@media (min-width: 52em) {
+  .era-switch {
+    margin: 8px 0 8px 32px; } }
+
+/* Home page: the bar sits on the dark header, right-aligned as in the theme. */
+.web2-bar-home {
+  max-width: 100%;
+  padding-left: 16px;
+  text-align: right; }
+
+.web2-bar-home .era-switch {
+  margin: 0 16px 0 0; }
+
+@media (min-width: 52em) {
+  .web2-bar-home .era-switch {
+    margin: 0 16px 0 16px; } }
+
+.header-background .era-switch a:hover,
+.header-background .era-switch a[aria-current] {
+  color: #E74727; }
+
+/* --- Page titles -------------------------------------------------------- */
+
+/* Less air around the title and the text on phones. */
+@media (max-width: 52em) {
+  .web2-title.py-4 {
+    padding-top: 32px;
+    padding-bottom: 32px; }
+
+  .web2-body.py-4 {
+    padding-top: 32px;
+    padding-bottom: 32px; }
+
+  .web2-home-list.py-4 {
+    padding-top: 32px;
+    padding-bottom: 32px; } }
+
+/* Project titles are long: a smaller size than the theme's 64px and 128px,
+   so the longest word fits a 320px screen. */
+.web2-project-header {
+  margin-top: 32px;
+  padding: 32px 0; }
+
+.web2-project-header .h0 {
+  margin-top: 8px; }
+
+.web2-title-long {
+  font-size: 36px;
+  line-height: 1.1; }
+
+@media (min-width: 30em) {
+  .web2-title-long {
+    font-size: 48px; } }
+
+@media (min-width: 52em) {
+  .web2-project-header {
+    padding: 64px 0; }
+
+  .web2-title-long {
+    font-size: 72px;
+    line-height: 1.0125; } }
+
+.web2-kicker,
+.prose p.web2-kicker {
+  font-size: 16px;
+  width: 100%;
+  margin-bottom: 0; }
+
+/* --- Home page lists (in the manner of the theme's post blocks) --------- */
+
+.web2-section-title {
+  line-height: 1.5; }
+
+@media (max-width: 30em) {
+  .web2-block-title.h1 {
+    font-size: 32px; } }
+
+.prose p.web2-pub-line {
+  margin-bottom: 0.25em; }
+
+/* --- Page and project text ---------------------------------------------- */
+
+.web2-body h2,
+.web2-body h3 {
+  line-height: 1.25;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em; }
+
+.web2-body > :first-child {
+  margin-top: 0; }
+
+.prose p.lead,
+.prose p.web2-lead {
+  line-height: 1.25; }
+
+@media (min-width: 52em) {
+  .prose p.lead,
+  .prose p.web2-lead {
+    font-size: 24px; } }
+
+/* Facts and skills: rows ruled like the theme's tables. */
+.web2-facts,
+.resume-skills {
+  margin: 32px 0;
+  border-bottom: 1px solid #181818; }
+
+.web2-facts > div,
+.resume-skills > div {
+  padding: 8px 0;
+  border-top: 1px solid #181818; }
+
+.prose .web2-facts dt,
+.prose .resume-skills dt {
+  font-style: normal;
+  line-height: 1.5; }
+
+.prose .web2-facts dd,
+.prose .resume-skills dd {
+  font-style: normal;
+  margin-bottom: 0; }
+
+@media (min-width: 52em) {
+  .web2-facts,
+  .resume-skills {
+    width: 83.3333333333%; }
+
+  .web2-facts > div,
+  .resume-skills > div {
+    display: flex; }
+
+  .web2-facts dt,
+  .resume-skills dt {
+    flex: none;
+    width: 33.3333333333%;
+    padding-right: 16px; }
+
+  .web2-facts dd,
+  .resume-skills dd {
+    flex: 1;
+    min-width: 0; } }
+
+/* The resume's skills are part of the page text, so they take the text size.
+   A project's facts stay at the theme's table size. */
+.resume-skills {
+  font-size: 20px; }
+
+/* Link rows: a project's outside links, and the resume's two links. */
+.prose ul.web2-links {
+  padding-left: 0;
+  list-style: none; }
+
+.prose ul.web2-links li {
+  display: inline-block;
+  margin: 0 16px 8px 0; }
+
+.web2-links a,
+.web2-body .btn {
+  font-weight: bold; }
+
+.web2-body .hero-actions {
+  margin-bottom: 32px;
+  font-size: 20px; }
+
+.web2-body .btn {
+  display: inline-block;
+  margin: 0 16px 8px 0; }
+
+/* Resume entries. */
+.web2-body .resume-role {
+  margin-top: 32px; }
+
+.web2-body .resume-role h3 {
+  margin-top: 0; }
+
+.prose p.resume-place {
+  margin-bottom: 0; }
+
+.prose p.resume-dates {
+  font-size: 16px;
+  font-weight: bold; }
+
+/* Figures. The theme lets images in a paragraph run to 120% of the text
+   column; a figure already spans the full column, so its image stops at 100%. */
+.prose img {
+  height: auto; }
+
+.web2-body figure {
+  margin: 32px 0; }
+
+.prose figure img {
+  display: block;
+  max-width: 100%; }
+
+.web2-body figcaption,
+.prose p.project-caption {
+  font-size: 16px; }
+
+.web2-body figcaption {
+  margin-top: 8px; }
+
+.project-figure-source,
+.project-figure-note {
+  display: block;
+  margin-top: 4px;
+  font-style: italic; }
+
+.project-figure--compact {
+  max-width: 26em; }
+
+.project-figure-scroll {
+  margin: 32px 0; }
+
+.project-figure-scroll figure {
+  margin: 0; }
+
+.figure-grid {
+  margin: 32px 0; }
+
+.web2-body .figure-grid figure {
+  margin: 0 0 16px 0; }
+
+@media (min-width: 30em) {
+  .figure-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px; }
+
+  .web2-body .figure-grid figure {
+    min-width: 0;
+    margin: 0; } }
+
+/* The theme hangs the quote's rule 40px into the left margin. On screens
+   that have no such margin the rule would be cut off, so keep it inside. */
+@media (min-width: 52em) and (max-width: 68em) {
+  .prose blockquote {
+    margin-left: 0; } }
+
+/* Notes that stand in for the interactive parts of the 3.0 pages. */
+.prose p.era-note {
+  margin: 32px 0;
+  padding: 8px 0 8px 16px;
+  border-left: 8px solid #ddd;
+  font-size: 16px; }
+
+/* Collapsed sections. */
+.web2-body details {
+  margin: 32px 0;
+  border-top: 1px solid #181818;
+  border-bottom: 1px solid #181818; }
+
+.web2-body summary {
+  padding: 8px 0;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer; }
+
+.web2-body summary:hover {
+  color: #DC3918; }
+
+.project-disclosure-body {
+  padding-bottom: 16px; }
+
+/* A short run of links inside a project's text. */
+.project-link-list {
+  margin-bottom: 1em;
+  font-size: 20px; }
+
+.project-link-sep {
+  margin: 0 4px; }
+
+@media (min-width: 52em) {
+  .project-link-list {
+    width: 83.3333333333%; } }
+
+/* The link back to the project list, set off from the end of the text. */
+.prose p.web2-back {
+  margin-top: 32px;
+  margin-bottom: 0; }
+
+/* --- Footer ------------------------------------------------------------- */
+
+/* A plain link drawn as a small GitHub button. No script. */
+.web2-gh-button {
+  display: inline-block;
+  padding: 2px 8px 2px 6px;
+  border: 1px solid #181818;
+  border-radius: 3px;
+  background-color: #fff;
+  color: #181818;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 18px;
+  vertical-align: middle; }
+
+.web2-gh-button svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  fill: currentColor; }
+
+.web2-gh-button:hover {
+  color: #DC3918;
+  text-decoration: none; }
+
+/* --- Print -------------------------------------------------------------- */
+
+@media print {
+  body {
+    font-size: 11pt; }
+
+  .skip-link,
+  .web2-nav,
+  .era-switch,
+  .web2-gh-button,
+  .web2-back {
+    display: none !important; }
+
+  /* Browsers do not print backgrounds: turn the dark header into black on white. */
+  .header-background {
+    background-color: #fff; }
+
+  .header-title,
+  .header-text {
+    color: #181818; }
+
+  .header-border {
+    border-color: #181818; }
+
+  .header-social {
+    fill: #181818; }
+
+  .h0,
+  .web2-title-long {
+    font-size: 36pt; }
+
+  .web2-title.py-4,
+  .web2-body.py-4,
+  .web2-home-list.py-4,
+  .web2-project-header {
+    padding-top: 16pt;
+    padding-bottom: 16pt; }
+
+  .prose p,
+  .prose ol,
+  .prose ul,
+  .project-link-list,
+  .web2-facts,
+  .resume-skills {
+    width: 100%;
+    font-size: 11pt; }
+
+  .prose p.web2-kicker,
+  .prose p.resume-dates,
+  .prose p.era-note,
+  .prose p.project-caption,
+  .web2-body figcaption {
+    font-size: 9pt; }
+
+  .prose a {
+    color: #181818; }
+
+  /* Show where outside links go. */
+  .web2-body a[href^="http"]:after {
+    content: " (" attr(href) ")";
+    font-weight: normal;
+    word-break: break-all; }
+
+  h1, h2, h3 {
+    page-break-after: avoid;
+    break-after: avoid; }
+
+  figure,
+  .resume-role,
+  .web2-block {
+    page-break-inside: avoid;
+    break-inside: avoid; }
+
+  .prose img,
+  .prose figure img {
+    max-width: 100%; } }

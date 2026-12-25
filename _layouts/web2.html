@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+{%- comment -%}
+Base layout for the 2.0 version of the site (the pages under /2.0/): the look
+of the jekyll-swiss theme this site used until March 2026. It has the head,
+the top bar, and the footer. No scripts.
+Pages set era1, era2, and era3 (this page's address in each version).
+The home page sets web2_home: true to get the theme's dark home header.
+{%- endcomment -%}
+{%- assign web2_title = page.title -%}
+{%- assign web2_description = page.description -%}
+{%- if page.project_slug -%}
+{%- assign web2_project = site.projects | where: "slug", page.project_slug | first -%}
+{%- assign web2_title = web2_project.title -%}
+{%- assign web2_description = web2_project.description -%}
+{%- endif %}
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{% if web2_title %}{{ web2_title | escape }} · {% endif %}{{ site.title | escape }} (2.0)</title>
+<meta name="description" content="{{ web2_description | default: site.description | strip_html | strip_newlines | strip | escape }}">
+<link rel="canonical" href="{{ page.era3 | default: '/' | absolute_url }}">
+<meta name="robots" content="noindex, follow">
+<link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
+<link rel="icon" href="{{ '/favicon.png' | relative_url }}" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/web2.css' | relative_url }}">
+</head>
+
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+{% if page.web2_home -%}
+<header class="header-background">
+  <div class="clearfix border-bottom-thick header-border">
+    <div class="right py-1 header-text font-smoothing web2-bar-home">
+      <nav class="web2-nav" aria-label="Main">
+        <ul class="list-reset">
+          <li class="inline-block">
+            <a class="align-middle link-primary header-link mr-2" href="{{ '/2.0/about/' | relative_url }}">About</a>
+          </li>
+          <li class="inline-block">
+            <a class="align-middle link-primary header-link mr-2" href="{{ '/2.0/resume/' | relative_url }}">Resume</a>
+          </li>
+          <li class="inline-block">
+            <a class="align-middle link-primary header-link mr-2" href="{{ '/2.0/' | relative_url }}#projects">Projects</a>
+          </li>
+        </ul>
+      </nav>
+      {% include era-switch.html current="2.0" %}
+    </div>
+  </div>
+</header>
+{%- else -%}
+<header class="border-bottom-thick px-2 clearfix">
+  <div class="left sm-width-full py-1 mt-1 mt-lg-0">
+    <a class="align-middle link-primary text-accent" href="{{ '/2.0/' | relative_url }}">
+      {{ site.title | escape }}
+    </a>
+  </div>
+  <div class="right sm-width-full">
+    <nav class="web2-nav" aria-label="Main">
+      <ul class="list-reset mt-lg-1 mb-2 mb-lg-1">
+        <li class="inline-block">
+          <a class="align-middle link-primary mr-2 mr-lg-0 ml-lg-2" href="{{ '/2.0/about/' | relative_url }}"{% if page.url == '/2.0/about/' %} aria-current="page"{% endif %}>About</a>
+        </li>
+        <li class="inline-block">
+          <a class="align-middle link-primary mr-2 mr-lg-0 ml-lg-2" href="{{ '/2.0/resume/' | relative_url }}"{% if page.url == '/2.0/resume/' %} aria-current="page"{% endif %}>Resume</a>
+        </li>
+        <li class="inline-block">
+          <a class="align-middle link-primary mr-2 mr-lg-0 ml-lg-2" href="{{ '/2.0/' | relative_url }}#projects">Projects</a>
+        </li>
+      </ul>
+    </nav>
+    {% include era-switch.html current="2.0" %}
+  </div>
+</header>
+{%- endif %}
+
+<main id="main">
+{{ content }}
+</main>
+
+<footer class="border-top-thin clearfix mt-2 mt-lg-4">
+  <div class="container mx-auto px-2">
+    <p class="col-8 sm-width-full left py-2 mb-0">This website is maintained by <a class="text-accent" href="https://github.com/{{ site.github_username }}">{{ site.github_username }}</a></p>
+    <ul class="list-reset right clearfix sm-width-full py-2 mb-2 mb-lg-0">
+      <li class="inline-block">
+        <a class="web2-gh-button" href="https://github.com/{{ site.github_username }}/{{ site.github_username }}.github.io" aria-label="Star {{ site.github_username }}/{{ site.github_username }}.github.io on GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 0.6l2.3 4.7 5.2 0.7-3.8 3.6 0.9 5.1L8 12.3l-4.6 2.4 0.9-5.1L0.5 6l5.2-0.7z"/></svg>Star</a>
+      </li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+
+</html>

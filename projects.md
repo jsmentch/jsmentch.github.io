@@ -6,6 +6,8 @@ wide: true
 description: >-
   Research systems, machine learning projects, and visual experiments across brain data, behavior, audio, images, and tools for collaborative science.
 image: /assets/img/share/projects.jpg
+era1: /1.0/#projects
+era2: /2.0/#projects
 ---
 
 <section class="projects-intro motion-reveal">

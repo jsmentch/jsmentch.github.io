@@ -1,0 +1,46 @@
+---
+layout: web2
+---
+{%- comment -%}
+A project page in the 2.0 version. The pages in 2.0/projects/ only name a
+project (project_slug); the title, facts, links, and text come from the
+matching file in _projects/. The interactive parts are left out by the
+era-content include, which puts a note linking to the 3.0 page in their place.
+{%- endcomment -%}
+{%- assign proj = site.projects | where: "slug", page.project_slug | first -%}
+<article class="container mx-auto px-2">
+  <header class="web2-project-header">
+    {%- if proj.kicker %}
+    <p class="h5 bold text-accent web2-kicker">{{ proj.kicker | escape }}</p>
+    {%- endif %}
+    <h1 class="h0 web2-title-long">{{ proj.title | escape }}</h1>
+  </header>
+  <div class="col-4 sm-width-full border-top-thin">
+  </div>
+  <div class="prose mb-4 py-4 web2-body">
+    {%- if proj.subtitle %}
+    <p class="web2-lead">{{ proj.subtitle }}</p>
+    {%- endif %}
+    {%- if proj.stats %}
+    <dl class="web2-facts">
+      {%- for stat in proj.stats %}
+      <div>
+        <dt>{{ stat.label | escape }}</dt>
+        <dd>{{ stat.value | escape }}</dd>
+      </div>
+      {%- endfor %}
+    </dl>
+    {%- endif %}
+    {%- if proj.links %}
+    <ul class="web2-links">
+      {%- for link in proj.links %}
+      <li><a href="{{ link.url | escape }}">{{ link.label | escape }}</a></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+
+    {% include era-content.html html=proj.content prefix="/2.0" %}
+
+    <p class="web2-back"><a href="{{ '/2.0/' | relative_url }}#projects">Back to projects</a></p>
+  </div>
+</article>

@@ -2995,3 +2995,84 @@ html.radio-playing .nav-radio {
     display: none;
   }
 }
+
+/* ---- Version switch: this page in the 1.0, 2.0, and 3.0 sites ---- */
+
+.era-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border: 1px solid rgba(244, 240, 232, 0.09);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.035);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.era-switch-label {
+  padding: 0 0.45rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.era-switch a {
+  display: inline-flex;
+  min-width: 2.3rem;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.era-switch a:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.era-switch a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.era-switch a[aria-current="true"] {
+  background: var(--accent);
+  color: #06110c;
+  font-weight: 700;
+}
+
+/* In the header the three numbers speak for themselves, and only where
+   there is room beside the nav. The footer copy is on every page. */
+.header-era {
+  display: none;
+  margin-left: auto;
+}
+
+.header-era .era-switch-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .header-era {
+    display: block;
+  }
+}
+
+.footer-era {
+  flex-basis: 100%;
+}
+
+@media print {
+  .era-switch {
+    display: none;
+  }
+}

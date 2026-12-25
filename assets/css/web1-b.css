@@ -1,0 +1,89 @@
+/* jeffmentch.com 1.0, look B: Swiss. Sans on black, one left edge, red for
+   links, focus, and selection. Spaces: .375, .75, 1.5, 3, 6rem. */
+:root {
+  --fg: #f2f2f2; --dim: #a6a6a6; --red: #ff4b33; --rule: 1px solid #3d3d3d;
+  --m: max(1.25rem, (100vw - 34rem) / 3);
+  font: clamp(1rem, .9rem + .5vw, 1.125rem)/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  background: #000; color: var(--fg);
+}
+body { max-width: 34rem; margin: 0 1.25rem 0 var(--m); padding: 1.5rem 0 6rem; overflow-wrap: break-word; }
+::selection { background: var(--red); color: #000; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+a { color: var(--fg); text-decoration-color: var(--red); text-decoration-thickness: 1px; text-underline-offset: .18em; }
+a:visited { color: var(--dim); text-decoration-color: var(--dim); }
+body > header a:visited { color: var(--fg); text-decoration-color: var(--red); }
+a:hover, body > header a:hover { color: var(--red); text-decoration-color: var(--red); }
+body > a { position: absolute; left: -99rem; }
+body > a:focus { left: var(--m); top: .75rem; padding: .375rem .75rem; background: var(--fg); color: #000; }
+
+h1, h2, h3 { margin: 0 0 .75rem; font-size: 1rem; }
+h1 { font-size: clamp(2rem, 1.5rem + 2.5vw, 3rem); line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+h2 { margin-top: 3rem; padding-top: .75rem; border-top: var(--rule); font-size: 1.25rem; line-height: 1.2; letter-spacing: -.01em; }
+h3 { margin: 1.5rem 0 .375rem; }
+
+p, ul, dl, .hero-actions, .project-link-list { margin: 0 0 .75rem; }
+ul { padding-left: 1.06em; list-style: "\2013\2002"; }
+:not(header) > ul > li, footer p { margin-bottom: .375rem; }
+h1 + p, blockquote { margin-bottom: 1.5rem; font-size: 1.25rem; line-height: 1.4; }
+blockquote, figure, details, .era-note, .project-caption, .figure-grid { margin: 1.5rem 0; }
+footer, small, figcaption, div > dt, hgroup > p:first-child, body > header, article > header > p:first-child, article + p,
+.project-caption, .era-note, .resume-dates { font-size: .8125rem; line-height: 1.125rem; }
+small, figcaption, div > dt, dl > dd, hgroup > p:first-child, li::marker,
+.project-caption, .era-note, .resume-dates, .era-switch { color: var(--dim); }
+address { font-style: normal; }
+sub, sup { line-height: 0; }
+hr { margin: 6rem 0 .75rem; border: 0; border-top: var(--rule); }
+summary { cursor: pointer; font-weight: 700; }
+
+/* Page top */
+body > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; margin-bottom: 3rem; padding-bottom: .75rem; border-bottom: var(--rule); }
+body > header p { margin: 0; font-weight: 700; }
+.era-switch { display: flex; align-items: baseline; gap: .375rem; margin-left: auto; }
+.era-switch a { padding: .1875rem .375rem; }
+.era-switch [aria-current] { background: var(--fg); color: #000; font-weight: 700; text-decoration: none; }
+
+/* Home head */
+main > header { display: flex; flex-direction: column-reverse; gap: 1.5rem; }
+main > header p { margin: 0; }
+main > header img { width: 6rem; filter: grayscale(1); }
+
+/* Rows */
+dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; padding: .375rem 0; border-top: var(--rule); }
+dl > div:last-child { border-bottom: var(--rule); }
+div > dt { flex: 0 0 8rem; }
+div > dd { flex: 1 1 12rem; min-width: 0; margin: 0; }
+dd { margin: 0 0 .75rem; }
+
+/* Lists */
+#publications ul, #talks-and-theses ul, article > header ul { padding: 0; list-style: none; }
+#publications li, #talks-and-theses li { margin-bottom: .75rem; }
+article > header ul, .hero-actions, .project-link-list { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.project-link-sep { display: none; }
+
+/* Heads */
+article > header, article > header > p:first-child { margin-bottom: 1.5rem; }
+article + p { margin-top: 3rem; }
+section > header > * { margin: 0; }
+section + section > header { margin-top: 1.5rem; }
+section > header + ul { margin-top: .75rem; }
+
+/* Figures: wide ones run on to the right */
+img { display: block; max-width: 100%; height: auto; }
+figcaption { max-width: 34rem; margin-top: .75rem; }
+figcaption span { display: block; }
+.figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1.5rem; }
+.figure-grid figure { margin: 0; }
+.project-figure--wide { width: max(100%, min(54rem, 100vw - var(--m) - 2.5rem)); }
+.project-figure--compact img { max-width: min(100%, 20rem); }
+.project-caption:has(img) + .project-caption { margin-top: -.75rem; }
+.era-note { padding: .75rem 0; border-top: var(--rule); border-bottom: var(--rule); }
+
+@media print {
+  :root { background: #fff; --fg: #000; --dim: #444; --red: #000; --rule: 1px solid #999; --m: 0px; font-size: 10.5pt; }
+  body { max-width: none; margin: 0; padding: 0; }
+  body > a, .era-switch { display: none; }
+  .project-figure--wide { width: auto; }
+  main a[href^="http"]::after { content: " <" attr(href) ">"; font-size: .8em; }
+}

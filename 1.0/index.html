@@ -1,0 +1,105 @@
+---
+layout: web1
+permalink: /1.0/
+era1: /1.0/
+era2: /2.0/
+era3: /
+---
+{%- comment -%}
+The whole 1.0 site on one page: about, contact, publications, talks and theses,
+and projects. Project order follows the cards on the 3.0 projects page
+(projects.md); a project that is not named below is listed at the end.
+{%- endcomment -%}
+{%- assign papers = site.data.publications.papers | sort: "date" | reverse -%}
+{%- assign others = site.data.publications.other | sort: "year" | reverse -%}
+{%- assign main_slugs = "naturalistic-encoding,image2reverb,pediatric-speech-dataset,naturalistic-gaze-salience,gaba-binocular-rivalry-j-neurosci,binocular-rivalry-eeg-current-biology,tensor-decomposition-ohbm-2023" | split: "," -%}
+{%- assign side_slugs = "neuroscout-feature-visualizer,dartmouth-thesis-naturalistic-music,gom-mosaic-sonification,alzheimers-clinical-trials-abington,deep-sea-marine-biology,infrared-camera-conversion" | split: "," -%}
+<header>
+<hgroup>
+<h1>{{ site.title | escape_once }}</h1>
+<p>{{ site.description | escape_once }}</p>
+</hgroup>
+<img src="{{ '/assets/about/headshot.jpg' | relative_url }}" alt="Portrait of Jeff Mentch" width="160" height="160">
+</header>
+
+<section id="about">
+<h2>About</h2>
+{% capture about %}{% include about-body.md %}{% endcapture %}{{ about | markdownify }}
+</section>
+
+<section id="contact">
+<h2>Contact</h2>
+<address>
+<dl>
+<div><dt>Email</dt><dd><a href="mailto:{{ site.email }}">{{ site.email }}</a></dd></div>
+<div><dt>GitHub</dt><dd><a href="https://github.com/{{ site.github_username }}">github.com/{{ site.github_username }}</a></dd></div>
+<div><dt>Resume</dt><dd><a href="{{ '/1.0/resume/' | relative_url }}">Web page</a> or <a href="{{ site.resume_pdf | relative_url }}">PDF</a></dd></div>
+</dl>
+</address>
+</section>
+
+<section id="publications">
+<h2>Publications</h2>
+<ul>
+{%- for p in papers %}
+{%- assign proj = site.projects | where: "url", p.project | first %}
+<li id="pub-{{ p.key }}">
+{%- for a in p.authors -%}
+{%- unless forloop.first -%}{%- if forloop.last -%}{%- if p.authors.size > 2 -%}, and {% else %} and {% endif -%}{%- else -%}, {% endif -%}{%- endunless -%}
+{%- if a.me -%}<strong>{{ a.given }} {{ a.family }}</strong>{%- else -%}{{ a.given }} {{ a.family }}{%- endif -%}
+{%- endfor %} (<time>{{ p.year }}</time>). <a href="{{ p.url }}">{{ p.title | escape_once }}</a>. <em>{{ p.venue | escape_once }}</em>
+{%- if p.volume %} {{ p.volume }}{% if p.issue %}({{ p.issue }}){% endif %}{% endif -%}
+{%- if p.pages %}, {% unless p.volume %}pp. {% endunless %}{{ p.pages }}{% endif -%}
+{%- if p.article_number %}, article {{ p.article_number }}{% endif -%}
+{%- if p.status %}, {{ p.status }}{% endif -%}
+.{% if p.role %} {{ p.role | capitalize }}.{% endif %}
+{%- if proj %} <a href="{{ '/1.0' | append: proj.url | relative_url }}" aria-label="Project page: {{ proj.title | strip_html | escape_once }}">Project page</a>{% endif %}</li>
+{%- endfor %}
+</ul>
+</section>
+
+<section id="talks-and-theses">
+<h2>Talks and theses</h2>
+<ul>
+{%- for o in others %}
+{%- assign proj = site.projects | where: "url", o.project | first %}
+<li id="pub-{{ o.key }}"><time>{{ o.year }}</time>. {{ o.heading | escape_once }}.
+{%- for l in o.links %} <a href="{{ l.url }}">{{ l.label | escape_once }}</a>{% if forloop.last == false or proj %},{% endif %}{% endfor %}
+{%- if proj %} <a href="{{ '/1.0' | append: proj.url | relative_url }}" aria-label="Project page: {{ proj.title | strip_html | escape_once }}">Project page</a>{% endif %}</li>
+{%- endfor %}
+</ul>
+</section>
+
+<section id="projects">
+<h2>Projects</h2>
+<dl>
+{%- for slug in main_slugs %}
+{%- assign proj = site.projects | where: "slug", slug | first %}
+{%- if proj and proj.layout != "redirect" %}
+<dt><a href="{{ '/1.0' | append: proj.url | relative_url }}">{{ proj.title }}</a></dt>
+<dd>{{ proj.description }}</dd>
+{%- endif %}
+{%- endfor %}
+</dl>
+<h3>Earlier and side work</h3>
+<dl>
+{%- for slug in side_slugs %}
+{%- assign proj = site.projects | where: "slug", slug | first %}
+{%- if proj and proj.layout != "redirect" %}
+<dt><a href="{{ '/1.0' | append: proj.url | relative_url }}">{{ proj.title }}</a></dt>
+<dd>{{ proj.description }}</dd>
+{%- endif %}
+{%- endfor %}
+{%- for proj in site.projects %}
+{%- unless proj.layout == "redirect" or main_slugs contains proj.slug or side_slugs contains proj.slug %}
+<dt><a href="{{ '/1.0' | append: proj.url | relative_url }}">{{ proj.title }}</a></dt>
+<dd>{{ proj.description }}</dd>
+{%- endunless %}
+{%- endfor %}
+</dl>
+</section>
+
+<section id="play">
+<h2>Play</h2>
+<p>Version 3.0 of this site has small playable versions of things I have studied. Start with <a href="{{ '/play/' | relative_url }}">Hold the balance</a>, a one-minute game about excitation and inhibition, or go to the <a href="{{ '/' | relative_url }}">3.0 home page</a>.</p>
+</section>
