@@ -54,6 +54,7 @@ description: >-
         <li>CNNs</li>
         <li>Audio</li>
         <li>Computer vision</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -102,7 +103,7 @@ description: >-
         <li>VR</li>
         <li>Eye-tracking</li>
         <li>Salience models</li>
-        <li>Try it yourself</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -121,7 +122,7 @@ description: >-
         <li>Pharmacology</li>
         <li>Autism</li>
         <li>Clinical Studies</li>
-        <li>Try it yourself</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -140,7 +141,7 @@ description: >-
         <li>SSVEP</li>
         <li>Autism</li>
         <li>Perception</li>
-        <li>Try it yourself</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -159,6 +160,7 @@ description: >-
         <li>Tensor decomposition</li>
         <li>Naturalistic stimuli</li>
         <li>Autism</li>
+        <li class="project-tag-play">Try it yourself</li>
       </ul>
     </div>
   </a>
@@ -178,7 +180,7 @@ description: >-
     <a class="work-row" id="dartmouth-thesis-music" href="{{ '/projects/dartmouth-thesis-naturalistic-music/' | relative_url }}">
       <strong>Thesis</strong>
       <span>Naturalistic music and neural representation</span>
-      <em>Master’s thesis linking music to brain responses with computational models</em>
+      <em>Master’s thesis linking music to brain responses, with a live view of what a model hears</em>
     </a>
     <a class="work-row" id="gom-mosaic-sonification" href="{{ '/projects/gom-mosaic-sonification/' | relative_url }}">
       <strong>Demo</strong>
@@ -198,7 +200,7 @@ description: >-
     <a class="work-row" id="infrared-camera" href="{{ '/projects/infrared-camera-conversion/' | relative_url }}">
       <strong>Photo</strong>
       <span>Infrared and full-spectrum camera mods</span>
-      <em>Modifying old cameras for near-infrared photography</em>
+      <em>Modifying old cameras for near-infrared photography, with a frame to develop yourself</em>
     </a>
   </div>
 </section>

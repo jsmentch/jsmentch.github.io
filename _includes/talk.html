@@ -1,0 +1,20 @@
+<div class="talk" data-talk="{{ include.id }}" data-talk-title="{{ include.title | escape }}">
+<button type="button" class="talk-play"><span class="talk-icon" aria-hidden="true"></span><span>{{ include.label | default: "Watch the recorded talk" }}</span><small>Loads the video from YouTube</small></button>
+<noscript><p><a href="https://www.youtube.com/watch?v={{ include.id }}">Watch the talk on YouTube</a></p></noscript>
+<script>
+(function () {
+  var box = document.currentScript.parentNode;
+  var button = box.querySelector(".talk-play");
+  button.addEventListener("click", function () {
+    var frame = document.createElement("iframe");
+    frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(box.getAttribute("data-talk")) + "?autoplay=1&rel=0";
+    frame.title = box.getAttribute("data-talk-title");
+    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    frame.allowFullscreen = true;
+    frame.loading = "lazy";
+    box.replaceChild(frame, button);
+    frame.focus();
+  });
+})();
+</script>
+</div>

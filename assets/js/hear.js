@@ -35,6 +35,7 @@
   var binClass = null; // pitch class for each FFT bin, or -1
   var rowBin = null; // FFT bin for each spectrogram row
   var noiseBuffer = null;
+  var bus = null; // the current loop plays into this, so it can be cut cleanly
 
   var current = null; // "melody" | "chords" | "beat" | "mic" | null
   var loopTimer = null;
@@ -145,13 +146,13 @@
 
   // Voices -------------------------------------------------------------
 
-  function pluck(midi, when, length, level) {
+  function pluck(midi, when, length, level, out) {
     var f = midiToHz(midi);
     var gain = audio.createGain();
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(level, when + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
-    gain.connect(master);
+    gain.connect(out || master);
     [[1, "triangle", 1], [2, "sine", 0.35], [3, "sine", 0.14]].forEach(function (partial) {
       var osc = audio.createOscillator();
       var g = audio.createGain();
@@ -175,7 +176,7 @@
     gain.gain.setValueAtTime(0.16, when + length - 0.25);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
     filter.connect(gain);
-    gain.connect(master);
+    gain.connect(bus);
     midis.forEach(function (midi) {
       var osc = audio.createOscillator();
       osc.type = "sawtooth";
@@ -194,7 +195,7 @@
     gain.gain.setValueAtTime(0.9, when);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.3);
     osc.connect(gain);
-    gain.connect(master);
+    gain.connect(bus);
     osc.start(when);
     osc.stop(when + 0.35);
   }
@@ -210,7 +211,7 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(master);
+    gain.connect(bus);
     source.start(when, Math.random() * 0.5);
     source.stop(when + length + 0.02);
   }
@@ -221,7 +222,7 @@
       var step = 0.3;
       var line = [57, 60, 64, 67, 69, 67, 64, 60, 62, 65, 69, 72, 69, 65, 64, 60];
       line.forEach(function (midi, i) {
-        pluck(midi + 12, t0 + i * step, 0.9, 0.5);
+        pluck(midi + 12, t0 + i * step, 0.9, 0.5, bus);
       });
       return line.length * step;
     },
@@ -279,12 +280,14 @@
       });
       micStream = null;
     }
-    if (master && current && current !== "mic") {
-      // Fade whatever is already scheduled, then bring the level back.
-      var now = audio.currentTime;
-      master.gain.cancelScheduledValues(now);
-      master.gain.setTargetAtTime(0, now, 0.03);
-      master.gain.setTargetAtTime(0.5, now + 2.2, 0.05);
+    if (bus) {
+      // Fade out everything the loop already scheduled, then drop it.
+      var old = bus;
+      old.gain.setTargetAtTime(0, audio.currentTime, 0.03);
+      setTimeout(function () {
+        old.disconnect();
+      }, 400);
+      bus = null;
     }
     current = null;
     syncButtons();
@@ -310,8 +313,8 @@
       return;
     }
     var now = audio.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setTargetAtTime(0.5, now + 0.12, 0.02);
+    bus = audio.createGain();
+    bus.connect(master);
     current = name;
     loopNext = now + 0.2;
     loopStart = loopNext;
@@ -349,9 +352,7 @@
     if (!ensureAudio()) return;
     if (current && current !== "mic") stopSound();
     var now = audio.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(0.5, now);
-    pluck(60 + pc, now + 0.02, 1.6, 0.6);
+    pluck(60 + pc, now + 0.02, 1.6, 0.6, master);
     lastNoteAt = performance.now();
     caption.textContent =
       "You played " + SPOKEN[pc] + ". Its bar is tallest; the fainter bars beside it are its overtones.";

@@ -1,3 +1,22 @@
+/* Inter (variable, SIL Open Font License), served from this site. */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* Jeff Mentch - dark kinetic portfolio */
 :root {
   color-scheme: dark;
@@ -2874,4 +2893,87 @@ html.radio-playing .nav-radio {
   .play-card--wide .play-visual {
     min-height: 8.5rem;
   }
+}
+
+/* A talk recording that only contacts the video host after a click
+   (_includes/talk.html). */
+.talk {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin: 1.5rem 0 2rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(110, 231, 183, 0.12), transparent 60%),
+    rgba(12, 13, 11, 0.9);
+}
+
+.talk iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.talk-play {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+
+.talk-play small {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.talk-icon {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: 0.3rem;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+.talk-icon::before {
+  content: "";
+  margin-left: 0.25rem;
+  border-style: solid;
+  border-width: 0.6rem 0 0.6rem 1rem;
+  border-color: transparent transparent transparent var(--accent);
+}
+
+.talk-play:hover .talk-icon {
+  border-color: var(--accent);
+  background: rgba(110, 231, 183, 0.1);
+}
+
+.talk-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Marks the projects that have something to play with. */
+.project-tags .project-tag-play {
+  border-color: rgba(110, 231, 183, 0.45);
+  color: var(--accent);
 }

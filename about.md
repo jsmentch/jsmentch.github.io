@@ -11,7 +11,7 @@ description: >-
 
 I am an applied machine learning researcher and data scientist focused on complex human-centered signals: speech, audio, movies, gaze, behavior, and brain data. I like problems where the data are rich, messy, high-dimensional, and not easily reduced to a tidy benchmark.
 
-I recently completed my PhD in the <a href="https://shbtphd.hms.harvard.edu/">Harvard-MIT Speech and Hearing Bioscience and Technology (SHBT) Program</a>, where I worked with <a href="https://satra.cogitatum.org/group/">Satra Ghosh</a> in the <a href="https://sensein.group/">Senseable Intelligence Group</a> at MIT. My work sits at the intersection of applied ML, computational neuroscience, and evaluation: building datasets, extracting features, fitting models, and testing whether the results are reliable enough to support real conclusions.
+I completed my PhD in February 2026 in the <a href="https://shbtphd.hms.harvard.edu/">Harvard-MIT Speech and Hearing Bioscience and Technology (SHBT) Program</a>, where I worked with <a href="https://satra.cogitatum.org/group/">Satra Ghosh</a> in the <a href="https://sensein.group/">Senseable Intelligence Group</a> at MIT. My work sits at the intersection of applied ML, computational neuroscience, and evaluation: building datasets, extracting features, fitting models, and testing whether the results are reliable enough to support real conclusions.
 
 At MIT and Harvard, I built large-scale predictive modeling workflows for naturalistic fMRI, multimodal feature extraction pipelines for movie stimuli, pediatric speech datasets for machine learning challenges, and research tools for annotating audiovisual data.
 

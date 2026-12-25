@@ -20,7 +20,7 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Check the cortex and radio in Safari and on a real phone
 - [ ] Radio stops when navigating to another page (each page reloads the player). Keeping it playing needs in-page navigation
 - [ ] Add more stations in `_data/radio.yml` (currently the six Spotify top tracks)
-- [ ] Remove the now-unused encoding-diagram CSS from `assets/css/main.css` (`.hero-visual`, `.instrument-*`, `.encoding-diagram`, `.feature-*`, `.weight-*`, `.cortex-map` rules)
+- [x] Remove the now-unused encoding-diagram CSS from `assets/css/main.css`
 - [x] Cut the repeated "speech, audio, movies, gaze, behavior, brain data" list (ticker and cards removed; eyebrow, tagline and stats remain)
 - [x] Replace the three generic cards (Signal modeling / Human data / Research Tools) with real work: figures, audio, a face
 - [x] Add a contact call to action and a publications strip
@@ -28,14 +28,14 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 
 ## Content that is thin or stale (needs input from Jeff)
 
-- [ ] Current role: About says "recently completed my PhD" and nothing about now
+- [ ] Current role: About says nothing about now
 - [ ] VR eye-tracking page is one paragraph plus a TODO, yet is featured second on the home page. Needs the Sci Rep 2020 link, a pipeline schematic, example gaze overlays
-- [ ] Missing paper links: J Neurosci (GABA rivalry), Current Biology (EEG rivalry), Dartmouth thesis
-- [ ] Tensor decomposition page reads as an abstract with no stated result; embed the recorded talk
+- [ ] Missing paper link: Dartmouth thesis (the J Neurosci and Current Biology links are in)
+- [ ] Tensor decomposition page reads as an abstract with no stated result (the recorded talk is now embedded)
 - [ ] Image2Reverb page: no figures or audio, role is vague (see the TODO comment at the bottom of the file)
 - [ ] Neuroscout tools: annotation platform has no screenshot or link
 - [ ] Marine biology and Alzheimer's pages: no specifics (lab, dates, what was done)
-- [ ] Resume PDF still says "in review, eLife" and lists a different email than the site
+- [ ] Resume PDF still says "in review, eLife" (its email now matches the site)
 - [ ] Add a publications list, LinkedIn, and Google Scholar. Footer still links Twitter
 - [x] Site email changed from the MIT address to the Gmail address (24 December)
 - [ ] Larger About portrait (current file is 320px, shown at 108px)
@@ -47,9 +47,9 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] Project cards: 12 of 13 use a word in a box instead of an image
 - [ ] Encoding page: the same seven links appear three times; "Technical approach" restates "What I built"
 - [ ] ReadNet page: role is described three times; collaborator links include Citadel's homepage
-- [ ] Infrared page: the five Sony teardown photos appear twice
+- [x] Infrared page: the five Sony teardown photos appear twice
 - [ ] Remove self-justifying lines ("I like including this project because it shows range") and heavy bolding in the shorter pages
-- [ ] Inconsistent heading case (e.g. "Naturalistic Gaze And Salience", "Why It Matters")
+- [x] Inconsistent heading case (e.g. "Naturalistic Gaze And Salience", "Why It Matters")
 
 ## Bugs
 
@@ -61,9 +61,9 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [x] Heavy images: infrared page ~39 MB, tensor figure 7 MB
 - [x] Dead links in About (Dartmouth Digital Musics, Penn State, caglab.org, old SHBT URL)
 - [x] Stella countdown page had no `noindex`
-- [ ] `assets/diybar/` is unused by any page. Left in place in case something external links to it; delete if not
-- [ ] Editor backup files are tracked in git (`_includes/analytics.html~`, `_layouts/default.html~`, `assets/css/style.scss~`)
-- [ ] `theme: jekyll-swiss` is still declared although every layout is overridden
+- [x] `assets/diybar/` removed (24 December); it is still in the git history
+- [x] Editor backup files are tracked in git (`_includes/analytics.html~`, `_layouts/default.html~`, `assets/css/style.scss~`)
+- [ ] `theme: jekyll-swiss` is still declared although every layout is overridden. Left alone: without it GitHub Pages falls back to its own default theme, so nothing is gained
 - [ ] `_posts/` is empty, so `feed.xml` is an empty feed
 
 ## December 2026 review
@@ -85,7 +85,7 @@ Running list from the November 2026 site review. Not published (excluded in `_co
 - [ ] The gaze demo uses three infrared photos, one showing Jeff's mom and François. Swap if unwanted
 - [ ] Reward for finding everything in the cortex (idea: reveal the link to `/lab/`)
 - [ ] "Hear this room" for Image2Reverb (needs impulse responses we are allowed to host)
-- [ ] Later: excitation/inhibition balance game on its own `/play/` page
+- [x] Later: excitation/inhibition balance game on its own `/play/` page
 
 ## Audit and build, 22 December 2026
 
@@ -103,7 +103,7 @@ Done
 - [x] "Hold the balance" game at `/play/` (`play.md`, `assets/js/balance.js`, `assets/css/balance.css`), linked from home, the discoveries list and the 404 page
 
 Copy that needs Jeff (from the content audit)
-- [ ] About: "I recently completed my PhD" is going stale; add the year and the current role
+- [ ] About now says the PhD was completed in February 2026 (from the resume); the current role is still missing
 - [ ] Gaze page: 40 words, no result, no "My role"; is "autism-relevant" right for the 2020 Scientific Reports paper?
 - [ ] Tensor page never states a finding; Image2Reverb "My role" is vague; deep-sea and thesis pages have no where, when or what
 - [x] Self-justifying lines cut (24 December): deep-sea "I like including this project because it shows range", infrared "Why this project is on my portfolio", "What this project taught me" and the "What it shows" stat, About's two closing summary sentences
@@ -138,18 +138,42 @@ Done (not yet pushed when written)
 Needs Jeff
 - [ ] Confirm the deep-sea facts (lab, years, cruise) and that the mosaic may be shown here with the Fisher Lab credit
 - [ ] Dependabot's 21 alerts are in `Gemfile.lock`, which only local preview uses (GitHub builds the site with its own gems). The Mac's Ruby 2.6 blocks most upgrades; a newer Ruby or a GitHub Actions build would clear them
-- [ ] `assets/diybar/` (2 MB) is still published and unused
-- [ ] `/lab/` has no description and is not marked noindex; decide whether it is public
+- [x] `assets/diybar/` (2 MB) removed
+- [x] `/lab/` is already `noindex,nofollow` and unlinked (the earlier note was wrong); still decide whether to keep it
 - [ ] The RSS feed is published but has no posts
-- [ ] Every page shares one link-preview image, and it is the old artwork
+- [ ] Every page shares one link-preview image (the reaction-diffusion artwork from before the cortex hero)
+
+Next to build (all picked up on 24 December, below)
+
+## Build-everything pass, 24 December 2026
+
+Done and live
+- [x] "Develop an infrared frame" on the infrared page (`_includes/develop-test.html`, `assets/js/develop.js`, `assets/css/develop.css`, `assets/ir/raw-frame.jpg`, `assets/ir/edited-frame.jpg`). The two halves of `sidebyside.jpg` are different frames (the walker moved), so a plain compare slider would have been misleading; the demo applies white balance, a red/blue swap and a grade to the raw frame, with a divider against the raw
+- [x] "See what a model hears" on the music thesis page (`_includes/hear-test.html`, `assets/js/hear.js`, `assets/css/hear.css`): live spectrogram, twelve pitch classes, loudness and brightness for a synthesized melody, chords, a beat, tapped notes or the microphone
+- [x] "Untangle overlapping networks" on the tensor page (`_includes/untangle-test.html`, `assets/js/untangle.js`, `assets/css/untangle.css`): a real canonical polyadic decomposition (alternating least squares) on a toy space x time x people scan, scored against the hidden answer
+- [x] Dive demo: the twelve original 2016 loops, cut to eight seamless bars each and encoded as AAC (1 MB in all, `assets/dive/sounds/`), load only when the visitor switches them on
+- [x] Web resume at `/resume` transcribed from the PDF, each line linked to its project page; the nav and home buttons open it, and it links to the PDF (`Resume.md`, `assets/css/resume.css`)
+- [x] Recorded OHBM talk embedded on the tensor page; nothing is requested from YouTube until the visitor clicks (`_includes/talk.html`)
+- [x] Inter is served from the site (`assets/fonts/`), so the only third party left is Spotify (and YouTube after a click)
+- [x] Shared demo controls in `assets/css/demo.css`
+- [x] Home and `/play/` list the new demos; the projects index tags every page that has one
+- [x] Second audit of the built site: every internal link and anchor resolves, no console errors on any page, no sideways scroll at phone width
+
+Not done, and why
+- [ ] 2009 versus 2010 dive comparison: the 2016 repo only has 2010 imagery (a survey mosaic and a geo-referenced one). Needs the 2009 mosaic and its annotations
+- [ ] Movie feature visualizer on the site: the sample data in its repo is one near-empty "music" track and word timings, and the original plays them beside a video clip whose rights are unclear. Needs a few good feature tracks and a clip that may be shown
+- [ ] `robertsonlab.com` (About page) did not answer from this machine on two audits; check it in a browser
+
+Needs Jeff
+- [ ] Listen to all of it: the dive (both voice sets), the music demo, the reverb demo. Nothing has been heard by a person, only measured
+- [ ] Try the demos on a real phone and in Safari and Firefox; the AAC recordings in particular have only been decoded in Chrome
+- [ ] Check the tensor demo's footnote: it says NASCAR computes the same kind of decomposition (canonical polyadic) at scale
+- [ ] Check the music demo's framing against the thesis: it shows common audio descriptions, not necessarily the ones the thesis used
+- [ ] The web resume repeats the PDF's wording, including "In review at eLife"; update both when that changes
 
 Next to build
-- [ ] Infrared page: drag-to-compare slider from `sidebyside.jpg` (visible versus infrared)
-- [ ] Dive demo: the original recorded loops, compressed to short clips; a 2009 versus 2010 comparison if the 2009 mosaic is available
-- [ ] Music thesis page: a live "what a model hears" view (spectrogram and pitch classes from a melody or the microphone)
-- [ ] Tensor page: a toy decomposition you can pull apart, and a stated finding
-- [ ] Movie feature visualizer brought onto the site instead of a link out
-- [ ] Resume as a web page as well as a PDF
+- [ ] "Decode the movie" for the encoding page (needs a small exported slice of results)
 - [ ] Per-page link-preview images
-- [ ] Self-hosted font (removes the only third-party request besides Spotify)
+- [ ] Share cards for demo results; a daily seed and a second inhibition type for the balance game
+- [ ] Publications page; a "Now" line; field notes on how the demos work
 - [ ] Generative art page from the IllustratorArt repo

@@ -37,6 +37,8 @@ An alternative is NASCAR—a stable, robust method for identifying brain network
 
 In this work we applied NASCAR to fMRI during naturalistic stimulation and at rest in a clinically rich dataset, linking resting-state and movie-driven components and relating temporal modes to stimulus features.
 
+{% include talk.html id="ytMdd_XGCN4" title="OHBM 2023 talk: brain networks via tensor decomposition" label="Watch the OHBM 2023 talk" %}
+
 {% include untangle-test.html %}
 
 ## Figures
