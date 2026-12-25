@@ -1581,6 +1581,14 @@ html.has-cortex body.is-home::after {
   pointer-events: none;
 }
 
+/* Between phone and desktop the copy runs almost to the edge, so the pool
+   must not reach past it and widen the page. */
+@media (max-width: 840px) {
+  .hero--cortex .hero-copy::before {
+    right: -1.25rem;
+  }
+}
+
 /* The name of a cell, shown while the pointer rests on it. */
 .cortex-tag {
   position: fixed;
@@ -2996,75 +3004,52 @@ html.radio-playing .nav-radio {
   }
 }
 
-/* ---- Version switch: this page in the 1.0, 2.0, and 3.0 sites ---- */
+/* ---- Version switch: this page in the Web 1.0, 2.0, and 3.0 sites ----
+   One quiet line in the footer, styled like the footer links around it. The
+   current version is brighter and has no underline; the other two are links. */
 
 .era-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.25rem;
-  border: 1px solid rgba(244, 240, 232, 0.09);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.035);
+  margin-left: -0.4rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1;
+  color: var(--text-muted);
 }
 
 .era-switch-label {
-  padding: 0 0.45rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
+  padding: 0 0.15rem 0 0.4rem;
 }
 
 .era-switch a {
   display: inline-flex;
-  min-width: 2.3rem;
+  min-width: 2rem;
   min-height: 2rem;
   align-items: center;
   justify-content: center;
-  padding: 0 0.5rem;
+  padding: 0 0.4rem;
   border-radius: 6px;
   color: var(--text-muted);
-  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 240, 232, 0.4);
+  text-underline-offset: 0.3em;
 }
 
 .era-switch a:hover {
-  background: rgba(255, 255, 255, 0.07);
   color: var(--text);
+  text-decoration-color: currentColor;
 }
 
 .era-switch a:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .era-switch a[aria-current="true"] {
-  background: var(--accent);
-  color: #06110c;
+  color: var(--text);
   font-weight: 700;
-}
-
-/* In the header the three numbers speak for themselves, and only where
-   there is room beside the nav. The footer copy is on every page. */
-.header-era {
-  display: none;
-  margin-left: auto;
-}
-
-.header-era .era-switch-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-@media (min-width: 900px) {
-  .header-era {
-    display: block;
-  }
+  text-decoration: none;
 }
 
 .footer-era {

@@ -17,7 +17,7 @@ scripts. Pages set era1, era2, and era3 in front matter. Project stubs
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<title>{% if w1_title %}{{ w1_title | strip_html | escape_once }} · {% endif %}{{ site.title | escape_once }} (1.0)</title>
+<title>{% if w1_title %}{{ w1_title | strip_html | escape_once }} · {% endif %}{{ site.title | escape_once }} (Web 1.0)</title>
 <meta name="description" content="{{ w1_desc | strip_html | strip_newlines | strip | escape_once }}">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="{{ page.era3 | default: '/' | absolute_url }}">
@@ -40,7 +40,7 @@ scripts. Pages set era1, era2, and era3 in front matter. Project stubs
 <hr>
 <footer>
 <p><small>{{ site.title | escape_once }} · {% unless w1_home %}<a href="{{ '/1.0/' | relative_url }}">Home</a> · {% endunless %}<a href="{{ '/1.0/resume/' | relative_url }}">Resume</a> · <a href="mailto:{{ site.email }}">Email</a></small></p>
-<p><small>Version 1.0 of this site is plain HTML and one stylesheet, with no scripts.</small></p>
+<p><small>The Web 1.0 version of this site is plain HTML and one stylesheet, with no scripts.</small></p>
 </footer>
 </body>
 </html>

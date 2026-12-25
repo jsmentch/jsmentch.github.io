@@ -612,25 +612,26 @@ summary:focus-visible {
   white-space: nowrap; }
 
 .era-switch-label {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-size: 14px;
   margin-right: 4px; }
 
 .era-switch a {
   display: inline-block;
   padding: 0 4px;
   margin-left: 4px;
-  font-weight: bold;
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: normal;
   text-decoration: none; }
 
 .era-switch a:hover {
   color: #DC3918;
   text-decoration: none; }
 
-/* The current version is underlined as well as colored. */
+/* The current version is bold and underlined as well as colored. */
 .era-switch a[aria-current] {
   color: #DC3918;
+  font-weight: bold;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px; }

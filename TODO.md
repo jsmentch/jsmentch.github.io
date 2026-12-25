@@ -208,7 +208,7 @@ Needs Jeff
 
 Done
 - [x] Audit fixes from the late 24 December pass are live (30+ defects in the demos, header, and radio; see the commit "Fix 30+ audited defects")
-- [x] Three versions of the site, switchable from every page ("1.0 2.0 3.0" in the header on desktop and in the footer everywhere):
+- [x] Three versions of the site, switchable from every page. The switch reads "Web 1.0 2.0 3.0". On 3.0 it is one quiet line in the footer only (it was taken out of the header so it does not confuse visitors); on 1.0 and 2.0 it is at the top, as the way back:
   - 3.0 is the current site, at the normal addresses
   - 2.0 (`/2.0/`, `_layouts/web2*.html`, `assets/css/web2.css`, `2.0/`) is the pre-2026 jekyll-swiss look: home, About, Resume, and a page per project. The theme's stylesheet is copied in with its MIT credit; no scripts, no third-party buttons
   - 1.0 (`/1.0/`, `_layouts/web1*.html`, `assets/css/web1.css`, `1.0/`) is plain HTML on black with one 5 KB stylesheet and no scripts: one home page (about, contact, publications, talks, projects), a resume page, and a page per project
@@ -218,6 +218,7 @@ Done
 
 Needs Jeff
 - [x] Pick the 1.0 look: Jeff chose the monospace one, now `web1.css`. The other two stay in the repo unlinked: `web1-a.css` (serif) and `web1-b.css` (Helvetica, red underlines). To switch, change the one stylesheet line in `_layouts/web1.html`
+- [ ] Education: add the master's from Harvard earned during the PhD. It is not in the site, the resume PDFs, or the dissertation; needs the degree (AM or SM), the field, and the month and year from Jeff
 - [ ] Switch captions: hovering a version shows a neutral line. Say if 3.0 should read "built with Claude"
 - [ ] 1.0 home shows the headshot in grayscale; remove the `<img>` line in `1.0/index.html` to drop it
 - [ ] 2.0 keeps the old Instagram icon (`social_username` in `_config.yml`) and the About page's linked period

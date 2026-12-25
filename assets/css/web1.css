@@ -49,6 +49,7 @@ body > header { display: flex; flex-wrap: wrap; gap: 0 2ch; margin-bottom: 3.2re
 body > header p, main > header p { margin: 0; }
 .era-switch { margin-left: auto; }
 .era-switch a { padding: .4rem .5ch; }
+.era-switch a:not(:hover):not([aria-current]) { color: inherit; }
 .era-switch [aria-current] { color: var(--hi); font-weight: 700; text-decoration: none; }
 .era-switch [aria-current]::before { content: "["; }
 .era-switch [aria-current]::after { content: "]"; }
