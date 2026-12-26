@@ -319,6 +319,8 @@
       francois: { wall: { tx: 46, ty: 22 }, cafe: { tx: 61, ty: 37 }, pingpong: { tx: 63, ty: 43 } },
       monk: { tx: 41, ty: 16 }, cook: { tx: 63, ty: 34 }, trader: { tx: 42, ty: 41 }, gardener: { tx: 31, ty: 29 },
       kid: { tx: 50, ty: 38 }, granny: { tx: 38, ty: 39 },
+      // the big dogs sit across two tiles: tx is the left one
+      gonpo: { tx: 45, ty: 26 }, braxton: { tx: 24, ty: 26 },
       courtyard: [{ tx: 39, ty: 18 }, { tx: 57, ty: 16 }],
       village: [{ tx: 45, ty: 38 }, { tx: 53, ty: 37 }, { tx: 65, ty: 38 }],
       garden: [{ tx: 42, ty: 28 }],
@@ -676,6 +678,14 @@
       t = getT(x, y);
       var key = baseKey(t, x, y);
       if (t === WALLFACE) key = y === 23 ? "structures/wall_face_top" : y === 25 ? "structures/wall_face_base" : "structures/wall_face";
+      if (t === CLIFF) {
+        // the rock pattern spans a 3x3 block of tiles: pick by column and by rows down from the lip, with a darker foot
+        var down = 0;
+        while (down < 2 && getT(x, y - down - 1) === CLIFF) down++;
+        var foot = getT(x, y + 1) !== CLIFF;
+        var ck = "terrain/cliff_" + (x % 3) + "_" + down + (foot && down ? "b" : "");
+        if (TB.has(ck)) key = ck;
+      }
       if (!TB.has(key)) { g.fillStyle = FALLBACK[t] || "#5fb04a"; g.fillRect(x * T, y * T, T, T); }
       else TB.spr(g, key, x * T, y * T, { tl: true });
     }
@@ -721,6 +731,12 @@
       if (t === WALLFACE && getT(x, y - 1) === WALLTOP && x !== 48) TB.spr(g, "structures/wall_crenel", x * T, y * T - 4, { tl: true });
       if (t !== WOOD && getT(x, y - 1) === WOOD) { g.fillStyle = "rgba(43,29,42,0.35)"; g.fillRect(x * T, y * T, T, 3); }
       if ((t === CLIFF || t === WALLFACE) && getT(x, y + 1) !== CLIFF && getT(x, y + 1) !== WALLFACE) { g.fillStyle = "rgba(43,29,42,0.28)"; g.fillRect(x * T, (y + 1) * T, T, 3); }
+      // the outer ends of a cliff get a dark edge, so a step in the rock reads as a corner
+      if (t === CLIFF) {
+        var lt = getT(x - 1, y), rt = getT(x + 1, y);
+        if (x > 0 && lt !== CLIFF && lt !== WALLFACE && TB.has("terrain/cliff_end_w")) TB.spr(g, "terrain/cliff_end_w", x * T, y * T, { tl: true });
+        if (x < W - 1 && rt !== CLIFF && rt !== WALLFACE && TB.has("terrain/cliff_end_e")) TB.spr(g, "terrain/cliff_end_e", x * T, y * T, { tl: true });
+      }
     }
     // the gate and its stair
     if (TB.has("structures/wall_stairs")) TB.spr(g, "structures/wall_stairs", 48 * T, 23 * T, { tl: true });

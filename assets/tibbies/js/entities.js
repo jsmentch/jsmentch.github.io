@@ -33,7 +33,13 @@
   }
 
   Dog.prototype.image = function () {
-    if (!this.img) this.img = TB.coatImage(this.coat, this.markings);
+    var crown = this.accessory === "crown";
+    if (!this.img || this.imgCrown !== crown) {
+      var mk = this.markings;
+      if (crown && !mk.crown) { mk = {}; for (var k in this.markings) mk[k] = this.markings[k]; mk.crown = true; }
+      this.img = TB.coatImage(this.coat, mk);
+      this.imgCrown = crown;
+    }
     return this.img;
   };
 
@@ -104,15 +110,11 @@
   };
 
   function drawAccessory(ctx, dog, sx, sy) {
-    // tiny worn things, drawn over the head when facing the camera
+    // tiny worn things, drawn over the head when facing the camera (the flower crown is painted into the sheet instead)
     if (dog.dir === "up") return;
     var a = dog.accessory;
     var hy = dog.state === "sit" ? sy - 17 : dog.state === "sleep" || dog.state === "sploot" ? sy - 9 : sy - 16;
-    if (a === "crown") {
-      ctx.fillStyle = "#f29ab0"; ctx.fillRect(sx - 4, hy, 2, 2); ctx.fillRect(sx + 2, hy, 2, 2);
-      ctx.fillStyle = "#f8d860"; ctx.fillRect(sx - 1, hy - 1, 2, 2);
-      ctx.fillStyle = "#3f8f45"; ctx.fillRect(sx - 2, hy + 1, 1, 1); ctx.fillRect(sx + 1, hy + 1, 1, 1);
-    } else if (a === "headphones") {
+    if (a === "headphones") {
       ctx.fillStyle = "#2b1d2a"; ctx.fillRect(sx - 5, hy, 10, 1); ctx.fillRect(sx - 7, hy + 1, 2, 5); ctx.fillRect(sx + 5, hy + 1, 2, 5);
       ctx.fillStyle = "#d24f40"; ctx.fillRect(sx - 7, hy + 2, 1, 3); ctx.fillRect(sx + 6, hy + 2, 1, 3);
     }
@@ -290,6 +292,54 @@
   };
   TB.Person = Person;
 
+  // ---------------------------------------------------------------- the big dogs
+  // The mastiffs who guard the valley. Friends, not tibbies: they stay at their posts, sitting up
+  // when they are on duty and lying down for the hours in def.naps, and they are glad to be greeted.
+  function Friend(def) {
+    this.id = def.id; this.name = def.name; this.key = def.key; this.voice = def.voice;
+    this.x = def.x; this.y = def.y; this.t = Math.random() * 3;
+    this.naps = def.naps || null;       // [from, to) in hours
+    this.person = true; this.friend = true;
+    this.reach = 36; this.tapW = 20; this.tapH = 38;   // twice the dog, twice the reach
+    this.wagT = 0; this.emote = null; this.emoteT = 0; this.zT = 2;
+  }
+  Friend.prototype.asleep = function () {
+    if (!this.naps || !TB.time) return false;
+    var h = TB.time.hour(), a = this.naps[0], b = this.naps[1];
+    return a <= b ? h >= a && h < b : h >= a || h < b;
+  };
+  Friend.prototype.say = function (key, secs) { this.emote = key; this.emoteT = secs || 2; };
+  Friend.prototype.greet = function () { this.wagT = 3; this.say("bubble_heart", 2); };
+  Friend.prototype.update = function (dt) {
+    this.t += dt;
+    if (this.wagT > 0) this.wagT -= dt;
+    if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+    if (this.asleep() && this.wagT <= 0) { this.zT -= dt; if (this.zT <= 0) { this.zT = 5 + Math.random() * 3; this.say("bubble_zzz", 2.4); } }
+  };
+  // which frame, and whether it is mirrored
+  Friend.prototype.frame = function () {
+    var k = "friends/" + this.key + "_", pl = TB.player;
+    this.flip = false;
+    if (this.wagT > 0) return k + "wag_" + (Math.floor(this.t * 7) % 2);
+    if (this.asleep()) return k + "lie_" + (Math.floor(this.t * 0.7) % 2);
+    // somebody small is coming up on one side: he looks, without getting up
+    if (pl && pl !== this) {
+      var dx = pl.x - this.x, dy = pl.y - this.y;
+      if (Math.abs(dx) > 18 && Math.abs(dx) < 70 && Math.abs(dy) < 44) { this.flip = dx > 0; return k + "look"; }
+    }
+    return k + "sit_" + (Math.floor(this.t * 1.1) % 2);
+  };
+  Friend.prototype.draw = function (ctx, cam) {
+    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y), key = this.frame(), f = TB.frame(key);
+    var hw = f ? Math.floor(f.w / 2) - 3 : 16;
+    ctx.fillStyle = "rgba(28,20,32,0.28)";
+    ctx.fillRect(sx - hw, sy - 1, hw * 2, 3);
+    ctx.fillRect(sx - hw + 3, sy + 2, hw * 2 - 6, 1);
+    TB.spr(ctx, key, sx, sy, { flip: this.flip });
+    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 12 : 0), sy - (f ? f.h : 38) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
+  };
+  TB.Friend = Friend;
+
   // ---------------------------------------------------------------- the trail the pack follows
   var trail = [];
   TB.trailReset = function (x, y) { trail.length = 0; for (var i = 0; i < 80; i++) trail.push({ x: x, y: y }); };
@@ -340,6 +390,12 @@
     return {
       name: dog.name, voice: dog.voice,
       portrait: function (ctx, x, y) { TB.drawPortrait(ctx, dog.coat, dog.markings, x, y, mood, dog.id === "francois" ? null : dog.age); },
+    };
+  };
+  TB.whoFriend = function (f) {
+    return {
+      name: f.name, voice: f.voice,
+      portrait: function (ctx, x, y) { TB.spr(ctx, "friends/" + f.key + "_portrait", x, y, { tl: true }); },
     };
   };
   TB.whoPerson = function (p) {

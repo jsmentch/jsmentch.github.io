@@ -383,7 +383,7 @@
   };
 
   // ---------------------------------------------------------------- menu
-  // cfg: {title, items: [{label, right, icon, desc, disabled, onPick, keep}], onCancel, width, sub, x, y, cancelLabel}
+  // cfg: {title, items: [{label, right, icon, desc, disabled, onPick, keep}], onCancel, width, sub, x, y, cancelLabel, descLines}
   TB.menu = function (cfg) {
     var m = {
       kind: "menu", sel: 0, scroll: 0, cfg: cfg,
@@ -417,7 +417,8 @@
         // a title too long for the panel (a confirm question on a phone) wraps instead of running off it
         var tl = cfg.title ? TB.wrap(cfg.title, w - 18 - (cfg.titleRight ? 64 : 0), "b") : [];
         var titleH = tl.length ? 4 + tl.length * 12 : 4;
-        var descH = cfg.desc === false ? 0 : 24;
+        var descLines = cfg.descLines || 2;
+        var descH = cfg.desc === false ? 0 : 4 + descLines * 10;
         var subH = cfg.sub ? 11 : 0;
         var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - descH - subH - 10) / rowH));
         if (cfg.maxRows) maxRows = Math.max(3, Math.min(maxRows, cfg.maxRows));
@@ -469,7 +470,7 @@
           ctx.fillRect(x + 8, dy - 2, w - 16, 1);
           if (d) {
             var dl = TB.wrap(typeof d === "function" ? d() : d, w - 18);
-            for (var k = 0; k < dl.length && k < 2; k++) TB.text(ctx, dl[k], x + 9, dy + 1 + k * 10, { color: TB.COL.inkSoft });
+            for (var k = 0; k < dl.length && k < descLines; k++) TB.text(ctx, dl[k], x + 9, dy + 1 + k * 10, { color: TB.COL.inkSoft });
           }
         }
       },

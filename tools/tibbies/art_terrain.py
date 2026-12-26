@@ -532,49 +532,97 @@ sh.add_img("pine_1", pine(1))
 # ---------------------------------------------------------------------------
 # CLIFF
 # ---------------------------------------------------------------------------
-CF0 = mix(C["s0"], C["d0"], 0.50)
-CF1 = mix(C["s1"], C["d1"], 0.50)
-CF2 = mix(C["s2"], C["d2"], 0.42)
-CF3 = mix(C["s3"], C["d3"], 0.42)
+# Cool grey rock, well away from the warm browns of the dirt paths, so a cliff
+# cannot be mistaken for a road.
+CF0 = mix(C["s0"], C["d0"], 0.18)
+CF1 = mix(C["s1"], C["d1"], 0.18)
+CF2 = mix(C["s2"], C["d2"], 0.18)
+CF3 = mix(C["s3"], C["d3"], 0.18)
 CF12 = mix(CF1, CF2, 0.5)
-
 CF23 = mix(CF2, CF3, 0.45)
+CF01 = mix(CF0, CF1, 0.45)
 
-# Fractured rock: a wrap-around Voronoi of a few big facets (Manhattan
-# distance gives clean 45-degree pixel edges). Each facet is flat, lit along
-# its top edge and shaded along its lower and right edges, so the wall reads
-# as craggy stone rather than masonry.
-CLIFF_SEEDS = [(12, 2), (5, 13), (9, 6), (5, 3), (14, 9)]
-CLIFF_TONES = [2, 0, 0, 1, 0]            # 0 mid, 1 lighter, 2 darker facet
+# Fractured rock. One wrap-around Voronoi of big uneven facets is laid over a
+# 3x3 block of tiles (Manhattan distance gives clean 45-degree pixel edges, and
+# weighting it makes the facets taller than wide, like a rock face). Each facet
+# is lit along its top and left and falls into a dark crack below and to the
+# right. Because the pattern only repeats every 48 pixels, it reads as craggy
+# stone, not as paving. The game picks the tile from (x % 3, rows down from the lip).
+CLIFF_N = 3
+CLIFF_PX = CLIFF_N * T
 
 
-def rock(seeds, tones, wy=0.8):
+def cliff_block(seed=11, count=24, wy=0.62):
+    rnd = random.Random(seed)
+    seeds = []
+    tries = 0
+    while len(seeds) < count and tries < 4000:
+        tries += 1
+        sx, sy = rnd.randrange(CLIFF_PX), rnd.randrange(CLIFF_PX)
+        ok = True
+        for (ox, oy, _, _) in seeds:
+            dx = min(abs(sx - ox), CLIFF_PX - abs(sx - ox))
+            dy = min(abs(sy - oy), CLIFF_PX - abs(sy - oy))
+            if dx + wy * dy < 7:
+                ok = False
+                break
+        if ok:
+            seeds.append((sx, sy, rnd.choice([0, 0, 0, 1, 1, 2]), rnd.uniform(-1.5, 1.5)))
+
     def cell(x, y):
         best, bi = 1e9, 0
-        for i_, (sx, sy) in enumerate(seeds):
-            dx = min(abs(x - sx), T - abs(x - sx))
-            dy = min(abs(y - sy), T - abs(y - sy))
-            d = dx + wy * dy + i_ * 1e-3
+        for i_, (sx, sy, _, wgt) in enumerate(seeds):
+            dx = min(abs(x - sx), CLIFF_PX - abs(x - sx))
+            dy = min(abs(y - sy), CLIFF_PX - abs(y - sy))
+            d = dx + wy * dy + wgt + i_ * 1e-3
             if d < best:
                 best, bi = d, i_
         return bi
 
-    g = [[cell(x, y) for x in range(T)] for y in range(T)]
-    img = blank(T, T)
-    face = {0: CF2, 1: mix(CF2, CF23, 0.55), 2: mix(CF2, CF12, 0.6)}
-    for y in range(T):
-        for x in range(T):
+    n = CLIFF_PX
+    g = [[cell(x, y) for x in range(n)] for y in range(n)]
+    img = blank(n, n)
+    face = {0: CF12, 1: mix(CF12, CF2, 0.7), 2: mix(CF1, CF12, 0.45)}
+    for y in range(n):
+        for x in range(n):
             me = g[y][x]
-            below, right = g[(y + 1) % T][x], g[y][(x + 1) % T]
-            above = g[(y - 1) % T][x]
-            c = face[tones[me]]
+            tone = seeds[me][2]
+            below, right = g[(y + 1) % n][x], g[y][(x + 1) % n]
+            above, left = g[(y - 1) % n][x], g[y][(x - 1) % n]
+            below2, right2 = g[(y + 2) % n][x], g[y][(x + 2) % n]
+            c = face[tone]
+            if right2 != me or below2 != me:
+                c = mix(CF1, CF12, 0.35) if tone != 1 else CF12      # the facet turns away from the light
+            if left != me:
+                c = CF2                                             # lit left edge
             if above != me:
-                c = mix(CF23, CF3, 0.5) if tones[me] == 1 else CF23
-            if right != me:
-                c = CF12
-            if below != me:
-                c = CF1 if (right != me or tones[me] == 2) else CF12
+                c = CF23 if tone != 2 else CF2                      # lit top edge
+            if right != me or below != me:
+                c = CF01 if (x + 2 * y) % 7 else CF0                # the crack
             img.putpixel((x, y), rgba(c))
+    return img
+
+
+CLIFF_BLOCK = cliff_block()
+
+
+def cliff_tile(col, row):
+    return CLIFF_BLOCK.crop((col * T, row * T, col * T + T, row * T + T))
+
+
+def cliff_foot(col, row):
+    """The bottom row of a cliff: the same rock, settling into shadow where it meets the ground."""
+    img = cliff_tile(col, row).copy()
+    px_ = img.load()
+    for y in range(6, T):
+        t = 0.14 if y < 10 else 0.3 if y < 13 else 0.5
+        for x in range(T):
+            if y < 10 and (x + y) % 2:
+                continue
+            px_[x, y] = rgba(mix("#%02x%02x%02x" % px_[x, y][:3], CF0, t))
+    hline(img, 0, 15, T, mix(CF0, C["outline"], 0.5))
+    for x, n in ((1, 2), (6, 3), (12, 2)):
+        hline(img, (x + 5 * col) % T, 14, n, mix(CF0, C["g0"], 0.6))
     return img
 
 
@@ -583,43 +631,42 @@ def cliff_top():
     # the rock's lit top edge along the bottom, grass hanging over it
     hline(img, 0, 15, T, CF3)
     hline(img, 0, 14, T, CF3)
-    hline(img, 0, 13, T, CF3)
+    hline(img, 0, 13, T, CF23)
     for x, n in ((1, 3), (8, 2), (12, 3)):
         hline(img, x, 15, n, CF23)
-    prof = [12, 12, 13, 12, 12, 12, 11, 12, 12, 13, 13, 12, 12, 12, 13, 12]
+    prof = [11, 11, 12, 11, 10, 11, 10, 11, 11, 12, 12, 11, 10, 11, 12, 11]
     for x in range(T):
-        for y in range(10, prof[x] + 1):
+        for y in range(8, prof[x] + 1):
             P(img, [(x, y)], G)
         P(img, [(x, prof[x])], C["g1"])
-        for y in range(prof[x] + 1, 14):
-            P(img, [(x, y)], mix(CF2, C["g0"], 0.45))   # shadow under the turf
+        P(img, [(x, prof[x] + 1)], C["g0"])                 # the dark underside of the turf
+        for y in range(prof[x] + 2, 13):
+            P(img, [(x, y)], mix(CF2, C["g0"], 0.45))       # shadow under the turf
     return img
 
 
-def cliff_base():
-    """Extra: the bottom row of a cliff, settling into shadow at the ground."""
-    img = sh.get("cliff_face").copy()
-    px_ = img.load()
-    order = [CF3, CF23, CF2, mix(CF2, CF12, 0.6), CF12, CF1, CF0]
-    darker = {rgba(a): rgba(b) for a, b in zip(order, order[1:] + [CF0])}
-    darker[rgba(CF3)] = rgba(CF2)
-    for y in range(11, 16):
-        for x in range(T):
-            steps = 0
-            if y >= 13:
-                steps = 1
-            elif (x + y) % 2 == 0 and y == 12:
-                steps = 1
-            if y == 15:
-                steps = 2
-            for _ in range(steps):
-                px_[x, y] = darker[px_[x, y]]
+def cliff_end(side):
+    """Overlay for the outer end of a cliff: a dark edge and a lit corner."""
+    img = blank(T, T)
+    x = 0 if side == "w" else T - 1
+    inner = 1 if side == "w" else T - 2
+    for y in range(T):
+        img.putpixel((x, y), rgba(mix(CF0, C["outline"], 0.4)))
+        img.putpixel((inner, y), rgba(CF2 if side == "w" else CF01))
     return img
 
 
-sh.add_img("cliff_face", rock(CLIFF_SEEDS, CLIFF_TONES))
+sh.add_img("cliff_face", cliff_tile(0, 0))
+for _r in range(CLIFF_N):
+    for _c in range(CLIFF_N):
+        sh.add_img("cliff_%d_%d" % (_c, _r), cliff_tile(_c, _r))
 sh.add_img("cliff_top", cliff_top())
-sh.add_img("cliff_base", cliff_base())
+sh.add_img("cliff_base", cliff_foot(0, 1))
+for _r in range(1, CLIFF_N):
+    for _c in range(CLIFF_N):
+        sh.add_img("cliff_%d_%db" % (_c, _r), cliff_foot(_c, _r))
+sh.add_img("cliff_end_w", cliff_end("w"))
+sh.add_img("cliff_end_e", cliff_end("e"))
 
 
 # ---------------------------------------------------------------------------
@@ -1002,6 +1049,8 @@ def cliff_scene(path, scale=5):
                 nm = rnd.choices([n for n, _ in fam], [wt for _, wt in fam])[0]
             else:
                 nm = r
+                if r in ("cliff_face", "cliff_base"):
+                    nm = "cliff_%d_%d%s" % (x % 3, y - 3, "b" if r == "cliff_base" else "")
             out.alpha_composite(sh.get(nm), (x * T, y * T))
     out.alpha_composite(sh.get("shade_0"), (2 * T, 0))
     out.alpha_composite(sh.get("shade_0"), (3 * T, 0))

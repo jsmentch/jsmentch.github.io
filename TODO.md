@@ -218,7 +218,7 @@ Done
 
 Needs Jeff
 - [x] Pick the 1.0 look: Jeff chose the monospace one, now `web1.css`. The other two stay in the repo unlinked: `web1-a.css` (serif) and `web1-b.css` (Helvetica, red underlines). To switch, change the one stylesheet line in `_layouts/web1.html`
-- [ ] Education: add the master's from Harvard earned during the PhD. It is not in the site, the resume PDFs, or the dissertation; needs the degree (AM or SM), the field, and the month and year from Jeff
+- [x] Education: added the Harvard MA in Speech and Hearing Bioscience and Technology, November 2025, to the resume and About text in all three versions. The resume PDF (`assets/jmentch_resume.pdf`) still lists only the PhD, the Dartmouth MA, and the BS
 - [ ] Switch captions: hovering a version shows a neutral line. Say if 3.0 should read "built with Claude"
 - [ ] 1.0 home shows the headshot in grayscale; remove the `<img>` line in `1.0/index.html` to drop it
 - [ ] 2.0 keeps the old Instagram icon (`social_username` in `_config.yml`) and the About page's linked period

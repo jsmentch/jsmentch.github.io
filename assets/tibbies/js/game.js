@@ -6,7 +6,7 @@
   var D = TB.data;
   var game = (TB.game = {});
 
-  TB.FRANCOIS = { id: "francois", name: "François", coat: "fox", markings: { mask: true, socks: true, bib: true, belly: true }, age: "elder", voice: 0.62 };
+  TB.FRANCOIS = { id: "francois", name: "François", coat: "fox", markings: { mask: true, socks: true, bib: true, belly: true, collar: "green" }, age: "elder", voice: 0.62 };
   TB.TOTAL = 20;
 
   // script lookup with a fallback so missing text never breaks a scene
@@ -58,6 +58,27 @@
   });
 
   // ---------------------------------------------------------------- roster helpers
+  // A tibbie who was given something to wear (roster "wears") has it on from the day they join.
+  game.syncWorn = function () {
+    var st = TB.state;
+    (D.roster || []).forEach(function (r) {
+      if (!r.wears) return;
+      var on = !!(st && st.pack && st.pack[r.id]);
+      if (!!r.markings[r.wears] === on) return;
+      r.markings[r.wears] = on;
+      var d = TB.play && TB.play.dogs && TB.play.dogs[r.id];
+      if (d) d.img = null;
+    });
+  };
+  // the player's markings, with the flower crown if they have it on
+  TB.playerMarkings = function () {
+    var st = TB.state, mk = st.markings || {};
+    if (!st.flags || st.flags.wearing !== "crown") return mk;
+    var out = {};
+    Object.keys(mk).forEach(function (k) { out[k] = mk[k]; });
+    out.crown = true;
+    return out;
+  };
   game.dogDef = function (id) { return id === "francois" ? TB.FRANCOIS : (D.rosterById || {})[id]; };
   game.inPack = function (id) { return !!TB.state.pack[id]; };
   game.hearts = function (id) { var p = TB.state.pack[id]; return p ? p.hearts || 1 : 0; };
@@ -112,6 +133,7 @@
     crownCheck();
     var before = TB.packSize();
     st.pack[def.id] = { hearts: 1, joined: Date.now(), n: before + 1 };
+    game.syncWorn();
     if (def.fact && st.facts.indexOf(def.id) < 0) st.facts.push(def.id);
     var n = TB.packSize();
     TB.sfx("join");
@@ -299,6 +321,47 @@
     }
   };
 
+  // ---------------------------------------------------------------- cave gear
+  function kit() {
+    var d = TB.state.delve;
+    if (!d.kit) d.kit = {};
+    if (!d.worn) d.worn = { toy: null, wear: null };
+    return d;
+  }
+  game.gearTier = function (id) { return D.gear[id] ? kit().kit[id] || 0 : 0; };
+  game.gearName = function (id, tier) { return D.gear[id].names[TB.clamp((tier || game.gearTier(id) || 1) - 1, 0, 2)]; };
+  game.gearWorn = function (slot) { var d = kit(), id = d.worn[slot]; return id && D.gear[id] && d.kit[id] ? id : null; };
+  // what the next make costs, or null when it is already the best there is
+  game.gearCost = function (id) {
+    var t = game.gearTier(id);
+    if (t >= 3) return null;
+    var c = D.gearCost[t];
+    return { b: TB.hasTalent("charmer") ? Math.round(c.b * 0.8) : c.b, m: c.m };
+  };
+  game.gearCanBuy = function (id) {
+    var c = game.gearCost(id);
+    return !!c && TB.state.biscuits >= c.b && TB.inv.count("moonstone") >= c.m;
+  };
+  game.gearBuy = function (id) {
+    var st = TB.state, d = kit(), c = game.gearCost(id), g = D.gear[id];
+    if (!c || !game.gearCanBuy(id)) { TB.sfx("nope"); return false; }
+    st.biscuits -= c.b;
+    if (c.m) TB.inv.take("moonstone", c.m);
+    d.kit[id] = game.gearTier(id) + 1;
+    if (!game.gearWorn(g.slot)) d.worn[g.slot] = id;
+    TB.sfx(d.kit[id] > 1 ? "levelup" : "coin");
+    TB.toast(game.gearName(id) + ". " + g.tiers[d.kit[id] - 1], g.icon, 5);
+    TB.store.write();
+    return true;
+  };
+  game.gearToggle = function (id) {
+    var d = kit(), g = D.gear[id];
+    if (!g || !d.kit[id]) return;
+    d.worn[g.slot] = d.worn[g.slot] === id ? null : id;
+    TB.sfx("select");
+    TB.store.write();
+  };
+
   // ---------------------------------------------------------------- shops
   game.price = function (id) {
     var p = D.items[id].buy;
@@ -346,7 +409,8 @@
     }
     if (shopId === "stall") {
       TB.menu({ title: shop.title, desc: false, width: 130, items: [
-        { label: "Buy", onPick: buyMenu }, { label: "Sell", onPick: sellMenu }, { label: "Never mind" },
+        { label: "Buy", onPick: buyMenu }, { label: "Sell", onPick: sellMenu },
+        { label: "Cave gear", onPick: function () { TB.screens.gear(true); } }, { label: "Never mind" },
       ] });
     } else buyMenu();
   };

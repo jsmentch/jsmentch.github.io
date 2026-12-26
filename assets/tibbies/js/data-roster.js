@@ -343,6 +343,7 @@
    "item": "flower_crown",
    "qty": 1
   },
+  "wears": "crown",
   "talent": "gardener",
   "power": "sunbeam",
   "powerName": "Wilting Glare",
@@ -1098,7 +1099,9 @@
    "I've been photographed again. From below. Not my best angle, but they will insist.",
    "That cloud has the look of a thunderstorm. I'd rather it didn't.",
    "Walks are good. Walks that end at a table are better.",
-   "From here you can see every road home. That's why we sit here."
+   "From here you can see every road home. That's why we sit here.",
+   "Gonpo has the gate and the night. I have the wall and the day. It is a sound arrangement.",
+   "Braxton keeps the mouth of the caves. Nothing has come up past him yet. I sleep better for it, and I do not say that about many."
   ],
   "idle_cafe": [
    "Outdoor dining. The only civilised kind. One eats, one watches the street.",
@@ -1362,7 +1365,71 @@
   "In the Dream Caves nobody gets hurt. Run out of courage and you wake up in bed.",
   "François takes lunch on the café terrace at noon. A green bean is always welcome.",
   "Tibbies kept watch from the monastery walls and barked to alert the mastiffs below."
- ]
+ ],
+ "friends": {
+  "gonpo": {
+   "meet": [
+    "Gonpo. I have the gate.",
+    "You are small. So was every lookout who ever sat on that wall. Go on through."
+   ],
+   "day": [
+    "Nothing came up the road today. I checked all of it.",
+    "The little ones watch from the wall. I listen from the ground. Between us it is covered.",
+    "I bark once. People find that it is enough.",
+    "The collar is yak wool. The monk made it. It itches, and I would not be without it.",
+    "A balloon went over this morning. François saw to it. I let him. It is good for him.",
+    "Visitors wipe their paws. I do not ask twice. I have never had to."
+   ],
+   "night": [
+    "Night is my shift. Sleep. I have it.",
+    "There is a fox out by the river. It has seen me and thought again.",
+    "The lanterns are for you. I do not need them.",
+    "Listen. Nothing. That is what I am here for."
+   ],
+   "pack": [
+    "The wall is filling up. I counted from down here. It is a proper wall again."
+   ],
+   "all_home": [
+    "All of them home. I can hear every one of them breathing from here. That is a good night's work."
+   ],
+   "asleep": [
+    "Gonpo is asleep in the sun with one ear up. He was awake all night so that nobody else had to be.",
+    "Gonpo is dozing at his post. The ear nearest you turns, decides you are family, and turns back."
+   ]
+  },
+  "braxton": {
+   "meet": [
+    "Braxton. I mind the cave.",
+    "Things come up those stairs now and then. They see me and go back down. Nobody has to raise their voice."
+   ],
+   "before": [
+    "It is dark down there and you are small. Take friends. I will be here when you come up.",
+    "When you are ready, not before. The cave is not going anywhere. Neither am I."
+   ],
+   "after": [
+    "You went down, and you came back. That is the whole of bravery. Well done.",
+    "I heard you barking under there. It sounded as though it was going well.",
+    "Nothing followed you up. I looked. Go and rest."
+   ],
+   "day": [
+    "I am large so that others do not have to be.",
+    "Sit by me if you like. There is room. There is always room.",
+    "Nothing has come up today. I would have noticed.",
+    "The lookout on the wall and I have an understanding. He watches the sky. I watch the stairs.",
+    "It is a good spot, this. Sun in the morning, and everybody I look after goes past it."
+   ],
+   "jampa": [
+    "The one you brought up sat with me for a while afterwards. He is all right. So are you."
+   ],
+   "deep": [
+    "All the way to the bottom, I hear. I kept the door for you. It was an honour."
+   ],
+   "asleep": [
+    "Braxton is asleep with his chin on his paws, between the cave and everybody else. One eye opens, sees that it is you, and closes again.",
+    "Braxton is asleep beside the way down. Even asleep he is in exactly the right place."
+   ]
+  }
+ }
 };
   D.rosterById = {};
   D.roster.forEach(function (d) { D.rosterById[d.id] = d; });

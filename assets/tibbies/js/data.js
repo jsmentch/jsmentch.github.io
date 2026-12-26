@@ -59,15 +59,114 @@
     return m;
   };
 
+  // ---------------------------------------------------------------- things a dog wears
+  // A collar and a flower crown are painted straight onto the dog's own sheet, so they follow the
+  // head through every pose. Where they go is read off the role colours of each frame: the crown
+  // sits along the top of the skull, the collar on the fur just under the outline of the head.
+  var OUTLINE = "#2b1d2a";
+  var COLLARS = { green: ["#4db257", "#2f7d3d"], red: ["#d24f40", "#9a3028"], blue: ["#4a8fd0", "#2f5f9a"] };
+  var TAG = "#f8d860";
+  var CROWN = { P: ["#f6a8bc", "#e0708e"], Y: ["#fbe27a", "#e9b93c"], g: ["#4a9f4c", "#4a9f4c"] };
+  var roleData = null;
+  function rgbKey(hex) { return parseInt(hex.slice(1), 16); }
+  function wornPixels() {
+    if (roleData) return roleData;
+    var sh = TB.sheets.tibbie, c = document.createElement("canvas");
+    c.width = sh.img.width; c.height = sh.img.height;
+    var x = c.getContext("2d");
+    x.drawImage(sh.img, 0, 0);
+    var d;
+    try { d = x.getImageData(0, 0, c.width, c.height).data; } catch (e) { return null; }
+    // 1 outline, 2 skull, 3 rest of the head, 4 body fur, 0 anything else
+    var cls = {}, n = c.width * c.height, map = new Uint8Array(n), i;
+    cls[rgbKey(OUTLINE)] = 1;
+    ["H", "I", "J"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 2; });
+    ["E", "F", "M", "N", "n"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 3; });
+    cls[rgbKey("#1f1418")] = 3; cls[rgbKey("#fffdf8")] = 3; cls[rgbKey("#f08a9a")] = 3; // eye, its glint, tongue
+    ["A", "B", "D", "W", "X"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 4; });
+    var shade = {};
+    ["B", "D", "X"].forEach(function (r) { shade[rgbKey(ROLE[r])] = 1; });
+    var dark = new Uint8Array(n);
+    for (i = 0; i < n; i++) {
+      if (!d[i * 4 + 3]) continue;
+      var k = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2];
+      map[i] = cls[k] || 0;
+      if (shade[k]) dark[i] = 1;
+    }
+    roleData = { map: map, dark: dark, w: c.width, h: c.height };
+    return roleData;
+  }
+
+  function paintWorn(canvas, mk) {
+    var rd = wornPixels(), sh = TB.sheets.tibbie;
+    if (!rd || !canvas.getContext) return;
+    var g = canvas.getContext("2d"), W = rd.w, map = rd.map;
+    function at(x, y, f) { return x < f.x || y < f.y || x >= f.x + f.w || y >= f.y + f.h ? 0 : map[y * W + x]; }
+    function dot(x, y, color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+    Object.keys(sh.frames).forEach(function (name) {
+      var f = sh.frames[name], big = f.w >= 32, x, y, i;
+      if (mk.collar) {
+        var col = COLLARS[mk.collar] || COLLARS.green, run = null, best = null, hits = [];
+        for (y = f.y + 2; y < f.y + f.h; y++) {
+          run = null;
+          for (x = f.x; x <= f.x + f.w; x++) {
+            var up2 = at(x, y - 2, f), on = at(x, y, f) === 4 && at(x, y - 1, f) === 1 && (up2 === 2 || up2 === 3 || (up2 === 1 && at(x, y - 3, f) >= 2 && at(x, y - 3, f) <= 3));
+            if (on) {
+              hits.push(x, y);
+              if (!run) run = { x: x, y: y, n: 0 };
+              run.n++;
+            } else if (run) { if (!best || run.n > best.n) best = run; run = null; }
+          }
+        }
+        if (big && best) {
+          // a portrait: one straight band across the neck, under the chin, from ear to ear
+          var a = best.x, b = best.x + best.n - 1;
+          while (at(a - 1, best.y, f) === 4) a--;
+          while (at(b + 1, best.y, f) === 4) b++;
+          for (x = a; x <= b; x++) { dot(x, best.y, col[0]); if (at(x, best.y + 1, f) === 4) dot(x, best.y + 1, col[1]); }
+        } else {
+          for (i = 0; i < hits.length; i += 2) dot(hits[i], hits[i + 1], col[rd.dark[hits[i + 1] * W + hits[i]] ? 1 : 0]);
+        }
+        // a little gold tag hangs from the middle of a collar seen from the front
+        if (best && best.n >= 6) {
+          var tx = best.x + (best.n >> 1) - 1, ty = best.y + (big ? 2 : 1);
+          for (x = tx; x < tx + 2; x++) for (y = ty; y < ty + (big ? 2 : 1); y++) if (at(x, y, f) === 4) dot(x, y, TAG);
+        }
+      }
+      if (mk.crown) {
+        var top = -1, cols = [], x0 = -1, x1 = -1;
+        for (y = f.y; y < f.y + f.h && top < 0; y++) for (x = f.x; x < f.x + f.w; x++) if (map[y * W + x] === 2) { top = y; break; }
+        if (top < 0) return;
+        var reach = big ? 2 : 1;
+        for (x = f.x; x < f.x + f.w; x++) {
+          var yc = -1;
+          for (y = top; y <= top + reach; y++) if (map[y * W + x] === 2) { yc = y; break; }
+          cols.push(yc);
+          if (yc >= 0) { if (x0 < 0) x0 = x; x1 = x; }
+        }
+        var cx = (x0 + x1) / 2, PAT = ["Y", "g", "P", "P", "g", "Y", "g", "P"];
+        for (x = x0; x <= x1; x++) {
+          var yy = cols[x - f.x];
+          if (yy < 0) continue;
+          var k = Math.floor(Math.abs(x - cx) / (big ? 2 : 1)), kind = PAT[Math.min(k, PAT.length - 1)], c2 = CROWN[kind];
+          if (big) dot(x, yy, c2[1]);
+          dot(x, yy - 1, kind === "g" ? c2[0] : c2[big ? 0 : 1]);
+          if (kind !== "g") { dot(x, yy - 2, c2[0]); if (big) dot(x, yy - 3, c2[0]); }
+        }
+      }
+    });
+  }
+
   var coatSheets = {};
   // The tibbie sheet recoloured for a coat. Returns an image usable as opts.img in TB.spr.
   TB.coatImage = function (coatId, markings) {
     var mk = markings || {};
-    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "");
     if (coatSheets[k]) return coatSheets[k];
     var sh = TB.sheets.tibbie;
     if (!sh) return null;
     coatSheets[k] = TB.recolorImage(sh.img, D.coatMapping(coatId, mk));
+    if (mk.crown || mk.collar) paintWorn(coatSheets[k], mk);
     return coatSheets[k];
   };
 
@@ -121,8 +220,50 @@
     sunglasses: it("Sunglasses", "Very cool. Very dignified.", "gear", 45, 0),
     snowflake: it("Snowflake", "It has not melted, somehow.", "find", 0, 6),
     star: it("Fallen star", "Still warm. Found deep down.", "find", 0, 40),
+    moonstone: it("Moonstone", "Cool to the paw. The trader works these into cave gear.", "find", 0, 0),
     letter: it("Old letter", "The ink has run, but it ends with a paw print.", "find", 0, 10),
   };
+  // ---------------------------------------------------------------- cave gear
+  // Things to take down into the Dream Caves. One is carried (it gives a power of its own) and one is
+  // worn (it looks after you). Each comes in three makes: the trader sells the first and works
+  // moonstones from the caves into the next two. `tiers` is what each make does.
+  D.gear = {
+    ball: {
+      slot: "toy", icon: "items/tennis_ball", power: "Fetch",
+      names: ["Old tennis ball", "Bouncy tennis ball", "Golden tennis ball"],
+      tiers: ["Flies at the nearest Jitter, then bounces on to 2 more.", "Flies at the nearest Jitter, then bounces on to 4 more. Lands harder.", "Flies at the nearest Jitter, then bounces on to 7 more. Lands hardest."],
+    },
+    squeak: {
+      slot: "toy", icon: "items/squeaky_toy", power: "Squeak",
+      names: ["Squeaky toy", "Loud squeaky toy", "Legendary squeaky toy"],
+      tiers: ["A squeak every 8 seconds. Jitters nearby freeze, startled.", "A squeak every 7 seconds. It carries further and Jitters stay frozen longer.", "A squeak every 6 seconds. It carries furthest and Jitters stay frozen longest."],
+    },
+    lamp: {
+      slot: "toy", icon: "items/lantern", power: "Lamplight",
+      names: ["Butter lamp", "Bright butter lamp", "Everlasting butter lamp"],
+      tiers: ["A small circle of warm light. Jitters inside it slow down and fade.", "A wider circle of warm light. Jitters inside it slow down and fade faster.", "The widest circle of warm light. Jitters inside it slow down and fade fastest."],
+    },
+    coat: {
+      slot: "wear", icon: "items/wool_coat",
+      names: ["Wool coat", "Yak-wool coat", "Snow lion coat"],
+      tiers: ["The first bump on every floor costs no courage.", "The first 2 bumps on every floor cost no courage.", "The first 3 bumps on every floor cost no courage."],
+    },
+    khata: {
+      slot: "wear", icon: "items/khata",
+      names: ["Lucky khata", "Blessed khata", "Golden khata"],
+      tiers: ["Once a dream, when your courage runs out, you get back up with 2 hearts.", "Once a dream, when your courage runs out, you get back up with 3 hearts.", "Once a dream, when your courage runs out, you get back up with every heart."],
+    },
+    pouch: {
+      slot: "wear", icon: "items/bean_pouch",
+      names: ["Bean pouch", "Big bean pouch", "Bottomless bean pouch"],
+      tiers: ["A green bean for every 45 Jitters shooed: half a heart back.", "A green bean for every 32 Jitters shooed: half a heart back.", "A green bean for every 22 Jitters shooed: half a heart back."],
+    },
+  };
+  D.gearIds = Object.keys(D.gear);
+  D.gearSlots = { toy: "Carried", wear: "Worn" };
+  // what each make costs: biscuits and moonstones
+  D.gearCost = [{ b: 50, m: 0 }, { b: 150, m: 2 }, { b: 400, m: 5 }];
+
   D.itemIcon = function (id) {
     if (id === "dog_bed") return "items/cushion";
     if (id === "rug") return "items/blanket";

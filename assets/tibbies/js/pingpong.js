@@ -605,7 +605,7 @@
     var P = G.P, x = Math.round(L.cx + P.x * L.half), y = L.pFeet, key, z = 0;
     var over = G.phase === "over", won = G.score.p > G.score.f;
     var st = TB.state || {};
-    var img = TB.coatImage(st.coat || "cream", st.markings);
+    var img = TB.coatImage(st.coat || "cream", TB.playerMarkings ? TB.playerMarkings() : st.markings);
     if (over && won) {
       // turn round and take a bow
       key = firstKey(["tibbie/happy_" + (Math.floor(G.clock * 6) % 2)], "");

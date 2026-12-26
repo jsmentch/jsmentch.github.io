@@ -773,6 +773,138 @@ for x in range(2, 14):                  # keep them attached to the bag
         mb1.putpixel((x, 7), _top.getpixel((x, 6)))
 sh.add_img("mailbag_1", mb1)
 
+# --- more Jitters: the fly, the skateboard, the umbrella, the hair dryer ------------
+# a bottle fly: circles just out of reach, then darts in
+FLY = dict(EYE, G="#3f9a78", g="#8fe0b4", R=C["r3"], w="#8fa6bd", X="#e8f4fa")
+G("fly_0", """
+.ww......ww.
+wXXw....wXXw
+wXXXw..wXXXw
+.wXXXwwXXXw.
+..woooooow..
+..oGGGGGGo..
+.oGRRGGRRGo.
+.oGReGGReGo.
+.oGGGGGGGGo.
+..oGgGGgGo..
+...oooooo...
+............
+""", FLY, 12, 12)
+G("fly_1", """
+............
+............
+.www....www.
+wXXXw..wXXXw
+wXXXwoowXXXw
+.wwoGGGGoww.
+.oGRRGGRRGo.
+.oGReGGReGo.
+.oGGGGGGGGo.
+..oGgGGgGo..
+...oooooo...
+............
+""", FLY, 12, 12)
+
+# a skateboard: never walks, only rolls, in long straight runs
+SK = dict(EYE, R="#2fa7a0", H="#7fe0d2", D="#1c6f72", K="#f2c040", k="#fff0b0", Y=C["y3"])
+G("skate_0", """
+................
+................
+................
+oo............oo
+oRo..........oRo
+.oHHHHHHHHHHHHo.
+.oRWeRYYYYReWRo.
+.oRWeRRRRRReWRo.
+.oDDDDDDDDDDDDo.
+..oooooooooooo..
+..oKo......oKo..
+.oKkKo....oKkKo.
+.oKKKo....oKKKo.
+..ooo......ooo..
+""", SK, 16, 14)
+G("skate_1", """
+................
+................
+................
+oo............oo
+oRo..........oRo
+.oHHHHHHHHHHHHo.
+.oRWeRYYYYReWRo.
+.oRWeRRRRRReWRo.
+.oDDDDDDDDDDDDo.
+..oooooooooooo..
+..oKo......oKo..
+.oKKKo....oKKKo.
+.oKkKo....oKkKo.
+..ooo......ooo..
+""", SK, 16, 14)
+
+# an umbrella: furled it walks; near the pack it snaps open and is hard to shoo
+UM = dict(EYE, P=C["r3"], p=C["r2"], L=C["r4"], Y=C["y3"])
+um_shut = G("umbrella_0", """
+.....oo.....
+....oPPo....
+....oLPo....
+...oLPPpo...
+...oLPPpo...
+..oPWePWeo..
+..oPWePWeo..
+..oLPPPPpo..
+..oPPooPpo..
+...oPPPpo...
+....oYYo....
+.....oo.....
+.....oo.....
+.....oo.oo..
+.....ooooo..
+......ooo...
+""", UM, 12, 16)
+sh.add_img("umbrella_1", rows_shift(um_shut, 0, 9, 1))
+um_open = G("umbrella_open_0", """
+.......oo.......
+....oooPPooo....
+..ooLLPPPPPPoo..
+.oLLPpPPPPpPPPo.
+oLPPWePPPPWePPpo
+oLPPWePPPPWePPpo
+oPPPPPPooPPPPPpo
+oPPpPPPPPPPPpPpo
+ooPoooPPPPoooPoo
+.o.o..oYYo..o.o.
+.......oo.......
+.......oo.......
+.......oo.......
+.......oo.oo....
+.......ooooo....
+........ooo.....
+""", UM, 16, 16)
+um_open1 = um_open.copy()
+for (x, y) in ((1, 9), (3, 9), (12, 9), (14, 9)):
+    um_open1.putpixel((x, y), (0, 0, 0, 0))
+sh.add_img("umbrella_open_1", um_open1)
+
+# a hair dryer: keeps its distance and blows the pack about
+HD = dict(EYE, T="#e07aa8", t="#f6b4d0", D="#a8487a", K="#2b2540", w=C["white"])
+HD_ROWS = """
+....................
+..oooooo............
+.otTTTTTo...........
+otTTTTTTToooooo.....
+oTWeTWeTTTTTTKKo%s
+oTWeTWeTTTTTTKKo%s
+oTTTooTTToooooo.%s
+.oTTTTTTo...........
+..oTTTToo...........
+...oTTTo............
+...oTtTo............
+...oTtTo............
+...oDDDo............
+....ooo.............
+"""
+G("hairdryer_0", HD_ROWS % ("....", "....", "...."), HD, 20, 14)
+G("hairdryer_1", HD_ROWS % (".ww.", "...w", ".ww."), HD, 20, 14)
+
 
 # ---------------------------------------------------------------------------
 # bosses
@@ -1504,6 +1636,8 @@ def _req():
     for base, size in (("mini_balloon", (16, 24)), ("cracker", (16, 16)), ("spark", (12, 12)),
                        ("vacuum", (24, 24)), ("cloud", (24, 16)), ("squirrel", (16, 16)),
                        ("bathdrop", (12, 16)), ("doorbell", (16, 16)), ("mailbag", (16, 24)),
+                       ("fly", (12, 12)), ("skate", (16, 14)), ("umbrella", (12, 16)), ("umbrella_open", (16, 16)),
+                       ("hairdryer", (20, 14)),
                        ("boss_balloon", (64, 80)), ("boss_vacuum", (48, 48)), ("boss_storm", (64, 40)),
                        ("howl_note", (8, 8)), ("snow_puff", (16, 16)), ("shield", (28, 28)),
                        ("courage", (8, 8))):
@@ -1543,7 +1677,8 @@ def previews():
     cave_bg = K["k2"]
     sh.preview(scale=4, bg=cave_bg)
     en = [n for n in sh.names() if n.split("_")[0] in
-          ("mini", "cracker", "spark", "vacuum", "cloud", "squirrel", "bathdrop", "doorbell", "mailbag")]
+          ("mini", "cracker", "spark", "vacuum", "cloud", "squirrel", "bathdrop", "doorbell", "mailbag",
+           "fly", "skate", "umbrella", "hairdryer")]
     sh.preview(names=en, path=os.path.join(PV, "enemies.png"), scale=8, bg=cave_bg, cols=6)
     props = ["stairs_down", "chest", "chest_open", "crystal_0", "crystal_1", "stalagmite", "torch_0", "torch_1"]
     sh.preview(names=props, path=os.path.join(PV, "props.png"), scale=8, bg=cave_bg)

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var TB = window.TB;
-  var SHEETS = ["tibbie", "terrain", "nature", "structures", "items", "ui", "font", "chars", "delve", "delve2"];
+  var SHEETS = ["tibbie", "terrain", "nature", "structures", "items", "ui", "font", "chars", "friends", "delve", "delve2"];
 
   var canvas = document.getElementById("tb-canvas");
   var loading = document.getElementById("tb-loading");

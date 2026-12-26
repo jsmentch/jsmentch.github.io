@@ -8,7 +8,7 @@
   var S = game.S;
 
   var play = (TB.play = {
-    cam: { x: 0, y: 0 }, time: 0, fx: [], balloons: [], dogs: {}, people: [], digSpots: [], revealT: 0,
+    cam: { x: 0, y: 0 }, time: 0, fx: [], balloons: [], dogs: {}, people: [], friends: {}, digSpots: [], revealT: 0,
     hudPulse: 0, banner: null, target: null, started: false, saveT: 0, roleT: 0, balloonT: 40, bumpT: 0,
     cutscene: false, gathering: false, fade: 0, fadeDir: 0, fadeCb: null, sniff: null, weather: null,
   });
@@ -16,13 +16,20 @@
   function one(a) { return Array.isArray(a) ? TB.pick(a) : a; }
   function thought(key, fallback) { return one(S("thoughts." + key, fallback)); }
 
+  // The mastiffs. Gonpo has the gate and takes the night; he dozes through the middle of the day.
+  // Braxton minds the mouth of the Dream Caves and sleeps, lightly, at night.
+  var FRIENDS = [
+    { id: "gonpo", name: "Gonpo", voice: 0.42, naps: [11, 15] },
+    { id: "braxton", name: "Braxton", voice: 0.38, naps: [21.5, 5.5] },
+  ];
+
   // ---------------------------------------------------------------- setup
   play.enter = function () {
     var st = TB.state;
     if (!world.ground) { world.build(); world.renderGround(); }
     seasonal();
     gateFront();
-    play.fx = []; play.balloons = []; play.dogs = {}; play.people = []; play.started = false;
+    play.fx = []; play.balloons = []; play.dogs = {}; play.people = []; play.friends = {}; play.started = false;
     play.cutscene = false; play.gathering = false; play.time = 0;
     // nothing from the last visit (or the last game) carries over: no storm in progress, no fade, no stale timers
     play.fright = null; play.forceFright = null; play.holes = []; play.sniff = null; play.banner = null; play.target = null;
@@ -30,6 +37,8 @@
     play.saveT = 0; play.roleT = 0; play.bumpT = 0; play.hudPulse = 0;
     if (!francoisWalking()) play.walkZones = null;
     TB.actors = [];
+
+    game.syncWorn();
 
     // the player
     var sp = world.spots.player;
@@ -78,6 +87,17 @@
       world.setSolid(s.tx, s.ty, true);
       play.people.push(person);
       TB.actors.push(person);
+    });
+
+    // the big dogs: two tiles wide, and nobody walks through them
+    FRIENDS.forEach(function (f) {
+      var s = world.spots[f.id];
+      if (!s || !TB.has("friends/" + f.id + "_sit_0")) return;
+      var friend = new TB.Friend({ id: f.id, name: f.name, key: f.id, voice: f.voice, naps: f.naps, x: (s.tx + 1) * T, y: s.ty * T + 13 });
+      world.setSolid(s.tx, s.ty, true); world.setSolid(s.tx + 1, s.ty, true);
+      play.friends[f.id] = friend;
+      play.people.push(friend);
+      TB.actors.push(friend);
     });
 
     // decorations saved from earlier (clear the last visit's first: their objects, solid tiles, lights and acts)
@@ -634,6 +654,40 @@
     TB.say([one(pool)], { who: TB.whoDog(dog, "happy") });
   }
 
+  // a big dog says what suits the hour and how things stand: first hello, asleep, news of the pack or the caves, then small talk
+  function talkFriend(f) {
+    var st = TB.state, who = TB.whoFriend(f), L = S("friends." + f.id, null) || {}, lines;
+    var seen = st.flags["friend_" + f.id] || 0;
+    function said(flag) { if (st.flags[flag]) return true; st.flags[flag] = 1; return false; }
+    // small talk never says the same thing twice running
+    function fresh(pool) {
+      if (!Array.isArray(pool) || pool.length < 2) return one(pool);
+      var l = one(pool.filter(function (x) { return x !== f.lastLine; }));
+      f.lastLine = l;
+      return l;
+    }
+    if (f.asleep()) {
+      TB.say([one(L.asleep || [f.name + " is asleep."])]);
+      f.say("bubble_zzz", 2.4);
+      return;
+    }
+    if (!seen) lines = (L.meet || ["Hello, little one."]).slice();
+    else if (f.id === "gonpo") {
+      if (st.seenEnding && !said("gonpo_all")) lines = [one(L.all_home)];
+      else if (TB.packSize() >= 10 && !said("gonpo_ten")) lines = [one(L.pack)];
+      else lines = [fresh(TB.time.isNight() ? L.night : L.day)];
+    } else {
+      if (st.delve.best >= 20 && !said("braxton_deep")) lines = [one(L.deep)];
+      else if (st.pack.jampa && !said("braxton_jampa")) lines = [one(L.jampa)];
+      else if (!st.delve.runs) lines = [fresh(Math.random() < 0.6 ? L.before : L.day)];
+      else lines = [fresh(Math.random() < 0.4 ? L.after : L.day)];
+    }
+    st.flags["friend_" + f.id] = seen + 1;
+    lines = (lines || []).filter(function (l) { return !!l; });
+    if (!lines.length) lines = ["..."];
+    TB.say(lines, { who: who, onDone: function () { f.greet(); TB.sfx("heart"); } });
+  }
+
   function talkPerson(p) {
     var st = TB.state, who = TB.whoPerson(p), lines = S("humans." + p.id, null);
     if (p.id === "cook") {
@@ -755,7 +809,7 @@
     if (!target) return;
     if (TB.player.state === "sit" || TB.player.state === "sploot") TB.player.setState("idle");
     if (target.kind === "dog") talkDog(target.ref);
-    else if (target.kind === "person") talkPerson(target.ref);
+    else if (target.kind === "person") { if (target.ref.friend) talkFriend(target.ref); else talkPerson(target.ref); }
     else if (target.kind === "dig") startDig(target.ref);
     else if (target.kind === "act") doAct(target.ref);
   };
@@ -775,10 +829,10 @@
       var a = TB.actors[i];
       if (a === pl || a.hidden) continue;
       var d = TB.dist(pl.x, pl.y, a.x, a.y);
-      if (d >= 26) continue; // 26, not 24: from a diagonal tile a person is 24.1 away, and that is where a tap walks you
+      if (d >= (a.reach || 26)) continue; // 26, not 24: from a diagonal tile a person is 24.1 away, and that is where a tap walks you
       // the dog you are facing wins; the pack trotting at your heels only counts when nothing else is near
       var sc = d - ((a.x - pl.x) * fx + (a.y - pl.y) * fy > d * 0.6 ? 7 : 0) + (a.mode === "follow" ? 60 : 0);
-      if (sc < bs) { bs = sc; best = { kind: a.person ? "person" : "dog", ref: a, x: a.x, y: a.y - 20, label: a.person ? "Talk to " + a.name.replace(/^The /, "the ") : a.wild ? (TB.state.met[a.id] ? "Talk to " + a.name : "Say hello") : a.id === "francois" ? "Talk to François" : "Nuzzle " + a.name }; }
+      if (sc < bs) { bs = sc; best = { kind: a.person ? "person" : "dog", ref: a, x: a.x, y: a.y - (a.friend ? 40 : 20), label: a.friend ? "Greet " + a.name : a.person ? "Talk to " + a.name.replace(/^The /, "the ") : a.wild ? (TB.state.met[a.id] ? "Talk to " + a.name : "Say hello") : a.id === "francois" ? "Talk to François" : "Nuzzle " + a.name }; }
     }
     if (best && best.ref.mode !== "follow") return best;
     var other = findThing();
@@ -968,7 +1022,7 @@
     for (i = 0; i < TB.actors.length; i++) {
       var a = TB.actors[i];
       if (a === pl || a.hidden) continue;
-      if (Math.abs(wx - a.x) < 10 && wy > a.y - 24 && wy < a.y + 4) { walkTo(Math.floor(a.x / T), Math.floor((a.y - 3) / T), { ref: a }); return; }
+      if (Math.abs(wx - a.x) < (a.tapW || 10) && wy > a.y - (a.tapH || 24) && wy < a.y + 4) { walkTo(Math.floor(a.x / T), Math.floor((a.y - 3) / T), { ref: a }); return; }
     }
     var tx = Math.floor(wx / T), ty = Math.floor(wy / T);
     if (pl.state === "sit" || pl.state === "sploot") pl.setState("idle");

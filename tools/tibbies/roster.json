@@ -286,6 +286,7 @@
     "zone": "meadow",
     "when": "any",
     "want": {"type": "item", "item": "flower_crown", "qty": 1},
+    "wears": "crown",
     "talent": "gardener",
     "power": "sunbeam",
     "powerName": "Wilting Glare",

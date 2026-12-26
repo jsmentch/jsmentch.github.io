@@ -49,7 +49,8 @@
     var s = R.s, u = R.up;
     s.barkSize = 1 + 0.12 * u.bark + 0.05 * ch("charm_bell");
     s.barkDmg = 9 + 2.5 * u.bark;
-    s.speed = 64 * (1 + 0.07 * u.paws + 0.03 * ch("collar_red"));
+    s.speed0 = 64 * (1 + 0.07 * u.paws + 0.03 * ch("collar_red"));
+    s.speed = s.speed0 * (R.boost && R.boost.tea > 0 ? 1.35 : 1);
     s.pickup = 26 * (1 + 0.3 * u.nose + 0.12 * ch("collar_blue"));
     s.xp = 1 + 0.08 * ch("charm_moon");
     s.dmg = 1 + 0.07 * ch("charm_sun");
@@ -87,13 +88,14 @@
 
   // which Jitters walk a floor: [kind, weight, first cave floor]
   var CAVE_POOL = [
-    ["spark", 10, 1], ["cracker", 4, 1], ["mini_balloon", 4, 2], ["squirrel", 2, 2], ["bathdrop", 4, 3],
-    ["doorbell", 1.5, 4], ["vacuum", 1.5, 6], ["cloud", 2.2, 7], ["mailbag", 2, 8],
+    ["spark", 10, 1], ["cracker", 4, 1], ["mini_balloon", 4, 2], ["squirrel", 2, 2], ["fly", 3, 2], ["bathdrop", 4, 3],
+    ["skate", 2.5, 3], ["doorbell", 1.5, 4], ["vacuum", 1.5, 6], ["umbrella", 2.5, 6], ["cloud", 2.2, 7], ["mailbag", 2, 8],
+    ["hairdryer", 2, 9],
   ];
   var VET_POOL = [["cone", 5, 16], ["pill", 4, 16], ["thermo", 4, 17], ["clipper", 4, 18], ["scale", 1.5, 19]];
   var BOSS_ADDS = {
-    boss_balloon: [["spark", 5, 0], ["cracker", 1, 0]],
-    boss_vacuum: [["spark", 4, 0], ["bathdrop", 3, 0], ["doorbell", 1, 0]],
+    boss_balloon: [["spark", 5, 0], ["cracker", 1, 0], ["fly", 1.5, 0]],
+    boss_vacuum: [["spark", 4, 0], ["bathdrop", 3, 0], ["doorbell", 1, 0], ["skate", 1, 0]],
     boss_storm: [["spark", 4, 0], ["cracker", 3, 0], ["squirrel", 1, 0]],
     boss_cone: [["cone", 3, 0], ["pill", 3, 0]],
   };
@@ -130,6 +132,9 @@
       else if (k.vet) base = "delve/" + k.alt;
       k.f0 = base + "_0"; k.f1 = base + "_1";
       if (!TB.has(k.f1)) k.f1 = k.f0;
+      // a second pair of frames for a Jitter that opens up
+      k.o0 = k.open && TB.has("delve/" + k.open + "_0") ? "delve/" + k.open + "_0" : null;
+      k.o1 = k.o0 && TB.has("delve/" + k.open + "_1") ? "delve/" + k.open + "_1" : k.o0;
       k.sheet = base.slice(0, base.indexOf("/"));
       var f = TB.frame(k.f0);
       k.h = f ? f.h : 16; k.w = f ? f.w : 16;
@@ -415,6 +420,61 @@
     if (e.st <= 0 && d < 140 && e.spawnT <= 0) { e.st = rr(2.6, 3.4); addShot(e.x, e.y - 8, ux, uy, 44); e.flash = 0.12; }
   }
 
+  // the fly circles just out of reach, then darts straight through where the pack is standing
+  function aiFly(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 1) {
+      e.mx = e.dx * e.spd * 2.6; e.my = e.dy * e.spd * 2.6;
+      if (e.st <= 0) { e.state = 0; e.st = rr(1.8, 3.2); }
+      return;
+    }
+    var side = e.ph > Math.PI ? 1 : -1, pull = d > 54 ? 1 : d < 38 ? -0.8 : 0;
+    e.mx = (ux * pull - uy * side) * e.spd; e.my = (uy * pull + ux * side) * e.spd;
+    if (e.st <= 0 && d < 80 && e.spawnT <= 0) { e.state = 1; e.st = 0.55; e.dx = ux; e.dy = uy; }
+  }
+
+  // the skateboard never walks: it lines up, rattles, then rolls a long way in a straight line and bounces off the rock
+  function aiSkate(e, dt, ux, uy) {
+    e.st -= dt;
+    if (e.state === 0) {
+      e.mx = 0; e.my = 0; e.dx = ux; e.dy = uy;
+      if (e.st <= 0 && e.spawnT <= 0) { e.state = 1; e.st = 1.5; }
+      return;
+    }
+    var s = e.spd * 3.2, nx = e.x + e.dx * s * dt, ny = e.y + e.dy * s * dt;
+    if (nx <= X0 || nx >= X1 || solidAt(nx, e.y)) e.dx = -e.dx;
+    if (ny <= Y0 || ny >= Y1 || solidAt(e.x, ny)) e.dy = -e.dy;
+    e.mx = e.dx * s; e.my = e.dy * s;
+    if (e.st <= 0) { e.state = 0; e.st = rr(0.7, 1.2); }
+  }
+
+  // the umbrella walks furled. Near the pack it snaps open, and an open umbrella shrugs off most of a bark until it tires
+  function aiUmbrella(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 1) {
+      e.mx = ux * e.spd * 0.45; e.my = uy * e.spd * 0.45;
+      if (e.st <= 0) { e.state = 2; e.st = 2.8; }
+      return;
+    }
+    aiWalk(e, dt, ux, uy);
+    if (e.state === 2 && e.st <= 0) e.state = 0;
+    if (e.state === 0 && d < 58 && e.spawnT <= 0) { e.state = 1; e.st = 2.2; addFx(FX_POP, e.x, e.y - 8, 0.2, 0, 0, 1); sfx("pop", 0.6, 0.4); }
+  }
+
+  // the hair dryer keeps its distance and blows: the pack is pushed away from it, into whatever is behind
+  function aiDryer(e, dt, ux, uy, d) {
+    var s = e.spd, side = e.ph > Math.PI ? 1 : -1;
+    if (d > 78) { e.mx = ux * s; e.my = uy * s; }
+    else if (d < 50) { e.mx = -ux * s * 0.8; e.my = -uy * s * 0.8; }
+    else { e.mx = -uy * s * 0.5 * side; e.my = ux * s * 0.5 * side; }
+    e.st -= dt;
+    if (e.state === 1) {
+      pullPlayer(e, -ux, -uy, d, 110, 26);
+      if (((e.st * 9) | 0) !== (((e.st + dt) * 9) | 0)) addFx(FX_SPR, e.x + ux * 12, e.y - 6, 0.35, 0, ux * 80, uy * 80, "delve/snow_puff_0");
+      if (e.st <= 0) { e.state = 0; e.st = rr(2.2, 3.2); }
+    } else if (e.st <= 0 && d < 110 && e.spawnT <= 0) { e.state = 1; e.st = 1.6; }
+  }
+
   // the Waiting Room
   function aiCone(e, dt, ux, uy) {
     e.st -= dt;
@@ -576,6 +636,10 @@
     vacuum:       { hp: 170, spd: 15, r: 8, xp: 6, kb: 0.25, cy: 11, fps: 4, big: true, ai: aiVacuum },
     cloud:        { hp: 56, spd: 26, r: 7, xp: 4, kb: 0.7, cy: 7, fps: 3, float: true, hover: 12, big: true, ai: aiCloud, init: function (e) { e.st = rr(1.5, 3.5); } },
     mailbag:      { hp: 95, spd: 16, r: 6, xp: 5, kb: 0.5, cy: 11, fps: 4, ai: aiMailbag, init: function (e) { e.st = rr(1.5, 3); } },
+    fly:          { hp: 12, spd: 46, r: 4, xp: 2, kb: 1, cy: 6, fps: 14, float: true, hover: 5, ai: aiFly, init: function (e) { e.st = rr(1.2, 3); } },
+    skate:        { hp: 30, spd: 40, r: 5, xp: 3, kb: 0.6, cy: 6, fps: 10, ai: aiSkate, init: function (e) { e.st = rr(0.5, 1.2); } },
+    umbrella:     { hp: 60, spd: 24, r: 6, xp: 4, kb: 0.7, cy: 8, fps: 4, open: "umbrella_open", ai: aiUmbrella },
+    hairdryer:    { hp: 50, spd: 30, r: 6, xp: 4, kb: 0.8, cy: 8, fps: 6, ai: aiDryer, init: function (e) { e.st = rr(1, 2.5); } },
     cone:         { hp: 48, spd: 30, r: 5, xp: 3, kb: 0.8, cy: 7, fps: 4, vet: "cone", alt: "doorbell", ai: aiCone, init: function (e) { e.st = rr(0, 0.4); } },
     clipper:      { hp: 36, spd: 34, r: 5, xp: 3, kb: 0.9, cy: 7, fps: 8, vet: "clipper", alt: "squirrel", ai: aiClipper },
     thermo:       { hp: 28, spd: 30, r: 4, xp: 2, kb: 0.9, cy: 7, fps: 6, vet: "thermo", alt: "spark", ai: aiThermo, init: function (e) { e.st = rr(0.2, 0.9); } },
@@ -609,7 +673,9 @@
   function hit(e, dmg, kx, ky, kb) {
     if (e.dead) return false;
     dmg *= R.s.dmg;
+    if (R.boost.cheese > 0) dmg *= 1.6;
     if (e.lull > 0) dmg *= 1.2;
+    if (e.state === 1 && e.k.open) { dmg *= 0.3; kb *= 0.3; } // an open umbrella
     e.hp -= dmg; e.flash = 0.1;
     if (kb) {
       var f = kb * e.k.kb;
@@ -629,12 +695,14 @@
     popSfx();
     if (e.counts) R.kills++;
     R.shooed++;
+    beanCount();
     dropPick(0, e.x, e.y, e.xp);
     var r = rnd();
     if (r < 0.09) dropPick(1, e.x, e.y, 1);
     else if (r < 0.105 && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
     else if (r > 0.994) dropPick(3, e.x, e.y, 1);
     if (e.carry) dropPick(1, e.x, e.y, e.carry + 1);
+    if (!k.boss && !R.cleared && R.goodCd <= 0 && rnd() < GOOD_CHANCE && dropGood(e.x, e.y)) R.goodCd = GOOD_GAP;
     if (k.split && !e.small) {
       for (i = 0; i < 2; i++) {
         var c = spawnEnemy(e.kind, e.x + (i ? 5 : -5), e.y);
@@ -899,10 +967,55 @@
       if (o.type === 0) { o.v += v; return; }
     }
     var p = R.pickFree.pop() || {}, a = rnd() * TAU, sp = rr(20, 60);
-    p.type = type; p.x = x; p.y = y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.v = v; p.mag = R.cleared; p.t = rnd(); p.age = 0; p.mt = 0;
+    p.type = type; p.x = x; p.y = y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.v = v; p.mag = R.cleared && type !== 4; p.t = rnd(); p.age = 0; p.mt = 0;
     ps.push(p);
+    return p;
   }
-  function magnetAll() { var ps = R.picks; for (var i = 0; i < ps.length; i++) ps[i].mag = true; }
+  // a good thing stays where it fell: it is for whoever walks over to it
+  function magnetAll() { var ps = R.picks; for (var i = 0; i < ps.length; i++) if (ps[i].type !== 4) ps[i].mag = true; }
+
+  // ---------------------------------------------------------------- good things: now and then a shooed Jitter leaves one behind
+  var GOOD = {
+    cheese: { name: "Cheese", icon: "items/cheese", secs: 10, say: "shoo harder!", tell: "For ten seconds the whole pack shoos much harder." },
+    tea: { name: "Butter tea", icon: "items/butter_tea", secs: 9, say: "quick paws!", tell: "For nine seconds the pack runs a good deal faster." },
+    bone: { name: "A good bone", icon: "items/bone", secs: 9, say: "twice the barking!", tell: "For nine seconds every move comes round twice as fast." },
+    bell: { name: "Little bell", icon: "items/bell", secs: 0, say: "everything holds still", tell: "It rings once, and every Jitter in sight holds still for three seconds." },
+    blanket: { name: "Blanket", icon: "items/blanket", secs: 0, say: "one bump covered", tell: "It takes the next bump for you, and keeps until it is needed." },
+  };
+  var GOOD_IDS = Object.keys(GOOD);
+  var GOOD_GAP = 13, GOOD_CHANCE = 0.06; // seconds between two of them at the least, and the odds per shoo after that
+
+  function dropGood(x, y, id) {
+    var ps = R.picks, n = 0, i;
+    for (i = 0; i < ps.length; i++) if (ps[i].type === 4) n++;
+    if (n >= 2) return null;
+    var ids = GOOD_IDS.filter(function (g) { return g !== "blanket" || !R.blanket; });
+    var p = dropPick(4, x, y, 1);
+    p.kind = id || TB.pick(ids);
+    return p;
+  }
+
+  function takeGood(id) {
+    var g = GOOD[id], pl = R.pl, st = TB.state, en = R.en, i;
+    if (!g) return;
+    if (g.secs) R.boost[id] = g.secs;
+    else if (id === "blanket") R.blanket = true;
+    else {
+      for (i = 0; i < en.length; i++) {
+        var e = en[i];
+        if (e.dead || !onScreen(e, 8)) continue;
+        var d = e.k.boss ? 1 : 3;
+        if (e.stun < d) e.stun = d;
+      }
+      addFx(FX_RING, pl.x, pl.y - 4, 0.5, 0, 110, 1);
+    }
+    sfx(id === "bell" ? "chest" : "levelup", 1.4, 0.6);
+    addFx(FX_CIRC, pl.x, pl.y - 5, 0.5, 0, 34, 0, "#f2c040");
+    addText(g.name + ": " + g.say, pl.x, pl.y - 26, TB.COL.gold);
+    // the first one of each kind says what it is
+    var seen = st.delve.seen || (st.delve.seen = {});
+    if (!seen[id]) { seen[id] = 1; TB.toast(g.name + ". " + g.tell, g.icon, 5); TB.store.write(); }
+  }
 
   function heal(halves) {
     if (R.hp >= R.maxHp) return false;
@@ -935,7 +1048,10 @@
         if (p.vx * p.vx + p.vy * p.vy < 9) { p.vx = 0; p.vy = 0; }
       }
       var dx = pl.x - p.x, dy = pl.y - 4 - p.y, d2 = dx * dx + dy * dy;
-      if (!p.mag) { if (p.age > 0.25 && d2 < pr2) p.mag = true; else continue; }
+      if (!p.mag) {
+        // a good thing waits to be walked onto, and a second blanket waits until the first is used
+        if (p.age > 0.25 && d2 < (p.type === 4 ? 169 : pr2) && !(p.type === 4 && p.kind === "blanket" && R.blanket)) p.mag = true; else continue;
+      }
       p.mt += dt;
       var d = Math.sqrt(d2) || 1, step = (110 + 420 * p.mt) * dt;
       if (d < 6 || step >= d) {
@@ -944,6 +1060,7 @@
           if (R.time - R.tickAt > 0.045) { R.tickAt = R.time; R.combo = Math.min(12, R.combo + 1); R.comboT = 0.6; sfx("coin", 1.3 + R.combo * 0.05, 0.22); }
         } else if (p.type === 1) { gainBiscuits(p.v, pl.x, pl.y - 20); sfx("coin", 1, 0.6); }
         else if (p.type === 2) { heal(2); sfx("heart", 1, 0.8); addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); }
+        else if (p.type === 4) takeGood(p.kind);
         else { magnetAll(); sfx("coin", 0.6, 0.8); addFx(FX_CIRC, pl.x, pl.y - 5, 0.5, 0, 120, 0, "#f2c040"); }
         R.pickFree.push(p);
         ps[i] = ps[ps.length - 1]; ps.length--;
@@ -1098,7 +1215,8 @@
   };
 
   POW.ring = {
-    desc: "A bark that rolls out around the pack. Wider and louder each level.",
+    desc: "A bark that rolls out in a ring around you. Wider and louder each level.",
+    best: "Good for a crowd pressing in.",
     cd: function (l) { return 3.0 - 0.25 * l; },
     fire: function (p) {
       var pl = R.pl;
@@ -1127,7 +1245,8 @@
   };
 
   POW.cone = {
-    desc: "A long, pointed bark that carries right through the crowd.",
+    desc: "A long, narrow bark at the nearest Jitter that carries through the whole line. Longer and louder each level.",
+    best: "Good for hitting hard from far off.",
     cd: function (l) { return 2.7 - 0.2 * l; },
     fire: function (p) {
       var o = p.o, range = 80 + 12 * p.lvl;
@@ -1143,7 +1262,8 @@
   };
 
   POW.bones = {
-    desc: "Bones circle the pack. One more bone each level.",
+    desc: "Bones circle you the whole time and shoo whatever they touch. One more bone each level.",
+    best: "Good for steady work: it never rests.",
     tick: function (p, dt) {
       var pl = R.pl, n = 1 + p.lvl, rad = 27 + 11 * p.slot, dmg = (5 + 2.5 * p.lvl) * p.mult, now = R.time;
       p.ang += (p.slot % 2 ? -3.1 : 3.4) * dt;
@@ -1170,7 +1290,8 @@
   };
 
   POW.zoomies = {
-    desc: "Tears straight through the swarm and out the other side.",
+    desc: "Runs straight through the thickest crowd and throws it aside. Further and more often each level.",
+    best: "Good for opening a way out.",
     cd: function (l) { return 4.4 - 0.35 * l; },
     fire: function (p) {
       var o = p.o;
@@ -1206,7 +1327,8 @@
   };
 
   POW.dig = {
-    desc: "Pops up under the thickest crowd and leaves a hole that slows them.",
+    desc: "Pops up under the thickest crowd with a thump, and leaves a hole that slows whatever crosses it.",
+    best: "Good for big crowds.",
     cd: function (l) { return 5.4 - 0.4 * l; },
     fire: function (p) {
       var o = p.o, pl = R.pl;
@@ -1236,7 +1358,8 @@
   };
 
   POW.whirl = {
-    desc: "A spin of the tail plume. Everything close goes flying.",
+    desc: "A spin of the tail plume. A light shoo, but everything near this tibbie goes flying.",
+    best: "Good for making room.",
     cd: function (l) { return 2.7 - 0.2 * l; },
     fire: function (p) {
       var o = p.o, rad = 28 + 4 * p.lvl;
@@ -1259,7 +1382,8 @@
   };
 
   POW.howl = {
-    desc: "Now and then, every Jitter on screen stops to listen.",
+    desc: "Now and then every Jitter on screen stops to listen. It barely shoos: it buys time. Longer each level.",
+    best: "Good for a breather.",
     cd: function (l) { return 9.5 - 0.5 * l; },
     fire: function (p) {
       var en = R.en, o = p.o, dur = 1.5 + 0.2 * p.lvl, any = false, i;
@@ -1281,7 +1405,8 @@
   };
 
   POW.snowball = {
-    desc: "Rolls a snowball through the line. It grows as it goes.",
+    desc: "Rolls a snowball through the line. It grows as it goes, and what it hits stays slow for a while.",
+    best: "Good for long lines of Jitters.",
     cd: function (l) { return 3.7 - 0.3 * l; },
     fire: function (p) {
       var o = p.o;
@@ -1331,7 +1456,8 @@
   };
 
   POW.sunbeam = {
-    desc: "A warm ray lands on the toughest Jitter in sight.",
+    desc: "One strong ray on the toughest Jitter in sight. The hardest single shoo there is.",
+    best: "Good for big ones and bosses.",
     cd: function (l) { return 3.3 - 0.3 * l; },
     fire: function (p) {
       var en = R.en, best = null, bh = 0;
@@ -1353,7 +1479,8 @@
   };
 
   POW.shield = {
-    desc: "A bubble that takes one hit for you. Comes back sooner each level.",
+    desc: "A bubble that takes one bump for you, then comes back. Sooner each level.",
+    best: "Good for staying on your paws.",
     init: function (p) { p.charge = true; p.cd = 0; },
     tick: function (p, dt) {
       if (p.charge) return;
@@ -1364,7 +1491,8 @@
   };
 
   POW.fetch = {
-    desc: "Brings back every pickup on the floor, and half a heart.",
+    desc: "Now and then brings you every pickup on the floor, and half a heart if you need one. More often each level.",
+    best: "Good for long dreams.",
     cd: function (l) { return 13 - 1.2 * l; },
     init: function (p) { p.cd = 6; },
     fire: function (p) {
@@ -1379,7 +1507,8 @@
   };
 
   POW.lullaby = {
-    desc: "Jitters near this tibbie slow down and shrink.",
+    desc: "Jitters near this tibbie slow down, shrink, and are easier for everyone to shoo. Wider each level.",
+    best: "Good for helping every other move.",
     tick: function (p, dt) {
       var o = p.o, rad = 38 + 7 * p.lvl, k = 0.72 - 0.06 * p.lvl;
       if (p.mult > 1) k -= 0.08;
@@ -1402,7 +1531,7 @@
       var p = ps[i], def = POW[p.id];
       if (def.tick) def.tick(p, dt);
       if (def.cd) {
-        p.cd -= dt;
+        p.cd -= R.boost.bone > 0 ? dt * 2 : dt;
         if (p.cd <= 0) p.cd = def.fire(p) ? def.cd(p.lvl) : 0.2;
       }
     }
@@ -1458,11 +1587,41 @@
         return;
       }
     }
+    if (R.blanket) {
+      R.blanket = false;
+      pl.inv = 1.0; shake(1.5);
+      burst(pl.x, pl.y, 36, 0, 220);
+      sfx("pop", 0.6, 0.8);
+      addText("the blanket took it", pl.x, pl.y - 24, TB.COL.cream);
+      return;
+    }
+    if (R.coat > 0) {
+      // the coat takes it
+      R.coat--;
+      pl.inv = 1.0; shake(1.5);
+      burst(pl.x, pl.y, 36, 0, 220);
+      sfx("pop", 0.6, 0.8);
+      addText(R.coat ? "the coat took it" : "the coat took it. That was the last.", pl.x, pl.y - 24, TB.COL.cream);
+      return;
+    }
     R.hp -= 2; R.hits++;
     pl.inv = 1.2; pl.hurtT = 0.35; R.redFlash = 0.25;
     shake(3.5);
     sfx("hurt", 1, 1);
     burst(pl.x, pl.y, 36, 0, 220);
+    if (R.hp <= 0 && R.khata) {
+      // the khata: once a dream, you get back up
+      R.khata = false;
+      R.hp = Math.min(R.maxHp, KHATA_HP[wearing("khata") - 1] || 4); R.healPulse = 0.8;
+      pl.inv = 2.5;
+      burst(pl.x, pl.y, 76, 30, 320);
+      clearShots(pl.x, pl.y - 4, 84);
+      addFx(FX_RING, pl.x, pl.y - 4, 0.4, 0, 76, 1);
+      addFx(FX_CIRC, pl.x, pl.y - 6, 0.6, 0, 34, 0, "#f2c040");
+      addText("the khata holds", pl.x, pl.y - 26, TB.COL.gold);
+      sfx("heart", 0.9, 1);
+      return;
+    }
     if (R.hp <= 0) { R.hp = 0; startFall(); }
   }
 
@@ -1505,6 +1664,7 @@
       s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0 },
       hp: 10, maxHp: 10, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
       biscuits: 0, items: [], charmsGot: [], rescued: null, treats: 0, triumph: false,
+      boost: { cheese: 0, tea: 0, bone: 0 }, blanket: false, goodCd: 6,
       kills: 0, quota: 0, shooed: 0, hits: 0, cleared: false, boss: null,
       stairs: null, chest: null, jar: null, jampa: null,
       cam: { x: 0, y: 0 }, shake: 0, redFlash: 0, fade: 0, fadeOut: 0, banner: null, quip: null,
@@ -1513,13 +1673,25 @@
       sp: { t: 0, next: 0, wave: 0, waves: 0, interval: 1, cap: 20, group: 2, waveEvery: 9, waveSize: 6 },
       hpMult: 1, bossMult: 1, spdMult: 1, fleeDist: 220,
       cards: null, cardLock: 0, cardHeld: null, end: null, onStairs: false, hint: 0,
+      gear: { toy: null, toyT: 0, wear: null, wearT: 0 }, coat: 0, khata: false, beans: 0,
     };
     R.cardHeld = heldDirs();
     recalc();
     R.hp = R.maxHp;
-    R.pl = makeDog({ id: "you", name: st.name || "Pup", coat: st.coat, markings: st.markings, voice: 1 }, PW / 2, PH / 2);
+    R.pl = makeDog({ id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);
     addPower("bark", R.pl, 1, "Bark");
     party.forEach(function (def) { joinPack(def); });
+    // cave gear: one thing carried, one thing worn
+    var G = TB.game, D = TB.data;
+    if (G && G.gearWorn && D && D.gear) {
+      var toy = G.gearWorn("toy"), wear = G.gearWorn("wear");
+      if (toy && POW["g_" + toy]) {
+        R.gear.toy = toy; R.gear.toyT = G.gearTier(toy);
+        var gp = addPower("g_" + toy, R.pl, 1, D.gear[toy].power || G.gearName(toy));
+        gp.lvl = R.gear.toyT; gp.gear = true;
+      }
+      if (wear) { R.gear.wear = wear; R.gear.wearT = G.gearTier(wear); R.khata = wear === "khata"; }
+    }
     resolveArt();
   }
 
@@ -1549,6 +1721,7 @@
     R.kills = 0; R.quota = quotaFor(n); R.cleared = false; R.boss = null;
     R.stairs = null; R.chest = null; R.jar = null; R.jampa = null; R.onStairs = false;
     R.pullX = 0; R.pullY = 0; R.hurtQ = false;
+    R.coat = wearing("coat");
     pl.x = PW / 2; pl.y = PH / 2 + 8; pl.kx = 0; pl.ky = 0; pl.dir = "down"; pl.state = ""; pl.inv = 1.5;
     trailReset(pl.x, pl.y);
     for (i = 0; i < R.comps.length; i++) {
@@ -1570,7 +1743,7 @@
     }
     snapCam();
     var t = themeFloor(n);
-    R.banner = { title: "Floor " + n, sub: boss ? KINDS[bossKind(n)].name : t === 16 ? "The Waiting Room" : n === 21 ? "The dream comes round again" : null, t: 0 };
+    R.banner = { title: "Floor " + n, sub: boss ? KINDS[bossKind(n)].name : t === 16 ? "The Waiting Room" : n === 21 ? "The dream comes round again" : "Shoo " + R.quota + " Jitters" + (n <= 2 ? " to open the stairs" : ""), t: 0 };
     R.quip = null;
     quipFor(n);
     music(boss ? "boss" : "cave");
@@ -1680,6 +1853,12 @@
       } else gainBiscuits(10, c.x, c.y - 26);
     }
     if (boss && themeFloor(R.floor) >= 10) { R.items.push("star"); TB.toast("A fallen star, still warm.", "items/star", 3.5); }
+    // moonstones: every boss chest holds some (more the deeper it is), a plain chest now and then
+    var stones = boss ? Math.max(1, Math.ceil(themeFloor(R.floor) / 5)) : R.floor >= 3 && rnd() < 0.2 ? 1 : 0;
+    if (stones) {
+      for (var m = 0; m < stones; m++) R.items.push("moonstone");
+      TB.toast((stones > 1 ? stones + " moonstones." : "A moonstone.") + " The trader works these into cave gear.", "items/moonstone", 4);
+    }
     // the first boss chest holds the dark glasses Nyima asks about, until she has them
     if (boss && !(st.pack && st.pack.nyima) && !holding("sunglasses")) {
       R.items.push("sunglasses"); TB.toast("A pair of dark glasses. Very dignified.", "items/sunglasses", 3.5);
@@ -1772,6 +1951,26 @@
     R.fadeOut = 0.32;
   }
 
+  // what everybody's move does: to read before a dream, or in the middle of one
+  function movesMenu() {
+    var GD = TB.data && TB.data.gear;
+    var items = R.powers.map(function (p) {
+      var P = POW[p.id], who = p.o === R.pl ? "You" : p.o.name, d, right = "Lv " + p.lvl;
+      if (p.id === "bark") d = "Your own bark, at whatever is nearest. Bigger Bark makes it reach further and shoo harder.";
+      else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
+      else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.mult > 1 ? " His is twice as loud." : "");
+      return { label: p.name, right: right, desc: who + ". " + d, keep: true };
+    });
+    items.push({ label: "Back" });
+    calmMenu({ title: "The pack's moves", width: 214, descLines: 5, items: items, onCancel: function () {} }, 0);
+  }
+
+  function goodMenu() {
+    var items = GOOD_IDS.map(function (id) { var g = GOOD[id]; return { label: g.name, icon: g.icon, desc: g.tell + " Walk over it to take it.", keep: true }; });
+    items.push({ label: "Back" });
+    calmMenu({ title: "Good things to find", width: 200, descLines: 4, items: items, sub: "Now and then a shooed Jitter leaves one.", onCancel: function () {} }, 0);
+  }
+
   function pauseMenu() {
     input.consume("cancel"); input.consume("menu");
     var togo = Math.max(0, R.quota - R.kills);
@@ -1779,7 +1978,9 @@
     calmMenu({
       title: "Paused", width: 190,
       items: [
-        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? "The way down is open." : left) },
+        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? "The way down is open." : left + (R.boss ? "" : " Then the stairs open.")) },
+        { label: "The pack's moves", keep: true, desc: "What each move does, and how far along it is.", onPick: movesMenu },
+        { label: "Good things to find", keep: true, desc: "What the cheese, the bell and the rest do.", onPick: goodMenu },
         { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(half ? "bail" : "woke"); } },
       ],
       onCancel: function () {},
@@ -1827,6 +2028,112 @@
     if (cb) cb(result);
   }
 
+  // ---------------------------------------------------------------- cave gear
+  // What the player carries. A gear power's level is the make of the gear (1 to 3): it is set at the
+  // trader's stall, so level-up cards never offer it.
+  var BALL_HOPS = [2, 4, 7], BALL_DMG = [12, 18, 26];
+  function ballNext(p) {
+    var en = R.en, best = null, bd = 96 * 96, now = R.time;
+    for (var i = 0; i < en.length; i++) {
+      var e = en[i];
+      if (e.dead || e.spawnT > 0.2 || now < e.it[p.pid]) continue;
+      var dx = e.x - p.bx, dy = e.y - 4 - p.by, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  POW.g_ball = {
+    cd: function (l) { return 3.6 - 0.5 * l; },
+    fire: function (p) {
+      var pl = R.pl, e = nearest(pl.x, pl.y, 120);
+      if (!e) return false;
+      p.fly = true; p.bx = pl.x; p.by = pl.y - 6; p.tgt = e; p.left = BALL_HOPS[p.lvl - 1] + 1; p.life = 4;
+      sfx("pop", 1.5, 0.35);
+      return true;
+    },
+    tick: function (p, dt) {
+      if (!p.fly) return;
+      p.life -= dt;
+      var t = p.tgt;
+      if (!t || t.dead) t = p.tgt = ballNext(p);
+      if (!t || p.life <= 0) { p.fly = false; return; }
+      var dx = t.x - p.bx, dy = t.y - 4 - p.by, d = Math.sqrt(dx * dx + dy * dy) || 1, step = 250 * dt;
+      if (d > step + 5) { p.bx += (dx / d) * step; p.by += (dy / d) * step; return; }
+      p.bx = t.x; p.by = t.y - 4;
+      t.it[p.pid] = R.time + 1.2;
+      hit(t, BALL_DMG[p.lvl - 1], dx / d, dy / d, 90);
+      if (--p.left <= 0) { p.fly = false; return; }
+      p.tgt = ballNext(p);
+      if (!p.tgt) p.fly = false;
+    },
+    draw: function (p, ctx, cx, cy) {
+      if (!p.fly) return;
+      ctx.fillStyle = "rgba(28,20,32,0.3)";
+      ctx.fillRect(Math.round(p.bx - cx) - 3, Math.round(p.by - cy) + 9, 6, 1);
+      sprS(ctx, "items/tennis_ball", p.bx - cx, p.by - cy + 3 - Math.abs(Math.sin(R.time * 14)) * 3, 0.6, false, null, 1);
+    },
+  };
+
+  var SQ_RAD = [46, 58, 72], SQ_HOLD = [1.2, 1.7, 2.2];
+  POW.g_squeak = {
+    cd: function (l) { return 9 - l; },
+    init: function (p) { p.cd = 3; },
+    fire: function (p) {
+      var pl = R.pl, rad = SQ_RAD[p.lvl - 1], n = queryCircle(pl.x, pl.y, rad), any = false;
+      for (var i = 0; i < n; i++) {
+        var e = Q[i];
+        if (e.spawnT > 0.2) continue;
+        var hold = e.k.boss ? 0.5 : SQ_HOLD[p.lvl - 1];
+        if (e.stun < hold) e.stun = hold;
+        e.flash = 0.12;
+        any = true;
+      }
+      if (!any) return false;
+      addFx(FX_RING, pl.x, pl.y - 4, 0.32, 0, rad, 0);
+      addFx(FX_CIRC, pl.x, pl.y - 6, 0.4, 0, rad * 0.6, 0, "#f29ab0");
+      addText("squeak!", pl.x, pl.y - 24, "#f29ab0");
+      sfx("pop", 2.3, 0.8); sfx("pop", 1.9, 0.5);
+      return true;
+    },
+  };
+
+  var LAMP_RAD = [34, 42, 52], LAMP_DMG = [3, 5, 8];
+  POW.g_lamp = {
+    tick: function (p, dt) {
+      var pl = R.pl, rad = LAMP_RAD[p.lvl - 1], n = queryCircle(pl.x, pl.y, rad), now = R.time, dmg = LAMP_DMG[p.lvl - 1];
+      p.rad = rad;
+      for (var i = 0; i < n; i++) {
+        var e = Q[i];
+        if (e.spawnT > 0.2) continue;
+        e.chill = 0.3;
+        if (now < e.it[p.pid]) continue;
+        e.it[p.pid] = now + 0.5;
+        hit(e, dmg, 0, 0, 0);
+      }
+    },
+    ground: function (p, ctx, cx, cy) {
+      var pl = R.pl, rad = Math.round((p.rad || LAMP_RAD[0]) + Math.sin(R.time * 5) * 1.2);
+      if (R.falling) return;
+      oval(ctx, pl.x - cx, pl.y - 3 - cy, rad, Math.round(rad * 0.82), "rgba(248,216,96,0.13)");
+      dots(ctx, pl.x - cx, pl.y - 3 - cy, rad, 0.82, 26, R.time * 0.35, "rgba(250,200,120,0.6)");
+    },
+  };
+
+  // what the player wears: a coat that takes the first bumps of a floor, a khata that gets you back
+  // up once, a pouch of green beans
+  var KHATA_HP = [4, 6, 99], BEAN_EVERY = [45, 32, 22];
+  function wearing(id) { return R.gear && R.gear.wear === id ? R.gear.wearT : 0; }
+  function beanCount() {
+    var t = wearing("pouch"), pl = R.pl;
+    if (!t || R.falling || ++R.beans < BEAN_EVERY[t - 1]) return;
+    R.beans = 0;
+    if (heal(1)) {
+      addFx(FX_SPR, pl.x, pl.y - 18, 0.8, 0, 0, -14, "items/green_bean");
+      addText("a green bean", pl.x, pl.y - 26, "#8cc956");
+      sfx("heart", 1.3, 0.5);
+    }
+  }
+
   // ---------------------------------------------------------------- level-up cards
   var GENERIC = {
     bark: { title: "Bigger Bark", desc: "Your bark reaches further and shoos harder.", icon: "delve/bark_cone", max: 6, w: 2 },
@@ -1844,7 +2151,7 @@
     R.pendingLevels--;
     for (i = 0; i < R.powers.length; i++) {
       var p = R.powers[i];
-      if (p.id !== "bark" && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1), desc: POW[p.id].desc, dog: p.o });
+      if (p.id !== "bark" && !p.gear && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1), desc: POW[p.id].desc, dog: p.o });
     }
     for (id in GENERIC) {
       g = GENERIC[id];
@@ -1904,6 +2211,13 @@
       if (R.falling <= 0) { R.falling = 0; endRun("faint"); }
       return;
     }
+    // good things wear off
+    var bo = R.boost;
+    if (R.goodCd > 0) R.goodCd -= dt;
+    if (bo.cheese > 0) bo.cheese -= dt;
+    if (bo.bone > 0) bo.bone -= dt;
+    if (bo.tea > 0) bo.tea -= dt;
+    R.s.speed = R.s.speed0 * (bo.tea > 0 ? 1.35 : 1);
     updatePlayer(dt);
     updateComps(dt);
     updateSpawner(dt);
@@ -2013,12 +2327,15 @@
     else { O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, k.big ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O); }
     var f1 = (Math.floor(e.t * k.fps) & 1) === 1, key = f1 ? k.f1 : k.f0;
     if (e.small && e.kind === "pill") key = f1 ? k.h1 : k.h0;
+    if (e.state === 1 && k.o0) key = f1 ? k.o1 : k.o0;
+    if (e.kind === "hairdryer") key = e.state === 1 && f1 ? k.f1 : k.f0; // the puff of air only while it blows
+    if (e.kind === "skate" && e.state === 0 && e.st < 0.45 && e.spawnT <= 0) sx += (R.tick & 2) ? 1 : -1;
     var white = e.flash > 0;
     if (e.kind === "cracker" && e.state === 1) white = white || ((e.st * (e.st < 0.5 ? 16 : 8)) | 0) % 2 === 0;
     if (e.state === 1 && (e.kind === "doorbell" || e.kind === "clipper")) sx += (R.tick & 2) ? 1 : -1;
     if (e.kind === "boss_vacuum" && e.state === 0 && e.st < 0.45) sx += (R.tick & 2) ? 1 : -1;
     var img = white ? whiteOf(k) : null;
-    var sc = e.scale, flip = e.face < 0;
+    var sc = e.scale, flip = e.kind === "hairdryer" ? R.pl.x < e.x : e.face < 0;
     if (e.lull > 0 && !k.boss) sc *= 0.76;
     if (sc !== 1 && !(e.small && e.kind === "pill" && k.h0 !== k.f0)) sprS(ctx, key, sx, sy - lift, sc, flip, img, alpha);
     else { O.flip = flip; O.img = img; O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, key, sx, sy - lift, O); }
@@ -2096,6 +2413,13 @@
       if (p.type === 0) key = p.v >= 5 ? "delve/courage_big" : ((p.t * 6) | 0) & 1 ? "delve/courage_1" : "delve/courage_0";
       else if (p.type === 1) key = "delve/pick_biscuit";
       else if (p.type === 2) key = vet ? "delve2/turkey" : "delve/pick_heart";
+      else if (p.type === 4) {
+        // a good thing sits in a little pool of light, so it reads as something to walk over to
+        var gl = Math.sin(p.t * 4) > 0 ? 10 : 9;
+        disc(ctx, Math.round(x), Math.round(y) - 4, gl + 1, "rgba(242,192,64,0.28)");
+        disc(ctx, Math.round(x), Math.round(y) - 4, gl - 3, "rgba(255,244,220,0.3)");
+        key = GOOD[p.kind].icon; bob *= 2;
+      }
       else key = "delve/pick_magnet";
       TB.spr(ctx, key, x, y + 3 - bob, O);
     }
@@ -2220,7 +2544,7 @@
     for (i = 0; i < R.powers.length; i++) { var pw = R.powers[i], def = POW[pw.id]; if (def.draw) def.draw(pw, ctx, cx, cy); }
     var pl = R.pl, up = false;
     for (i = 0; i < R.powers.length; i++) if (R.powers[i].id === "shield" && R.powers[i].charge) up = true;
-    if (up && !R.falling) { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 8, O); O.alpha = null; }
+    if ((up || R.blanket) && !R.falling) { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 8, O); O.alpha = null; }
     if (R.falling > 0) { plain(); TB.spr(ctx, "items/bubble_zzz", pl.x - cx, pl.y - cy - 20 - Math.round((1.7 - R.falling) * 3), O); }
     // the mailbag's slow purple post
     var sh2 = R.shots;
@@ -2272,6 +2596,31 @@
       TB.spr(ctx, v >= 2 ? "ui/i_heart" : "ui/i_heart_empty", x, y, O);
       if (v === 1) { var f = TB.frame("ui/i_heart"); if (f) ctx.drawImage(f.img, f.x, f.y, 4, f.h, x, y, 4, f.h); }
     }
+    // cave gear, under the hearts: what is carried, what is worn and how much of it is left
+    var bossUp = isBoss(R.floor) && R.boss && !R.boss.dead; // the boss's name and bar hang where these would go
+    var gy = bossUp ? (narrow ? 52 : 38) : narrow ? 28 : 16, gx = 3;
+    if (R.gear && (R.gear.toy || R.gear.wear) && TB.data && TB.data.gear) {
+      if (R.gear.toy) { TB.spr(ctx, TB.data.gear[R.gear.toy].icon, gx, gy, O); gx += 18; }
+      if (R.gear.wear) {
+        var wid = R.gear.wear, spent = (wid === "coat" && R.coat <= 0) || (wid === "khata" && !R.khata);
+        O.alpha = spent ? 0.35 : null;
+        TB.spr(ctx, TB.data.gear[wid].icon, gx, gy, O);
+        O.alpha = null;
+        var left = wid === "coat" ? (R.coat > 0 ? String(R.coat) : "") : wid === "pouch" ? String(BEAN_EVERY[R.gear.wearT - 1] - R.beans) : "";
+        if (left) TB.text(ctx, left, gx + 17, gy + 5, { color: TB.COL.cream, shadow: TB.COL.plum });
+        gx += 18 + (left ? TB.measure(left) + 4 : 0);
+      }
+    }
+    // good things at work, and how long each has left
+    for (i = 0; i < GOOD_IDS.length; i++) {
+      var gid = GOOD_IDS[i], gt = R.boost[gid] || 0;
+      if (!(gt > 0) && !(gid === "blanket" && R.blanket)) continue;
+      O.alpha = gt > 0 && gt < 2.5 && ((R.tick >> 3) & 1) ? 0.45 : null; // blinks as it runs out
+      TB.spr(ctx, GOOD[gid].icon, gx, gy, O);
+      O.alpha = null;
+      if (gt > 0) { var gs = String(Math.ceil(gt)); TB.text(ctx, gs, gx + 17, gy + 5, { color: TB.COL.gold, shadow: TB.COL.plum }); gx += TB.measure(gs) + 4; }
+      gx += 18;
+    }
     // biscuits and the pause button, top right
     var bs = String(R.biscuits), bx = view.w - 17 - TB.measure(bs);
     TB.text(ctx, bs, bx, 3, { color: R.biscPulse > 0 ? TB.COL.gold : TB.COL.cream });
@@ -2290,9 +2639,12 @@
         TB.bar(ctx, cx - Math.round(bbw / 2), by + 13, bbw, boss.hp / boss.mhp, "ui/bar_fill_red");
       }
     } else {
-      var x0 = cx - Math.round((lw + 5 + bw) / 2);
+      // the floor's count: shoo that many and the stairs open
+      var cnt = R.cleared ? "open" : Math.min(R.kills, R.quota) + "/" + R.quota, cw = TB.measure(cnt);
+      var x0 = cx - Math.round((lw + 5 + bw + 4 + cw) / 2);
       TB.text(ctx, label, x0, fy, { color: TB.COL.cream });
       TB.bar(ctx, x0 + lw + 5, fy + 2, bw, R.cleared ? 1 : R.kills / R.quota, "ui/bar_fill_green");
+      TB.text(ctx, cnt, x0 + lw + 5 + bw + 4, fy, { color: R.cleared ? TB.COL.gold : TB.COL.cream });
     }
     // courage motes along the bottom
     TB.bar(ctx, 0, view.h - 5, view.w, R.xp / R.xpNeed, "ui/bar_fill_blue");
@@ -2373,8 +2725,9 @@
   function updateStartCard() {
     quietHeld(R.cardHeld); // an arrow still held from the walk to the cave door
     if (R.cardT < 0.3 || ui.busy()) return;
-    if (input.pressed("left") || input.pressed("right") || input.pressed("up") || input.pressed("down")) { R.sel = 1 - R.sel; sfx("move", 1, 1); }
-    if (input.pressed("confirm")) { input.consume("confirm"); if (R.sel === 0) begin(); else back(); }
+    if (input.pressed("right") || input.pressed("down")) { R.sel = (R.sel + 1) % 3; sfx("move", 1, 1); }
+    if (input.pressed("left") || input.pressed("up")) { R.sel = (R.sel + 2) % 3; sfx("move", 1, 1); }
+    if (input.pressed("confirm")) { input.consume("confirm"); if (R.sel === 0) begin(); else if (R.sel === 1) movesMenu(); else back(); }
     else if (input.pressed("cancel")) { input.consume("cancel"); back(); }
   }
 
@@ -2385,11 +2738,15 @@
     var n = members.length, cols = view.w >= 270;
     var w = Math.min(view.w - 8, cols ? 304 : 214);
     var owned = CHARM_IDS.filter(function (id) { return ch(id) > 0; });
-    var tip = TB.wrap(n > 1 ? "You only move. The pack barks by itself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark." : "You only move, and you bark by yourself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark.", w - 18);
+    var tip = TB.wrap((n > 1 ? "You only move. The pack barks by itself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark." : "You only move, and you bark by yourself. " + (input.touch ? "The red button" : "B or Space") + " is your Big Bark.") + " Shoo enough Jitters and the stairs to the next floor open.", w - 18);
     var big = view.h >= 330, rowH = big ? 38 : 20;
     var bodyH = cols ? 72 : n * rowH;
     var charmH = owned.length ? 20 : 12;
-    var h = 22 + (cols ? 0 : 11) + bodyH + charmH + tip.length * 10 + 4 + 22 + 6;
+    var kit = [], GD = TB.data && TB.data.gear;
+    if (GD && R.gear.toy) kit.push(R.gear.toy);
+    if (GD && R.gear.wear) kit.push(R.gear.wear);
+    var kitWide = w >= 250, kitH = kit.length ? (kitWide ? 18 : 18 * kit.length) : 0; // side by side, or one under the other on a phone
+    var h = 22 + (cols ? 0 : 11) + bodyH + charmH + kitH + tip.length * 10 + 4 + 22 + 6;
     var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
     TB.box(ctx, "ui/panel", x, y, w, h);
     TB.text(ctx, "The Dream Caves", x + 9, y + 5, { font: "b" });
@@ -2431,12 +2788,23 @@
       }
     } else TB.text(ctx, w < 236 ? "No charms yet." : "No charms yet. Chests sometimes hold one.", x + 9, cy + 1, { color: TB.COL.dim });
     cy += charmH;
+    if (kit.length) {
+      // the gear going down with you
+      var kw = Math.floor((w - 18) / kit.length);
+      for (i = 0; i < kit.length; i++) {
+        var kx = x + 9 + (kitWide ? i * kw : 0), ky = cy - 1 + (kitWide ? 0 : i * 18);
+        TB.spr(ctx, GD[kit[i]].icon, kx, ky, { tl: true });
+        TB.text(ctx, TB.game.gearName(kit[i]), kx + 19, ky + 5, { color: TB.COL.ink });
+      }
+      cy += kitH;
+    }
     for (i = 0; i < tip.length; i++) TB.text(ctx, tip[i], x + 9, cy + i * 10, { color: TB.COL.inkSoft });
     cy += tip.length * 10 + 4;
-    var bw = Math.floor((w - 24) / 2);
-    if (!input.touch) TB.box(ctx, "ui/selector", (R.sel === 0 ? x + 8 : x + 16 + bw) - 2, cy - 2, bw + 4, 20, 4);
+    var bw = Math.floor((w - 28) / 3);
+    if (!input.touch && !ui.busy()) TB.box(ctx, "ui/selector", x + 8 + R.sel * (bw + 6) - 2, cy - 2, bw + 4, 20, 4);
     TB.button(ctx, "Begin", x + 8, cy, bw, begin);
-    TB.button(ctx, "Back", x + 16 + bw, cy, bw, back);
+    TB.button(ctx, "Moves", x + 14 + bw, cy, bw, function () { if (R.phase === "card" && !ui.busy()) movesMenu(); });
+    TB.button(ctx, "Back", x + 20 + 2 * bw, cy, bw, back);
   }
 
   function drawCards(ctx) {
@@ -2527,12 +2895,12 @@
       cy += 11;
     }
     if (e.items.length) {
-      TB.text(ctx, "Found", x + 10, cy + 5, { color: TB.COL.ink });
+      TB.text(ctx, "In your bag", x + 10, cy + 5, { color: TB.COL.ink });
       for (i = 0; i < e.items.length && i < 8; i++) TB.spr(ctx, TB.has("items/" + e.items[i]) ? "items/" + e.items[i] : "items/star", x + w - 26 - i * 18, cy + 1, { tl: true });
       cy += 20;
     }
     if (e.charms.length) {
-      TB.text(ctx, "Charms", x + 10, cy + 5, { color: TB.COL.ink });
+      TB.text(ctx, "Charms kept", x + 10, cy + 5, { color: TB.COL.ink });
       for (i = 0; i < e.charms.length && i < 8; i++) TB.spr(ctx, "items/" + e.charms[i], x + w - 26 - i * 18, cy + 1, { tl: true });
       cy += 20;
     }
@@ -2652,5 +3020,7 @@
   // for tests
   delve.run = function () { return R; };
   delve.goto = function (n) { if (R && R.phase === "play") startFloor(n); };
-  delve.kinds = KINDS; delve.powers = POW; delve.charms = CHARMS;
+  delve.spawn = function (kind, dx, dy) { return R && KINDS[kind] ? spawnEnemy(kind, R.pl.x + (dx || 0), R.pl.y + (dy || 0)) : null; };
+  delve.kinds = KINDS; delve.powers = POW; delve.charms = CHARMS; delve.good = GOOD;
+  delve.dropGood = function (id, dx, dy) { return R && dropGood(R.pl.x + (dx || 0), R.pl.y + (dy || 0), id); };
 })();

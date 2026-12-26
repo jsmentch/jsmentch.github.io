@@ -13,16 +13,70 @@ import art_tibbie as T
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "assets", "tibbies")
 tib = load_sheet("tibbie"); ui = load_sheet("ui"); chars = load_sheet("chars"); st = load_sheet("structures")
 
+# François's green collar. The same rule as paintWorn() in assets/tibbies/js/data.js: the collar
+# is the body fur that sits just under the outline of the head.
+OUTL = rgba(TIB["o"])
+HEAD = {rgba(TIB[k]) for k in "HIJEFMNneht"}
+BODY = {rgba(TIB[k]) for k in "ABDWX"}
+SHADE = {rgba(TIB[k]) for k in "BDX"}
+COLLAR = (rgba("#4db257"), rgba("#2f7d3d"))
+TAGC = rgba("#f8d860")
+
+
+def francois(name):
+    src = tib[name]
+    w, h = src.size
+    big = w >= 32
+    g = lambda x, y: src.getpixel((x, y)) if 0 <= x < w and 0 <= y < h else (0, 0, 0, 0)
+    hits, best = [], None
+    for y in range(2, h):
+        run = None
+        for x in range(w + 1):
+            up2 = g(x, y - 2)
+            on = g(x, y) in BODY and g(x, y - 1) == OUTL and (up2 in HEAD or (up2 == OUTL and g(x, y - 3) in HEAD))
+            if on:
+                hits.append((x, y))
+                run = [x, y, run[2] + 1] if run else [x, y, 1]
+                if run[2] == 1:
+                    start = x
+                run[0] = start
+            elif run:
+                if not best or run[2] > best[2]:
+                    best = run
+                run = None
+    out = recolor(src, T.FOX)
+    if big and best:
+        a, b, y = best[0], best[0] + best[2] - 1, best[1]
+        while g(a - 1, y) in BODY:
+            a -= 1
+        while g(b + 1, y) in BODY:
+            b += 1
+        for x in range(a, b + 1):
+            out.putpixel((x, y), COLLAR[0])
+            if g(x, y + 1) in BODY:
+                out.putpixel((x, y + 1), COLLAR[1])
+    else:
+        for x, y in hits:
+            out.putpixel((x, y), COLLAR[1 if g(x, y) in SHADE else 0])
+    if best and best[2] >= 6:
+        tx, ty = best[0] + best[2] // 2 - 1, best[1] + (2 if big else 1)
+        for x in (tx, tx + 1):
+            for y in range(ty, ty + (2 if big else 1)):
+                if g(x, y) in BODY:
+                    out.putpixel((x, y), TAGC)
+    return out
+
+
 # favicon: the portrait on a warm tile
 fav = blank(32, 32, "#f2c040")
-fav.alpha_composite(recolor(tib["portrait_neutral"], T.FOX), (0, 0))   # François
+fav.alpha_composite(francois("portrait_neutral"), (0, 0))
 fav.resize((64, 64), Image.NEAREST).save(os.path.join(OUT, "favicon.png"))
 
 # easter-egg strip: sit, then four trot frames (24x24 each)
 names = ["sit_down", "side_walk_0", "side_walk_1", "side_walk_2", "side_walk_3"]
 strip = blank(24 * len(names), 24)
 for i, n in enumerate(names):
-    strip.alpha_composite(recolor(tib[n], T.FOX), (i * 24, 0))
+    strip.alpha_composite(francois(n), (i * 24, 0))
 strip.save(os.path.join(OUT, "egg.png"))
 
 # link preview, 1200x630 (300x158 at 4x, cropped)
@@ -50,7 +104,7 @@ for x in range(0, W, 16):
 dogs = [T.FOX, T.BT, T.WH, None, T.WH, T.BT, None]   # François in the middle
 for i, m in enumerate(dogs):
     off = 0 if i == 0 else ((i + 1) // 2) * 30 * (-1 if i % 2 else 1)
-    d = tib["sit_down"] if m is None else recolor(tib["sit_down"], m)
+    d = tib["sit_down"] if m is None else francois("sit_down") if m is T.FOX else recolor(tib["sit_down"], m)
     im.alpha_composite(d, (W // 2 + off - 12, wy + 12 - 23))
 logo = ui["logo"]
 im.alpha_composite(logo, (W // 2 - logo.width // 2, 6))
