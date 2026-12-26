@@ -114,7 +114,12 @@
       "</p><ul>" +
       items +
       "</ul>" +
-      (t.have === t.total ? '<p class="cortex-finds-next"><a href="/play/">Now try holding it in balance</a></p>' : "") +
+      (t.have === t.total
+        ? '<p class="cortex-finds-next"><a href="/play/">Now try holding it in balance</a>' +
+          // The tuning page needs room and a pointer, so it is only offered where it works.
+          (coarse ? "" : '<br><a href="/lab/">Or open the lab and retune this network</a>') +
+          "</p>"
+        : "") +
       (t.have || t.rare ? '<button class="cortex-finds-reset" type="button" data-cortex-finds-reset>Start over</button>' : "");
   }
 

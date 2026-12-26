@@ -266,6 +266,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Four results: two rows of two. */
+.balance .flip-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.balance-stage {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (max-width: 600px) {
   .balance-stage {
     aspect-ratio: 4 / 5;
@@ -275,8 +286,29 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .balance-overlay {
+    gap: 0.6rem;
+    padding: 0.9rem;
+  }
+
+  .balance-overlay p {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .balance-overlay .balance-keys {
+    font-size: 0.78rem;
+  }
+
   .balance .flip-stats {
     grid-template-columns: 1fr;
+  }
+}
+
+/* No keyboard to speak of on a phone. */
+@media (hover: none) and (pointer: coarse) {
+  .balance-overlay .balance-keys {
+    display: none;
   }
 }
 

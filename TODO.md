@@ -225,3 +225,21 @@ Needs Jeff
 - [ ] The project order on the 1.0 and 2.0 home pages is a list of slugs near the top of `1.0/index.html` and `2.0/index.html`; reorder there if `projects.md` changes
 - [ ] Not tried by a person: 1.0 and 2.0 on a real phone, in Safari and Firefox, and printed
 - [ ] iPhone: check that the demos make sound with the ring switch on silent
+
+
+## Audit and game pass, 26 December 2026
+
+Audit: all 29 pages loaded at 320 and 768 px with no script errors, no broken images, and no sideways scroll; 1,524 internal links and anchors resolve.
+
+Done
+- [x] Hold the balance has a second kind of inhibition. A tap is still fast and local (a cartoon of GABA-A). Keeping the press down for 0.4 s also sends a slow wave that reaches further, lasts 3 s, and makes cells ignore 40% of what reaches them instead of silencing them (a cartoon of GABA-B). Each costs one charge. The page text ties the two to the clobazam and arbaclofen arms of the J Neurosci study. Holding Space no longer spends every charge at once: a held key is one tap plus the wave
+- [x] Tuning, from simulated players over 24 to 30 seeded runs: nobody playing lasts about 36 s, a fast-only player about 89 s, and one who always pairs a tap with a wave about 100 s. Today's network still replays exactly (same taps and waves, same run)
+- [x] Results show how much of each kind of inhibition was used
+- [x] Finding everything in the cortex now also offers the lab (`/lab/`), on devices with a mouse
+- [x] 1.0 and 2.0 pages have link-preview tags (title, description, and the page's share card), so a pasted link is no longer bare
+
+Needs Jeff
+- [ ] Read the new GABA-A / GABA-B paragraph on `/play/` ("What you just played") and correct anything you would say differently
+- [ ] Play it: press and hold on a real phone (the browser's long-press menu is switched off on the stage, untested on iOS), and say whether the wave feels too strong or too weak (`SLOW_BLOCK`, `SLOW_RADIUS`, `SLOW_TIME` in `assets/js/balance.js`)
+- [ ] The lab link is now reachable by anyone who finds all six; say if `/lab/` should stay private instead
+

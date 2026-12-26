@@ -7,9 +7,12 @@
  * each spike tries to recruit. Below about one, activity dies out; above, it
  * grows until refractoriness caps it. Sigma creeps up through a run.
  *
- * The player is the inhibition: a tap silences the cells around it for a
- * moment, at the cost of one slowly refilling charge. Stability drains while
- * the fraction of recently active cells is outside the healthy band.
+ * The player is the inhibition, and there are two kinds. A tap silences the
+ * cells around it for a moment (fast and local, a cartoon of GABA-A). Keeping
+ * the press down a little longer also sends a slow wave: it reaches further
+ * and lasts longer, but only makes cells harder to fire (a cartoon of GABA-B).
+ * Each costs one slowly refilling charge. Stability drains while the fraction
+ * of recently active cells is outside the healthy band.
  *
  * Two modes. Free play draws a new network and new chance events every run.
  * "Today's network" seeds the layout and every chance event from the local
@@ -56,6 +59,10 @@
   var SCALE = 0.85; // activity at the right-hand end of the meter
   var INHIBIT_RADIUS = 1.4; // in lattice spacings
   var INHIBIT_TIME = 1.2; // seconds a tap keeps cells quiet
+  var SLOW_RADIUS = 2.5; // lattice spacings the slow wave reaches
+  var SLOW_TIME = 3; // seconds the slow wave lasts
+  var SLOW_BLOCK = 0.4; // share of incoming signals a cell under it ignores
+  var HOLD = 0.4; // seconds a press is held before the slow wave goes out
   var MAX_CHARGE = 4;
   var RECHARGE = 0.8; // seconds per charge
   var GRACE = 4; // seconds at the start before stability can drain
@@ -90,6 +97,10 @@
   var aspect = 4 / 3;
   var pulses = [];
   var rings = [];
+  var waves = []; // slow waves, drawn like rings
+  var hold = null; // a press that is still down: { x, y, id, t0, timer }
+  var taps = 0; // fast taps this run
+  var slows = 0; // slow waves this run
   var T = 0;
   var runT = 0;
   var sigma = SIGMA_IDLE;
@@ -218,6 +229,7 @@
           nb: [],
           ref: 0,
           inh: 0,
+          slow: 0,
           flash: 0,
           last: -9
         });
@@ -235,6 +247,7 @@
     }
     pulses = [];
     rings = [];
+    waves = [];
   }
 
   function fire(i) {
@@ -266,14 +279,18 @@
       var n = nodes[i];
       if (n.ref > 0) n.ref -= dt;
       if (n.inh > 0) n.inh -= dt;
+      if (n.slow > 0) n.slow -= dt;
       n.flash *= fade;
-      if (rng(1) < input) fire(i);
+      // One draw per cell per tick whatever the player has done.
+      if (rng(1) < (n.slow > 0 ? input * (1 - SLOW_BLOCK) : input)) fire(i);
     }
     var keep = 0;
     for (i = 0; i < pulses.length; i++) {
       var p = pulses[i];
-      if (T >= p.t1) fire(p.b);
-      else pulses[keep++] = p;
+      if (T >= p.t1) {
+        // A cell under the slow wave ignores part of what reaches it.
+        if (!(nodes[p.b].slow > 0 && rng(2) < SLOW_BLOCK)) fire(p.b);
+      } else pulses[keep++] = p;
     }
     pulses.length = keep;
 
@@ -325,8 +342,45 @@
       if (Math.hypot(nodes[i].x - x, nodes[i].y - y) < r) nodes[i].inh = INHIBIT_TIME;
     }
     rings.push({ x: x, y: y, t: T });
+    taps++;
     if (!headless && window.siteAudio && window.siteAudio.tick) window.siteAudio.tick();
     return true;
+  }
+
+  // The slow kind: wider and longer, and it damps cells instead of silencing them.
+  function soothe(x, y) {
+    if (!running || charge < 1) return false;
+    charge -= 1;
+    var r = SLOW_RADIUS * spacing;
+    for (var i = 0; i < nodes.length; i++) {
+      if (Math.hypot(nodes[i].x - x, nodes[i].y - y) < r) nodes[i].slow = SLOW_TIME;
+    }
+    waves.push({ x: x, y: y, t: T });
+    slows++;
+    if (!headless && window.siteAudio && window.siteAudio.tick) window.siteAudio.tick();
+    return true;
+  }
+
+  // A press that stays down for HOLD seconds sends the slow wave from the same spot.
+  function dropHold(id) {
+    if (!hold || (id != null && hold.id !== id)) return;
+    window.clearTimeout(hold.timer);
+    hold = null;
+  }
+
+  function beginHold(x, y, id) {
+    dropHold();
+    hold = {
+      x: x,
+      y: y,
+      id: id,
+      t0: window.performance.now(),
+      timer: window.setTimeout(function () {
+        var h = hold;
+        hold = null;
+        if (h) soothe(h.x, h.y);
+      }, HOLD * 1000)
+    };
   }
 
   // ---- Run control ----
@@ -351,6 +405,7 @@
     if (dateEl) dateEl.hidden = mode !== "daily";
     if (bestLabel) bestLabel.textContent = mode === "daily" ? "Best today" : "Best";
     running = false;
+    dropHold();
     T = 0;
     runT = 0;
     acc = 0;
@@ -358,6 +413,8 @@
     stability = 1;
     charge = MAX_CHARGE;
     score = 0;
+    taps = 0;
+    slows = 0;
     cause = "";
     lastResult = null;
     said("");
@@ -386,6 +443,8 @@
     stability = 1;
     charge = MAX_CHARGE;
     score = 0;
+    taps = 0;
+    slows = 0;
     cause = "";
     running = true;
     // A few cells already talking, so the run does not open on silence.
@@ -399,6 +458,7 @@
 
   function finish() {
     running = false;
+    dropHold();
     stage.classList.remove("is-running");
     var time = runT;
     var level = sigma;
@@ -421,7 +481,9 @@
       date: day ? dailyDate : "",
       label: day ? dateLabel(dailyDate) : "",
       time: +time.toFixed(1),
-      score: score
+      score: score,
+      taps: taps,
+      slows: slows
     };
     said("");
     lockModes(false);
@@ -434,6 +496,8 @@
     el("r-time").textContent = time.toFixed(1) + " s";
     el("r-score").textContent = String(score);
     el("r-level").textContent = level.toFixed(2);
+    var used = el("r-used");
+    if (used) used.textContent = taps + " fast, " + slows + " slow";
     el("note").textContent =
       (seizure
         ? "Excitation outran inhibition. By the end each spike was trying to set off " +
@@ -610,6 +674,41 @@
       ctx.stroke();
     }
 
+    for (i = waves.length - 1; i >= 0; i--) {
+      var wage = (Td - waves[i].t) / SLOW_TIME;
+      if (wage >= 1) {
+        waves.splice(i, 1);
+        continue;
+      }
+      ctx.beginPath();
+      ctx.arc(
+        ox + across(waves[i].x, waves[i].y) * s,
+        oy + down(waves[i].x, waves[i].y) * s,
+        SLOW_RADIUS * spacing * s * Math.min(1, 0.75 + wage * 1.5),
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = "rgba(180, 160, 232, " + (0.1 * (1 - wage)).toFixed(3) + ")";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(180, 160, 232, " + (0.5 * (1 - wage)).toFixed(3) + ")";
+      ctx.stroke();
+    }
+
+    if (hold && running) {
+      // The press so far: a ring swelling toward the size of the slow wave.
+      var held = Math.min(1, (window.performance.now() - hold.t0) / (HOLD * 1000));
+      ctx.beginPath();
+      ctx.arc(
+        ox + across(hold.x, hold.y) * s,
+        oy + down(hold.x, hold.y) * s,
+        (INHIBIT_RADIUS + (SLOW_RADIUS * 0.75 - INHIBIT_RADIUS) * held) * spacing * s,
+        0,
+        Math.PI * 2
+      );
+      ctx.strokeStyle = "rgba(180, 160, 232, " + (0.25 + 0.5 * held).toFixed(3) + ")";
+      ctx.stroke();
+    }
+
     ctx.fillStyle = "rgba(247, 178, 103, 0.85)";
     var pr = Math.max(1.5, spacing * s * 0.035);
     for (i = 0; i < pulses.length; i++) {
@@ -639,6 +738,7 @@
       ctx.arc(x, y, base * (1 + 0.5 * n.flash), 0, Math.PI * 2);
       if (n.inh > 0) ctx.fillStyle = "rgba(143, 180, 217, 0.85)";
       else if (n.flash > 0.04) ctx.fillStyle = "rgba(255, " + Math.round(214 + 30 * n.flash) + ", " + Math.round(150 + 90 * n.flash) + ", 1)";
+      else if (n.slow > 0) ctx.fillStyle = "rgba(180, 160, 232, 0.7)";
       else ctx.fillStyle = "rgba(244, 240, 232, 0.42)";
       ctx.fill();
     }
@@ -677,17 +777,31 @@
     var view = fit(rect.width, rect.height);
     var x = (e.clientX - rect.left - view.ox) / view.s;
     var y = (e.clientY - rect.top - view.oy) / view.s;
-    inhibit(across(x, y), down(x, y));
+    if (inhibit(across(x, y), down(x, y))) beginHold(across(x, y), down(x, y), e.pointerId);
     e.preventDefault();
+  });
+
+  function liftPointer(e) {
+    dropHold(e.pointerId);
+  }
+  window.addEventListener("pointerup", liftPointer);
+  window.addEventListener("pointercancel", liftPointer);
+  window.addEventListener("blur", function () {
+    dropHold();
   });
 
   document.addEventListener("keydown", function (e) {
     if (!running || (e.key !== " " && e.code !== "Space")) return;
     var t = e.target;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    var spot = hottest();
-    inhibit(spot.x, spot.y);
     e.preventDefault();
+    if (e.repeat) return; // a held key is one press, not many taps
+    var spot = hottest();
+    if (inhibit(spot.x, spot.y)) beginHold(spot.x, spot.y, "key");
+  });
+
+  document.addEventListener("keyup", function (e) {
+    if (e.key === " " || e.code === "Space") dropHold("key");
   });
 
   startBtn.addEventListener("click", function () {
@@ -759,6 +873,7 @@
       add(nodes[i].y);
       add(nodes[i].ref);
       add(nodes[i].inh);
+      add(nodes[i].slow);
       add(nodes[i].last);
       add(nodes[i].nb.length);
     }
@@ -782,11 +897,18 @@
     tap: function (fx, fy) {
       return inhibit(fx * aspect, fy);
     },
+    // The slow wave on its own, without the tap that normally comes first.
+    wave: function (fx, fy) {
+      return soothe(fx * aspect, fy);
+    },
     hottest: hottest,
     set: function (name, value) {
       if (name === "drive") DRIVE = value;
       if (name === "lo") LO = value;
       if (name === "start") SIGMA_START = value;
+      if (name === "slowRadius") SLOW_RADIUS = value;
+      if (name === "slowTime") SLOW_TIME = value;
+      if (name === "slowBlock") SLOW_BLOCK = value;
     },
     advance: function (seconds) {
       run(seconds);
@@ -802,6 +924,12 @@
         stability: +stability.toFixed(3),
         charge: +charge.toFixed(2),
         score: score,
+        taps: taps,
+        slows: slows,
+        holding: !!hold,
+        slowed: nodes.reduce(function (a, n) {
+          return a + (n.slow > 0 ? 1 : 0);
+        }, 0),
         cause: cause,
         cells: nodes.length,
         links: nodes.reduce(function (a, n) {
@@ -839,8 +967,10 @@
       sigma = SIGMA_IDLE;
       return { mean: +(sum / count).toFixed(3), peak: +peak.toFixed(3) };
     },
-    // Play a whole run with a simple policy: "none", "spam", or a number
-    // (tap the busiest spot whenever activity is above that level).
+    // Play a whole run with a simple policy: "none", "spam", a number (tap the
+    // busiest spot whenever activity is above that level), or { fast: level,
+    // slow: level } to add a slow wave there whenever activity is above the
+    // second level and two charges are in hand.
     bot: function (policy, seed) {
       forced = seeded(seed || 1);
       headless = true;
@@ -860,12 +990,30 @@
         } else if (typeof policy === "number" && charge >= 1 && activity > policy) {
           var b = hottest();
           inhibit(b.x, b.y);
+        } else if (policy && typeof policy === "object") {
+          if (charge >= 2 && activity > policy.slow) {
+            var c = hottest();
+            inhibit(c.x, c.y);
+            soothe(c.x, c.y);
+          } else if (charge >= 1 && activity > policy.fast) {
+            var d = hottest();
+            inhibit(d.x, d.y);
+          }
         }
       }
       headless = false;
       forced = null;
       draw();
-      return { time: +runT.toFixed(1), score: score, cause: cause, sigma: +sigma.toFixed(2), inBand: +(inBand / steps).toFixed(2), quiet: +quiet.toFixed(1) };
+      return {
+        time: +runT.toFixed(1),
+        score: score,
+        taps: taps,
+        slows: slows,
+        cause: cause,
+        sigma: +sigma.toFixed(2),
+        inBand: +(inBand / steps).toFixed(2),
+        quiet: +quiet.toFixed(1)
+      };
     }
   };
 })();

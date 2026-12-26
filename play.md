@@ -10,7 +10,7 @@ image: /assets/img/share/play.jpg
 <link rel="stylesheet" href="{{ '/assets/css/flip.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/balance.css' | relative_url }}">
 
-<p class="balance-lead">Every spike in this little network tries to set off its neighbors. Left alone, the activity either fades out or runs away. You are the inhibition: tap where it is getting too busy, and keep the network alive without letting it seize.</p>
+<p class="balance-lead">Every spike in this little network tries to set off its neighbors. Left alone, the activity either fades out or runs away. You are the inhibition: tap where it is getting too busy, hold for a slower, wider wave, and keep the network alive without letting it seize.</p>
 
 <section class="flip balance" data-balance aria-label="Hold the balance, a game">
 <div class="balance-modes" role="group" aria-label="Game mode">
@@ -27,9 +27,9 @@ image: /assets/img/share/play.jpg
 <div class="balance-stage" data-balance-stage>
 <canvas class="balance-canvas" data-balance-canvas role="img" aria-label="A network of neurons. Bright cells are firing."></canvas>
 <div class="balance-overlay" data-balance-overlay>
-<p data-balance-prompt>Tap or click near busy cells to quiet them for a moment. Each tap uses one charge of GABA, and charges refill slowly.</p>
+<p data-balance-prompt>Tap or click near busy cells to silence them for a moment. Press and hold to add a slower, wider wave that only calms them. Each uses a charge of GABA, and charges refill slowly.</p>
 <button type="button" class="btn btn-primary" data-balance-start>Start</button>
-<p class="balance-keys">Keyboard: <kbd>Space</kbd> quiets the busiest spot.</p>
+<p class="balance-keys">Keyboard: <kbd>Space</kbd> quiets the busiest spot. Hold it for the wide wave.</p>
 </div>
 </div>
 <div class="balance-meter" aria-hidden="true">
@@ -49,6 +49,7 @@ image: /assets/img/share/play.jpg
 <div><dt>Time held</dt><dd data-balance-r-time></dd></div>
 <div><dt>Signals carried</dt><dd data-balance-r-score></dd></div>
 <div><dt>Excitability at the end</dt><dd data-balance-r-level></dd></div>
+<div><dt>Inhibition used</dt><dd data-balance-r-used></dd></div>
 </dl>
 <p class="flip-note" data-balance-note></p>
 <div class="balance-share">
@@ -67,9 +68,11 @@ Inhibitory interneurons are a large part of what holds it there. They release GA
 
 The "excitability" number is how many neighbors each spike tries to set off. It creeps up as you play, so the same network needs more and more inhibition to stay in range. "Today's network" draws its layout and every chance event from the date, so everyone who plays that day gets the same cells and the same background input, and only the taps differ.
 
-This is a cartoon. It has about fifty cells, one kind of inhibition, and a person standing in for circuitry that does this job automatically, thousands of times a second.
+The two moves stand for the two families of receptor that GABA acts on. GABA<sub>A</sub> receptors are fast: they open almost at once, right at the synapse, and close again within tens of milliseconds. That is the tap, which silences a small patch for a moment. GABA<sub>B</sub> receptors are slow: they take longer to act, last for hundreds of milliseconds, and are thought to respond mostly to GABA that has spilled beyond the synapse. That is the press and hold, which reaches further and lasts longer but only makes cells harder to fire.
 
-I studied one corner of this in people: [how GABA shapes what we consciously see]({{ '/projects/gaba-binocular-rivalry-j-neurosci/' | relative_url }}) during binocular rivalry.
+This is a cartoon. It has about fifty cells, two kinds of inhibition where the cortex has many, and a person standing in for circuitry that does this job automatically, thousands of times a second.
+
+I studied one corner of this in people: [how GABA shapes what we consciously see]({{ '/projects/gaba-binocular-rivalry-j-neurosci/' | relative_url }}) during binocular rivalry, using one drug that acts on each kind of receptor.
 
 ## More to try
 

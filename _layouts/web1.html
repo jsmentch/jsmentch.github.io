@@ -21,6 +21,13 @@ scripts. Pages set era1, era2, and era3 in front matter. Project stubs
 <meta name="description" content="{{ w1_desc | strip_html | strip_newlines | strip | escape_once }}">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="{{ page.era3 | default: '/' | absolute_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.title | escape_once }}">
+<meta property="og:title" content="{% if w1_title %}{{ w1_title | strip_html | escape_once }} · {% endif %}{{ site.title | escape_once }} (Web 1.0)">
+<meta property="og:description" content="{{ w1_desc | strip_html | strip_newlines | strip | escape_once }}">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<meta property="og:image" content="{{ w1_proj.image | default: page.image | default: '/assets/img/share.jpg' | absolute_url }}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/favicon.png' | relative_url }}" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">

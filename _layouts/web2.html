@@ -22,6 +22,13 @@ The home page sets web2_home: true to get the theme's dark home header.
 <meta name="description" content="{{ web2_description | default: site.description | strip_html | strip_newlines | strip | escape }}">
 <link rel="canonical" href="{{ page.era3 | default: '/' | absolute_url }}">
 <meta name="robots" content="noindex, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.title | escape }}">
+<meta property="og:title" content="{% if web2_title %}{{ web2_title | escape }} · {% endif %}{{ site.title | escape }} (Web 2.0)">
+<meta property="og:description" content="{{ web2_description | default: site.description | strip_html | strip_newlines | strip | escape }}">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<meta property="og:image" content="{{ web2_project.image | default: page.image | default: '/assets/img/share.jpg' | absolute_url }}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/favicon.png' | relative_url }}" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">
