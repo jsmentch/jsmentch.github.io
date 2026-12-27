@@ -423,7 +423,7 @@
    ],
    "ask": [
     "You go down into the cave, I hear. I would come. But the night watch is long, and a dog does not leave a gate on an empty stomach.",
-    "A watchman's supper. Three butter teas, four momos, three bones. You pack it yourself, from your bag.",
+    "A watchman's supper. Two butter teas, three momos, two bones. Bring it all together.",
     "Bring it after dark. Then we will talk."
    ],
    "waiting": [
@@ -534,11 +534,11 @@
    "ask": [
     "Do you know the best thing there is? A squeaky toy. You bite it and it says something.",
     "Do you know the second best thing? A duck. I saw one once, on this lake. It would not come over.",
-    "So: a squeaky duck. One squeaky toy from the trader, in a coat of six feathers. You make it yourself, from your bag. I thought of it on my own."
+    "So: a squeaky duck. One squeaky toy from the trader, and four feathers for its coat. Bring them and we make a duck. I thought of it on my own."
    ],
    "waiting": [
     "I have been watching for the duck. It is still not coming over. A squeaky duck would be over here.",
-    "Six feathers and one squeaky toy. I have been practising the bite. On nothing. It is not the same.",
+    "Four feathers and one squeaky toy. I have been practising the bite. On nothing. It is not the same.",
     "No duck yet? That is all right. You came to see me. That is good too."
    ],
    "thanks": [
@@ -554,16 +554,16 @@
    ],
    "ask": [
     "Do you know what I like best? Feathers. They float, and then you jump, and then they float again.",
-    "A dream catcher is the thing. A hoop of six sticks, and eight feathers hung from it. Bat one and they all swing.",
-    "You weave it yourself, from your bag. Bring it and I will show you my pounce. Nobody pounces like a Chin."
+    "A dream catcher is the thing. A hoop of four sticks, and six feathers hung from it. Bat one and they all swing.",
+    "Bring the sticks and the feathers and we will weave it here. Then I will show you my pounce. Nobody pounces like a Chin."
    ],
    "waiting": [
-    "Feathers turn up in the grass, by the trees. Eight of them! And six sticks for the hoop. I can wait. I am waiting very fast.",
+    "Feathers turn up in the grass, by the trees. Six of them! And four sticks for the hoop. I can wait. I am waiting very fast.",
     "I practised my pounce on a leaf this morning. I missed. It was wonderful.",
-    "Eight feathers. Not seven. With seven there is one fewer to look forward to."
+    "Six feathers. Not five. With five there is one fewer to look forward to."
    ],
    "thanks": [
-    "Oh! Oh, they swing. All eight of them. They are perfect. Watch, watch.",
+    "Oh! Oh, they swing. All six of them. They are perfect. Watch, watch.",
     "Did you see? Up, over, and down on top of it. That is the Chin pounce. Things nearby go quite dizzy.",
     "Take me down into your cave some time. I will pounce for the Jitters. They will not know which way is up."
    ],
@@ -598,12 +598,12 @@
    ],
    "ask": [
     "I like to carry a stick. A good one. Long enough to stick out both sides.",
-    "No stick has been long enough yet. I have tried a lot of them. A great stick would be. Eight good sticks, bound into one.",
-    "Could you make me one? You bind them yourself, from your bag, once you have eight."
+    "No stick has been long enough yet. I have tried a lot of them. A great stick would be. Six good sticks, bound into one.",
+    "Could you bring me six? We can bind them here. I will hold the end."
    ],
    "waiting": [
     "Sticks lie at the foot of the wall and the cliffs. The good ones are a bit heavy. You will know.",
-    "Eight sticks make a great stick. Bind them from your bag when you have eight. I am keeping a place for it. Here.",
+    "Six sticks make a great stick. Bring them when you have six. I am keeping a place for it. Here.",
     "Everybody is where they were. You are a bit closer. Hello."
    ],
    "thanks": [
@@ -639,7 +639,7 @@
     "People go down into the caves, you know. Then I do not know where they are. I find that hard."
    ],
    "ask": [
-    "Could you do something for me? When you come back up, come and tell me. Every time. Just for a while.",
+    "Could you do something for me? Each time you come back up, come and tell me. It need not be right away. Three times, I think. Then I will know.",
     "I know it is a long walk. You need not stay. Only say that you are back. Then I can stop listening for you."
    ],
    "waiting": [
@@ -691,7 +691,7 @@
    "ask": [
     "The green eyes go from the ball, to you, to the ball. It is quite clear what is wanted.",
     "Not this ball. This one is busy. Several, knotted into a sock so that they rattle, would do very well.",
-    "Five ping-pong balls and one sock. You knot it yourself, from your bag. Kiko has plainly thought about this."
+    "Three ping-pong balls and one sock. The knot is easily done. Kiko has plainly thought about this."
    ],
    "waiting": [
     "Kiko looks at your paws. No rattle sock. Kiko looks at the table again. The table, at least, has a ball.",

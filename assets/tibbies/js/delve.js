@@ -862,6 +862,7 @@
     if (e.dead) return false;
     dmg *= R.s.dmg;
     if (R.boost.cheese > 0) dmg *= 1.6;
+    if (R.rally > R.time) dmg *= 1.35; // François has just danced (POW.f_dance)
     if (e.lull > 0) dmg *= 1.2;
     if (e.dizzy > R.time) dmg *= 1.3;
     if (e.blinkT > R.time) dmg *= 1.25; // under Kiko's slow blink: easier still
@@ -1818,6 +1819,49 @@
     },
   };
 
+  // François's own move. He gets up on his hind legs and dances, which he rarely does, and everybody takes
+  // heart: every other move in the team is ready again at once, all of you shoo harder for a few seconds
+  // (R.rally, read in hit()), and the Jitters close by stop where they are to watch.
+  POW.f_dance = {
+    desc: "François gets up on his hind legs and dances, which he rarely does. Everybody takes heart: every other move in the team is ready again at once, and for a few seconds all of you shoo harder. Jitters close by stop to watch. Longer and more often each level.",
+    best: "Good for turning a bad moment around.",
+    cd: function (l) { return 15 - l; },
+    init: function (p) { p.cd = 5; },
+    fire: function (p) {
+      var o = p.o, pl = R.pl, rad = 54 + 6 * p.lvl, i;
+      if (o.busy || o.hidden || R.falling || !nearest(pl.x, pl.y, 96)) return false;
+      var dur = 1.5 + 0.15 * p.lvl;
+      o.busy = "dance"; p.bt = dur; p.rad = rad; o.moving = false;
+      pose(o, "dance", dur);
+      R.rally = R.time + 3 + 0.6 * p.lvl;
+      // everybody else's move comes round again, one after another
+      var ps = R.powers, k = 0;
+      for (i = 0; i < ps.length; i++) {
+        var q = ps[i];
+        if (q === p || q.id === "bark") continue;
+        if (q.id === "shield") { if (!q.charge) q.cd = Math.min(q.cd, 0.2); continue; }   // a bubble that was used comes back
+        if (!POW[q.id].cd) continue;                                                       // (the ones that never rest: bones, a lullaby)
+        q.cd = Math.min(q.cd, 0.15 + 0.14 * k++);
+      }
+      // and whatever is close stops to watch
+      var n = queryCircle(o.x, o.y, rad), stare = 1.0 + 0.15 * p.lvl;
+      for (i = 0; i < n; i++) { var e = Q[i]; if (!e.dead) { var d = e.k.boss ? stare * 0.3 : stare; if (e.stun < d) e.stun = d; } }
+      addFx(FX_CIRC, o.x, o.y - 6, 0.7, 0, rad, 0, "#f6c6d8");
+      for (i = 0; i < 5; i++) addFx(FX_SPR, o.x + rr(-10, 10), o.y - 10, 0.7 + i * 0.1, 0, rr(-14, 14), -22, "items/heart");
+      addText("The tibbie dance!", o.x, o.y - 44, TB.COL.gold);
+      sfx("heart", 1.2, 0.5);
+      return true;
+    },
+    tick: function (p, dt) {
+      var o = p.o;
+      if (o.busy !== "dance") return;
+      p.bt -= dt; o.moving = false;
+      p.note = (p.note || 0) - dt;
+      if (p.note <= 0) { p.note = 0.3; addFx(FX_SPR, o.x + rr(-12, 12), o.y - 12, 0.6, 0, rr(-10, 10), -20, "items/heart"); }
+      if (p.bt <= 0) { o.busy = null; p.bt = 0; if (o.state === "dance") { o.state = ""; o.poseT = 0; } }
+    },
+  };
+
   // ---- the friends' moves
   POW.f_guard = {
     desc: "One bark from the gate dog, low and enormous. Every Jitter near him is thrown right back and stands there stunned. Wider each level.",
@@ -2180,6 +2224,14 @@
     pl.barkT = 0.25; pl.hop = 0.25;
     shake(1.5);
     R.barkAt = R.time; sfx("bark", pl.voice, 0.9);
+    // everybody with you who is a dog barks too (the cats do not). It adds nothing to the shoo: it is company.
+    // The big ones can be heard under yours: Braxton's bark is very low.
+    for (var i = 0; i < R.comps.length; i++) {
+      var c = R.comps[i];
+      if (c.cat || c.hidden || c.busy) continue;
+      c.barkT = 0.28; c.hop = 0.22;
+      if (c.big) sfx("bark", c.voice, 0.7);
+    }
   }
 
   function addPower(id, owner, mult, name) {
@@ -2394,7 +2446,7 @@
     var prev = R.comps[R.comps.length - 1];
     c.lag = (prev ? prev.lag : 0) + (c.big ? 19 : c.mid ? 12 : 8) + (c.big || !prev ? 0 : prev.big ? 7 : prev.mid && !c.mid ? 3 : 0);
     R.comps.push(c);
-    if (def.id === "francois") c.power = addPower("ring", c, 2, "The Lookout's Bark");
+    if (def.id === "francois") c.power = addPower("f_dance", c, 1, "The Tibbie Dance");
     else if (!def.twinOf) c.power = addPower(POW[def.power] ? def.power : "ring", c, 1, def.powerName || "Bark");
     // Leo never comes down without his brother: a second body one step behind him on the trail, with no
     // move of his own (the one move, Two of Them, uses them both: see POW.f_twins)
@@ -2571,6 +2623,8 @@
       }
     }
     for (i = 0; i < R.comps.length; i++) { R.comps[i].hop = 0.35; if (!R.comps[i].busy) pose(R.comps[i], "happy", 1.2); }
+    // a long way down, somebody from home who was not asked along has come anyway (once a dream)
+    if (kind === "boss_storm" && !R.helper) helperArrives(x, y);
     // somebody has been sitting down here with the bad dreams
     if (kind === "boss_balloon" && !R.rescued && !st.pack.jampa && TB.game && TB.game.dogDef) {
       var def = TB.game.dogDef("jampa");
@@ -2614,6 +2668,29 @@
     if (boss && !(st.pack && st.pack.nyima) && !holding("sunglasses")) {
       R.items.push("sunglasses"); TB.toast("A pair of dark glasses. Very dignified.", "items/sunglasses", 3.5);
     }
+  }
+
+  // Whoever is at home and was not asked along: one of them, at random, turns up after the Thunderhead
+  // (floor 15) and walks with you for the rest of this dream. François, a tibbie of the pack, or a friend.
+  function helperArrives(x, y) {
+    var G = TB.game, here = {}, pool = [], i;
+    if (!G || !G.cavers || !G.dogDef) return;
+    for (i = 0; i < R.comps.length; i++) { here[R.comps[i].id] = 1; }
+    G.cavers().forEach(function (id) {
+      var def = G.dogDef(id);
+      if (!def || here[id] || def.twinOf) return;   // (Sprinkles comes with Leo, never by himself)
+      pool.push(def);
+    });
+    if (!pool.length) return;
+    var def = pool[(rnd() * pool.length) | 0];
+    freeSpot(x, y, 30);
+    var c = joinPack(def);
+    c.x = tmpX; c.y = tmpY; c.hop = 0.35;
+    if (c.twin) { c.twin.x = tmpX + 8; c.twin.y = tmpY; }
+    R.helper = def.id;
+    for (i = 0; i < 5; i++) addFx(FX_SPR, c.x + rr(-8, 8), c.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
+    sfx("heart", 1, 1);
+    TB.toast(def.name + " came down to find you, and is staying." + (c.power ? " A new move: " + c.power.name + "." : ""), "ui/i_paw", 5.5);
   }
 
   function jampaJoins(quiet) {
@@ -3903,7 +3980,7 @@
     lines.push(["Deepest floor", String(e.floor), e.best ? "new best!" : ""]);
     lines.push(["Jitters shooed", String(e.shooed), ""]);
     lines.push(["Biscuits", "+" + e.kept, e.kept < e.got ? "half of " + e.got : ""]);
-    var resL = e.rescued ? TB.wrap("Jampa followed you up. He is by the cave door.", tw) : []; // one line is wider than a phone
+    var resL = e.rescued ? TB.wrap("Jampa followed you up, and is waiting by the cave door.", tw) : []; // one line is wider than a phone
     var extra = (e.items.length ? 20 : 0) + (e.charms.length ? 20 : 0) + (resL.length ? resL.length * 10 + 2 : 0);
     var h = 8 + 26 + title.length * 12 + noteL.length * 10 + 6 + lines.length * 11 + extra + 6 + 18 + 7;
     if (h > view.h - 4) { h -= noteL.length * 10; noteL = []; } // a short screen: the numbers matter more than the aside

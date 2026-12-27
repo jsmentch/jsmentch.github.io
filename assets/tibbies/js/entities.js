@@ -379,6 +379,9 @@
       }
     }
     if (this.walkT > 0) this.walkT -= dt;
+    if (this.barkT > 0) this.barkT -= dt;   // barking along with you (play.bark): a small jump with it
+    // out walking with you, and stopped: how long for (it stands a while before it sits: see frame)
+    this.stillT = this.mode === "follow" && this.walkT <= 0 ? (this.stillT || 0) + dt : 0;
     if (this.mode === "follow") this.followStep(dt);
     else if (this.mode === "home") this.homeStep(dt);
   };
@@ -450,6 +453,7 @@
   };
 
   // which frame, and whether it is mirrored
+  var STAND_SECS = 6;
   Friend.prototype.frame = function () {
     var who = this.key, pl = TB.player;
     this.flip = false;
@@ -462,6 +466,13 @@
     }
     if (this.spinT > 0) return TB.friendSpr(who, "spin_" + (Math.floor((SPIN_FRAMES / SPIN_FPS - this.spinT) * SPIN_FPS) % 4));
     if (this.wagT > 0) return TB.friendSpr(who, "wag_" + (Math.floor(this.t * 7) % 2));
+    // walking with you, and you have only just stopped: it stands where it is, the way the tibbies do, and
+    // sits down after a few seconds (at once if you sit). There is no standing frame of its own: the first
+    // frame of the walk has all four feet down.
+    if (this.mode === "follow" && this.stillT < STAND_SECS && !(pl && pl.state === "sit")) {
+      if (this.dir !== "down" && TB.has(TB.friendSpr(who, "walkside_0"))) { this.flip = this.left; return TB.friendSpr(who, "walkside_0"); }
+      if (this.dir === "down" && TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_0");
+    }
     if (this.asleep()) return TB.friendSpr(who, "lie_" + (Math.floor(this.t * 0.7) % 2));
     // somebody small is coming up on one side: he looks, without getting up
     if (pl && pl !== this) {
@@ -477,6 +488,7 @@
     ctx.fillStyle = "rgba(28,20,32,0.28)";
     ctx.fillRect(sx - hw, sy - 1, hw * 2, 3);
     ctx.fillRect(sx - hw + 3, sy + 2, hw * 2 - 6, 1);
+    if (this.barkT > 0.1) sy -= 2;   // (the shadow stays on the ground)
     // what a friend was given stays beside the paws (drawn first, so the dog overlaps it and not the other way round)
     if (this.prop && !this.mode && TB.has(this.prop) && TB.game && TB.game.friendIn(this.id)) {
       ctx.fillRect(sx + hw + 3, sy, 7, 1);
@@ -741,6 +753,32 @@
       return;
     }
     TB.spr(ctx, key, x, y, { tl: true, img: TB.coatImage(coat, markings) });
+  };
+
+  // A small face (16 by 16, top-left at x,y) for a list: the 32 by 32 portrait at half size, each pixel the
+  // average of four so the eyes are not lost. id: a tibbie, François, a friend or a cat. Made once each and
+  // kept. Returns false, having drawn nothing, for somebody with no portrait.
+  var FACES = {};
+  TB.drawFace = function (ctx, id, x, y) {
+    var c = FACES[id];
+    if (c === undefined) {
+      c = null;
+      var def = TB.game && TB.game.dogDef ? TB.game.dogDef(id) : null, key = def && def.friend ? TB.friendSpr(id, "portrait") : null;
+      if (def && (key ? TB.has(key) : !def.friend && TB.has("tibbie/portrait_neutral"))) {
+        var big = document.createElement("canvas"), bc;
+        big.width = big.height = 32; bc = big.getContext("2d");
+        if (key) TB.spr(bc, key, 0, 0, { tl: true });
+        else TB.drawPortrait(bc, def.coat, def.markings, 0, 0, "neutral", id === "francois" ? null : def.age);
+        c = document.createElement("canvas"); c.width = c.height = 16;
+        var cc = c.getContext("2d");
+        cc.imageSmoothingEnabled = true; cc.imageSmoothingQuality = "high";
+        cc.drawImage(big, 0, 0, 32, 32, 0, 0, 16, 16);
+      }
+      FACES[id] = c;
+    }
+    if (!c) return false;
+    ctx.drawImage(c, Math.round(x), Math.round(y));
+    return true;
   };
 
   TB.whoDog = function (dog, mood) {

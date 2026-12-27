@@ -11,7 +11,37 @@
 
   TB.initView(canvas);
   TB.initInput(canvas);
+  testSaves();
   TB.store.load();
+
+  // On this computer only (never on the live site), for trying things out:
+  //   /tibbies/?testsave      a new save with plenty of everything, every animal still to be befriended, and the
+  //                           whole valley open to walk in. Your own save is put aside first.
+  //   /tibbies/?restoresave   your own save, put back
+  function testSaves() {
+    var loc = window.location || {}, host = loc.hostname, q = loc.search || "", KEY = "tibbies.save.v1", ASIDE = "tibbies.save.aside", D = TB.data;
+    TB.localTest = host === "localhost" || host === "127.0.0.1";
+    if (!TB.localTest || !/[?&](testsave|restoresave)\b/.test(q)) return;
+    try {
+      var ls = window.localStorage, cur = ls.getItem(KEY), isTest = !!(cur && cur.indexOf('"testOpen"') >= 0);
+      if (/[?&]restoresave\b/.test(q)) {
+        var old = ls.getItem(ASIDE);
+        if (old) { ls.setItem(KEY, old); ls.removeItem(ASIDE); }
+      } else {
+        if (cur && !isTest) ls.setItem(ASIDE, cur);
+        var s = TB.store.fresh();
+        s.started = true; s.name = "Tester"; s.day = 2; s.clock = 9 * 60; s.biscuits = 9999;
+        s.flags = { intro: 1, runTip: 1, testOpen: 1 };
+        // everything but what is made for somebody (so that you see it made), and the gardener's shears
+        Object.keys(D.items).forEach(function (id) { if (!D.recipes[id] && id !== "garden_shears" && id !== "headphones") s.inv[id] = 99; });
+        s.delve.kit = {};
+        Object.keys(D.gear || {}).forEach(function (id) { s.delve.kit[id] = 3; });
+        ls.setItem(KEY, JSON.stringify(s));
+      }
+    } catch (e) { if (window.console) console.error("[tibbies] test save", e); }
+    // a reload carries on with the save instead of making it again
+    if (window.history && window.history.replaceState) window.history.replaceState(null, "", loc.pathname);
+  }
 
   var last = 0, acc = 0;
   function frame(dt) {

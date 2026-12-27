@@ -50,9 +50,8 @@
 
   // ---------------------------------------------------------------- to do
   screens.todo = function () {
-    var items = game.todo().map(function (t) { return { label: t, disabled: false, keep: true }; });
     var tip = D.script && D.script.tips ? TB.pick(D.script.tips) : null;
-    var lines = game.todo();
+    var rows = game.todoRows();
     var m = {
       kind: "todo", scroll: 0, max: 0,
       scrollBy: function (d) { var to = TB.clamp(m.scroll + d, 0, m.max); if (to === m.scroll) return false; m.scroll = to; return true; },
@@ -64,7 +63,17 @@
       tapOutside: function () { ui.pop(m); },
       draw: function (ctx) {
         var w = Math.min(view.w - 8, 260), wrapped;
-        function wrapAll(tw) { var out = []; lines.forEach(function (l) { TB.wrap(l, tw).forEach(function (s, i) { out.push({ s: s, first: i === 0 }); }); }); return out; }
+        // a line about somebody has that somebody's face beside it (16 high, so it is given two rows of text)
+        var faces = rows.some(function (r) { return r.who; }), tx = faces ? 27 : 20;
+        function wrapAll(tw) {
+          var out = [];
+          rows.forEach(function (r) {
+            var ls = TB.wrap(r.s, tw - (tx - 20));
+            ls.forEach(function (s, i) { out.push({ s: s, first: i === 0, who: i === 0 ? r.who : null, solo: !!r.who && ls.length < 2 }); });
+            if (r.who && ls.length < 2) out.push({ s: "", first: false, who: null });
+          });
+          return out;
+        }
         var tipLines = tip ? TB.wrap("Tip: " + tip, w - 20) : [];
         var maxRows = Math.max(3, Math.floor((view.h - 50 - tipLines.length * 10) / 10));
         wrapped = wrapAll(w - 30);
@@ -80,8 +89,9 @@
         TB.text(ctx, "To do", x + 9, y + 5, { font: "b" });
         TB.text(ctx, "Pack " + TB.packSize() + " / " + TB.TOTAL, x + w - 28, y + 7, { align: "right", color: TB.COL.inkSoft });
         wrapped.forEach(function (r, i) {
-          if (r.first) TB.spr(ctx, "ui/i_paw", x + 9, y + 21 + i * 10, { tl: true });
-          TB.text(ctx, r.s, x + 20, y + 21 + i * 10);
+          if (r.who && TB.drawFace(ctx, r.who, x + 7, y + 19 + i * 10)) { /* the face is the bullet */ }
+          else if (r.first) TB.spr(ctx, "ui/i_paw", x + (faces ? 12 : 9), y + 21 + i * 10, { tl: true });
+          if (r.s) TB.text(ctx, r.s, x + tx, y + 21 + i * 10 + (r.solo ? 4 : 0));   // one line: level with the middle of the face
         });
         tipLines.forEach(function (s, i) { TB.text(ctx, s, x + 10, y + 26 + wrapped.length * 10 + i * 10, { color: TB.COL.inkSoft }); });
         ui.hot(x, y, w, h, null);   // a tap on the list itself is not a tap outside it: the close box, or a tap beside the panel, closes
@@ -98,7 +108,6 @@
         ui.closeBox(ctx, x + w - 19, y + 5, function () { TB.sfx("back"); ui.pop(m); });
       },
     };
-    void items;
     ui.push(m);
   };
 
@@ -185,8 +194,8 @@
   // what can be done with a thing in the bag, as menu rows (none for most finds)
   function itemActs(id) {
     var item = D.items[id], st = TB.state, acts = [];
-    // things made by paw out of this one (D.recipes): the row is there whether or not there is enough yet,
-    // so the bag says what each takes and how far along you are
+    // the one thing made here out of this one (D.recipes with no asker: the flower crown). The row is there
+    // whether or not there is enough yet, so the bag says what it takes and how far along you are
     Object.keys(D.recipes || {}).forEach(function (rid) {
       var r = D.recipes[rid];
       if (!(id in r.from) || !game.recipeKnown(rid)) return;
@@ -411,7 +420,7 @@
           } else if (d.id === "francois") {
             para("Head Lookout. Likes green beans, cheese, turkey, walks, outdoor dining and ping pong. Dislikes hot-air balloons, thunder, fireworks and the vet. Executive producer.");
             para(st.followers.indexOf("francois") >= 0 ? "Walking with you." : "Loves a walk. Ask him.", TB.COL.green);
-            para(move("ring", "The Lookout's Bark") + " His is twice as loud.", TB.COL.blue);
+            para(move("f_dance", "The Tibbie Dance"), TB.COL.blue);
           } else if (kn === 1) {
             para(d.bio || "");
             para("Wants: " + game.wantText(d), TB.COL.goldDark);

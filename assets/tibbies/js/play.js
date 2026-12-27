@@ -79,6 +79,7 @@
     // the player
     var sp = world.spots.player;
     if (!st.x) { st.x = sp.tx * T + 8; st.y = sp.ty * T + 11; }
+    if (TB.localTest) TB.debugUnlock = !!st.flags.testOpen;   // the test save has the whole valley open (main.js: ?testsave)
     var pl = new TB.Dog({ id: "player", name: st.name, coat: st.coat, markings: st.markings, x: st.x, y: st.y, mode: "player", voice: 1.05 });
     pl.dir = st.dir || "down";
     pl.ignoreLock = false;
@@ -143,7 +144,7 @@
       var wide = !f.small && !f.mid;
       var friend = new TB.Friend({
         id: f.id, name: f.name, key: f.id, voice: f.voice, naps: f.naps, small: f.small, mid: f.mid, spins: f.spins,
-        prop: f.id === "fluff" ? TB.friendSpr(f, "toy") : null,
+        prop: null,   // (Fluff's toy used to lie here for good: now it is the squeaky duck, out now and then: keepTick)
         x: wide ? (s.tx + 1) * T : s.tx * T + 8, y: s.ty * T + 13,
       });
       friend.post = { tx: s.tx, ty: s.ty, wide: wide, x: friend.x, y: friend.y };
@@ -224,6 +225,7 @@
     world.objects.sort(function (a, b) { return a.sy - b.sy; });
 
     play.newDay(true);
+    game.pursePay();
     game.assignRoles(true);
     game.updateFrancois();
     Object.keys(play.dogs).forEach(function (id) {
@@ -1071,6 +1073,18 @@
     if (dog.wild) {
       if (!st.met[def.id]) {
         st.met[def.id] = { t: Date.now(), balloons: st.stats.balloons };
+        // Jampa, found on floor five and waiting by the cave door, has nothing left to ask for. The hello was
+        // said down there, and so was the wish (to be found): up here it is the thanks, and home.
+        if (def.zone === "caves" && game.wantMet(def)) {
+          TB.say((def.lines.thanks || ["I will come home."]).slice(), {
+            who: TB.whoDog(dog, "happy"), onDone: function () {
+              dog.wild = false;
+              game.befriend(dog);
+              if (def.fact) setTimeout(function () { TB.toast("Tibbie fact: " + def.fact, "items/book", 7); }, 2400);
+            },
+          });
+          return;
+        }
         // he wants to see a balloon chased off: one chased before this hello does not count, so send the next one soon
         if (def.want && def.want.deed === "balloon" && !TB.time.isNight()) play.balloonT = Math.min(play.balloonT, 25);
         // the first hello says the whole of the wish: what it is made of, and that you make it yourself
@@ -1079,14 +1093,16 @@
         return;
       }
       if (game.wantMet(def)) {
-        TB.say((def.lines.thanks || ["I will come home."]).slice(), {
+        // what you brought is made up in front of them first, and then come the thanks
+        var wish = def.want && def.want.type === "item" && D.recipes[def.want.item] ? def.want.item : null;
+        (wish ? play.making : function (a, b, go) { go(); })(dog, wish, function () { TB.say((def.lines.thanks || ["I will come home."]).slice(), {
           who: TB.whoDog(dog, "happy"), onDone: function () {
             dog.wild = false;
             if (dog.tangled) { dog.tangled = false; dog.frozen = false; if (dog.ownHome) dog.home = dog.ownHome; play.burst(dog.x, dog.y - 6, "nature/dust_0", 6); TB.sfx("dig"); }
             game.befriend(dog);
             if (def.fact) setTimeout(function () { TB.toast("Tibbie fact: " + def.fact, "items/book", 7); }, 2400);
           },
-        });
+        }); });
         return;
       }
       TB.say([one(def.lines.hint)], { who: who, onDone: function () { TB.toast(def.name + " wants: " + game.wantText(def), "items/bubble_question", 4); } });
@@ -1095,7 +1111,7 @@
     game.nuzzle(dog);
     TB.sfx("heart");
     var pool = dog.mode === "post" && def.lines.wall ? def.lines.wall.concat(def.lines.pack || []) : def.lines.pack || ["..."];
-    TB.say([one(pool)], { who: TB.whoDog(dog, "happy") });
+    TB.say([one(pool)], { who: TB.whoDog(dog, "happy"), quick: true });
   }
 
   // ---------------------------------------------------------------- the friends' posts and the cats' places
@@ -1455,11 +1471,15 @@
       }
       // you have what they asked for
       var thing = ((D.items[w.item] || {}).name || w.item).toLowerCase();
-      TB.confirm("Give " + f.name + " " + (w.qty > 1 ? w.qty + " " + thing + "s" : "the " + thing) + "?", "Yes", "Not yet", function (yes) {
+      // (something made of several finds, and not made up already: what is handed over is the makings)
+      var makings = !!D.recipes[w.item] && TB.inv.count(w.item) < (w.qty || 1);
+      TB.confirm("Give " + f.name + " " + (makings ? "everything for the " + thing : w.qty > 1 ? w.qty + " " + thing + "s" : "the " + thing) + "?", "Yes", "Not yet", function (yes) {
         if (!yes) return;
         // it leaves the bag when the thanks have been said, in the same step as the joining: a save made
         // while the thanks are up (the autosave, a phone put down) holds neither or both
-        TB.say(thanks(), { who: who, onDone: function () { if (TB.inv.take(w.item, w.qty || 1)) joined(); } });
+        // (the making is only the picture of it: see play.making)
+        var say = function () { TB.say(thanks(), { who: who, onDone: function () { if (game.takeWish(w.item, w.qty)) joined(); } }); };
+        if (D.recipes[w.item]) play.making(f, w.item, say); else say();
       });
       return;
     }
@@ -1662,9 +1682,14 @@
       TB.say([one(lines || ["Seeds, toys, comforts. Biscuits accepted."])], { who: who, onDone: function () { game.openShop("stall"); } });
     } else if (p.id === "gardener") {
       if (!st.flags.gardenerGift) {
-        st.flags.gardenerGift = 1;
-        TB.inv.add("bean_seeds", 3);
-        TB.say(["A new little lion! Here, three bean seeds to start you off.", "Plant them in the soil, water them, and wait. Beans are quick."], { who: who, onDone: function () { TB.toast("Got 3 × Bean seeds.", "items/bean_seeds"); } });
+        st.flags.gardenerGift = 2;
+        TB.inv.add("bean_seeds", 3); TB.inv.add("carrot_seeds", 3);
+        TB.say(["A new little lion! Here, three bean seeds and three carrot seeds to start you off.", "Plant them in the soil, water them, and wait. Neither takes long. Now and then a crop leaves you a seed or two for next time."], { who: who, onDone: function () { TB.toast("Got 3 × Bean seeds and 3 × Carrot seeds.", "items/bean_seeds"); } });
+      } else if (st.flags.gardenerGift === 1) {
+        // a game from before she gave carrots as well: she makes it up
+        st.flags.gardenerGift = 2;
+        TB.inv.add("carrot_seeds", 3);
+        TB.say(["There you are. I never gave you your carrots, did I? Three carrot seeds. Quick growers.", "And mind the crops when you pick them: now and then one leaves you a seed or two for next time."], { who: who, onDone: function () { TB.toast("Got 3 × Carrot seeds.", "items/carrot_seeds"); } });
       } else if (st.met[BRAMBLE.id] && !st.pack[BRAMBLE.id] && !TB.inv.count("garden_shears")) {
         // somebody is caught in the bramble: she lends her shears
         TB.say((S("humans.gardener_shears", ["Tangled in the bramble? Take my shears. Bring them back sharp."]) || []).slice(), { who: who, onDone: function () {
@@ -1758,7 +1783,7 @@
     function ok(id) { return all.indexOf(id) >= 0; }
     var team = (st.delve && st.delve.team ? st.delve.team : st.followers).filter(ok).slice(0, MAX);
     function moveOf(def) {
-      if (def.id === "francois") return { id: "ring", name: "The Lookout's Bark", more: " His is twice as loud." };
+      if (def.id === "francois") return { id: "f_dance", name: "The Tibbie Dance", more: "" };
       return { id: P[def.power] ? def.power : "ring", name: def.powerName || "Bark", more: "" };
     }
     // Leo's brother comes with him: one choice, two cats
@@ -1841,6 +1866,7 @@
                 syncSprinkles();
                 play.lineUp();   // whoever is walking with you is by the bed as well, next to you
                 TB.say([thought("cave_wake", "You wake in the good bed. It was only a dream. Mostly.")]);
+                if (game.friendNews("mochi")) TB.toast("Mochi would like to know you are back. She is by the campfire in the pine forest.", "items/heart", 6);
               }
             }
           },
@@ -1934,6 +1960,18 @@
       if (dist < 70 && !d.wild && Math.random() < 0.5 && d.state !== "sleep") {
         setTimeout(function () { if (d.state === "sleep") return; var was = d.state; d.setState("bark"); TB.sfx("bark", { pitch: d.voice, vol: 0.5 }); play.fx.push({ kind: "ring", x: d.x, y: d.y - 8, life: 0.4, t: 0 }); setTimeout(function () { if (d.state === "bark") d.setState(was === "walk" || was === "run" ? "idle" : was); }, 300); }, 150 + Math.random() * 400);
       } else if (dist < 50 && d.wild) d.say("bubble_exclaim", 1.2);
+    });
+    // the dogs among your friends, when they are out walking with you: every one of them joins in, each in its
+    // own voice, a moment after you (Braxton's is very low)
+    Object.keys(play.friends || {}).forEach(function (id, n) {
+      var f = play.friends[id];
+      if (!f || f.hidden || f.mode !== "follow") return;
+      setTimeout(function () {
+        if (f.mode !== "follow" || TB.scene !== play) return;
+        f.barkT = 0.28;
+        TB.sfx("bark", { pitch: f.voice, vol: 0.7 });
+        play.fx.push({ kind: "ring", x: f.x, y: f.y - (f.small ? 8 : f.mid ? 14 : 20), life: 0.4, t: 0 });
+      }, 170 + n * 120);
     });
     // balloons
     play.balloons.forEach(function (b) {
@@ -2230,6 +2268,177 @@
   }
 
   // ---------------------------------------------------------------- update
+  // ---------------------------------------------------------------- keepsakes (D.keeps)
+  // Whoever was brought something has it out now and then: when they are home (in the pack, or a friend), at
+  // rest, and not out walking with you. It comes out for a quarter of a minute or so, then is put away again.
+  function keepMine(a) { return a.friend || a.cat ? game.friendIn(a.id) : !!TB.state.pack[a.id]; }
+  function keepStill(a, k) {
+    if (a.hidden || a.mode === "follow" || a.frozen || a.warming) return false;
+    if (a.cat) return a.state === "sit" || (k.style === "under" && a.state === "sleep");
+    if (a.friend) return !a.mode && !(a.spinT > 0) && (k.style === "under" || !a.asleep());
+    return !a.moving && (a.state === "sit" || a.state === "idle" || a.state === "sploot" || (k.style === "under" && a.state === "sleep"));
+  }
+  function keepTick(dt) {
+    var K = D.keeps || {}, off = !!(play.gathering || play.cutscene || play.fright);
+    for (var i = 0; i < TB.actors.length; i++) {
+      var a = TB.actors[i], k = a.id && K[a.id];
+      if (!k || a === TB.player) continue;
+      // just made for them (play.making): it stays out for a good while, joined yet or not, until they walk off
+      if (a.keepHold > 0) {
+        a.keepHold -= dt;
+        if (!a.hidden && a.mode !== "follow" && !a.moving) {
+          a.keepOut = true; a.keepAge = (a.keepAge || 0) + dt; a.keepT = 8 + Math.random() * 8;
+          if (a.wagT !== undefined) a.wagT = Math.max(a.wagT, 0.4); else if (!a.cat) a.wag = true;
+          continue;
+        }
+        a.keepHold = 0;
+      }
+      if (off || !keepMine(a) || !keepStill(a, k)) { a.keepOut = false; a.keepT = 2 + Math.random() * 6; continue; }
+      if (a.keepT === undefined) a.keepT = 1 + Math.random() * 12;
+      a.keepT -= dt;
+      if (a.keepOut) a.keepAge += dt;
+      if (a.keepT <= 0) {
+        // it needs clear ground beside them: not shoulder to shoulder on the wall, not up against a rock
+        if (!a.keepOut && k.style !== "under") { a.keepSide = keepSide(a); if (!a.keepSide) { a.keepT = 4 + Math.random() * 4; continue; } }
+        a.keepOut = !a.keepOut; a.keepAge = 0;
+        a.keepT = a.keepOut ? 14 + Math.random() * 10 : 12 + Math.random() * 18;
+        if (a.keepOut && a.say && Math.abs(a.x - TB.player.x) < view.w && Math.abs(a.y - TB.player.y) < view.h) a.say("bubble_heart", 1.6);
+      }
+      if (a.keepOut) { if (a.wagT !== undefined) a.wagT = Math.max(a.wagT, 0.4); else if (!a.cat) a.wag = true; }
+    }
+  }
+  function keepGap(a) { return a.friend ? (a.small ? 15 : a.mid ? 18 : 25) : 12; }
+  // which side of them it lies: the way they face if that is clear, else the other, else nowhere (0)
+  function keepSide(a) {
+    var first = a.dir === "left" ? -1 : a.dir === "right" ? 1 : TB.hash(a.id) % 2 ? 1 : -1, gap = keepGap(a);
+    for (var n = 0; n < 2; n++) {
+      var side = n ? -first : first, x = a.x + side * gap, ok = !world.isSolid(Math.floor(x / T), Math.floor((a.y - 3) / T));
+      for (var i = 0; ok && i < TB.actors.length; i++) {
+        var b = TB.actors[i];
+        if (b !== a && !b.hidden && Math.abs(b.x - x) < 14 && Math.abs(b.y - a.y) < 12) ok = false;
+      }
+      if (ok) return side;
+    }
+    return 0;
+  }
+  // where it is drawn: [x, y, sort line]
+  function keepPlace(a, k) {
+    var age = a.keepAge || 0, drop = age < 0.2 ? Math.round((1 - age / 0.2) * -4) : 0;
+    if (k.style === "under") return [a.x, a.y + 3, a.y - 0.5];
+    var side = a.keepSide || 1, gap = keepGap(a), jx = 0, jy = 0;
+    if (k.style === "bat") {
+      // a pat every three seconds or so: it skips away and back
+      var ph = age % 3;
+      if (ph < 0.9) { jx = Math.round(Math.sin(ph / 0.9 * Math.PI) * 4) * side; jy = -Math.round(Math.abs(Math.sin(ph / 0.9 * Math.PI * 3)) * 2); }
+    }
+    return [a.x + side * gap + jx, a.y + 1 + jy + drop + (a.friend && a.mode ? 2 : 0), a.y + 0.5];
+  }
+
+  // ---------------------------------------------------------------- the making
+  // Handing over the makings of something. They go across one by one, there is a puff, and the finished thing
+  // is held up for a moment at twice its size, with its name. Then it settles beside whoever it is for (on
+  // Metok's head), who keeps it out for a good while (keepHold). Nothing leaves the bag here: this is only the
+  // picture, and then() runs when it is over. A press hurries it along.
+  var MK_FLY = 0.4, MK_GAP = 0.11, MK_MIX = 0.3, MK_SHOW = 1.7, MK_SET = 0.32;
+  play.making = function (a, item, then) {
+    var r = D.recipes[item], pl = TB.player, k = D.keeps[a.id];
+    if (!r || !D.items[item]) { then(); return; }
+    var kinds = TB.inv.count(item) > 0 ? [[item, 1]] : Object.keys(r.from).map(function (id) { return [id, r.from[id]]; });   // (made in an older game: it goes across as it is)
+    var parts = [], i, n;
+    // up to three of each, dealt out in turn so that the kinds are mixed
+    for (n = 0; n < 3; n++) for (i = 0; i < kinds.length; i++) if (n < kinds[i][1] && parts.length < 9) parts.push({ key: D.itemIcon(kinds[i][0]), went: false });
+    var top = a.friend && !a.cat ? (a.small ? 18 : a.mid ? 28 : 38) : 18;
+    var def = a.def || {}, worn = !k && def.wears;
+    var side = k && k.style !== "under" ? (keepSide(a) || (pl.x > a.x ? -1 : 1)) : 0;
+    var m = {
+      kind: "making", t: 0, done: false,
+      gx: a.x, gy: a.y - top - 16,
+      tMix: (parts.length - 1) * MK_GAP + MK_FLY, puffed: false,
+      // where it comes to rest: beside them, under them, or on the head of somebody who wears it
+      tx: worn ? a.x : k && k.style === "under" ? a.x : a.x + side * keepGap(a), ty: worn ? a.y - 9 : k && k.style === "under" ? a.y - 4 : a.y - 6,
+      hurry: function () {
+        var tPuff = m.tMix + MK_MIX;
+        if (m.t < tPuff) m.t = tPuff;                                                  // straight to the puff
+        else if (m.t > tPuff + 0.5 && m.t < tPuff + MK_SHOW) m.t = tPuff + MK_SHOW;    // seen it: down it comes
+      },
+      tapOutside: function () { m.hurry(); },
+      update: function (dt) {
+        var tPuff = m.tMix + MK_MIX, tSet = tPuff + MK_SHOW;
+        if (TB.input.pressed("confirm") || TB.input.pressed("cancel")) { TB.input.consume("confirm"); TB.input.consume("cancel"); m.hurry(); }
+        m.t += dt;
+        parts.forEach(function (p, i) { if (!p.went && m.t >= i * MK_GAP) { p.went = true; if (m.t < tPuff) TB.sfx("pop", { pitch: 0.9 + i * 0.07, vol: 0.5 }); } });
+        if (!m.puffed && m.t >= tPuff) {
+          m.puffed = true;
+          play.burst(m.gx, m.gy + 4, DUST[0], 5);
+          play.fx.push({ kind: "ring", x: m.gx, y: m.gy, life: 0.5, t: 0 });
+          TB.sfx("chest");
+          if (a.wagT !== undefined) a.wagT = Math.max(a.wagT, MK_SHOW + 1); else if (a.setState && !a.cat) a.setState("happy");
+        }
+        if (!m.done && m.t >= tSet + MK_SET) {
+          m.done = true;
+          ui.pop(m);
+          TB.sfx("pick");
+          if (a.say) a.say("bubble_heart", 2.6);   // (now that the thing is no longer in front of it)
+          if (k) { a.keepHold = 45; a.keepOut = true; a.keepAge = 1; a.keepSide = side || 1; }
+          // (Metok has the crown on from here; game.syncWorn keeps it there once Metok is in the pack)
+          else if (worn && def.markings && !def.markings[worn]) { def.markings[worn] = true; a.img = null; }
+          then();
+        }
+      },
+      draw: function (ctx) {
+        var cam = play.cam, t = m.t, tPuff = m.tMix + MK_MIX, tSet = tPuff + MK_SHOW, i;
+        if (t < tPuff) {
+          // on their way over, each in an arc; once there they turn about each other and close in
+          var close = t > m.tMix ? 1 - (t - m.tMix) / MK_MIX : 1;
+          for (i = 0; i < parts.length; i++) {
+            var u = TB.clamp((t - i * MK_GAP) / MK_FLY, 0, 1);
+            if (t < i * MK_GAP) continue;
+            var e = 1 - (1 - u) * (1 - u), ang = i * 2.4 + t * 5, rad = (u >= 1 ? 7 : 7 * e) * close;
+            var x = pl.x + (m.gx - pl.x) * e + Math.cos(ang) * rad * (u >= 1 ? 1 : e), y = pl.y - 10 + (m.gy - (pl.y - 10)) * e - Math.sin(u * Math.PI) * 16 + Math.sin(ang) * rad * 0.6 * (u >= 1 ? 1 : e);
+            TB.spr(ctx, parts[i].key, x - cam.x, y + 8 - cam.y);
+          }
+          return;
+        }
+        var f = TB.frame(D.itemIcon(item)), s, cx = m.gx, cy = m.gy;
+        if (!f) return;
+        if (t < tSet) {
+          // held up: a pop to a little over twice its size, then a slow bob, with a turning ring of light behind
+          var v = (t - tPuff) / 0.2;
+          s = v < 1 ? 2.5 * v : v < 1.6 ? 2.5 - 0.5 * (v - 1) / 0.6 : 2;
+          cy += Math.round(Math.sin((t - tPuff) * 3.2) * 1.5);
+          var glow = Math.min(1, (t - tPuff) / 0.25) * Math.min(1, (tSet - t) / 0.2);
+          for (i = 0; i < 8; i++) {
+            var ra = i * Math.PI / 4 + t * 1.1;
+            for (var d = 0; d < 3; d++) {
+              ctx.fillStyle = (i % 2 ? "rgba(255,236,170," : "rgba(255,250,235,") + (glow * (0.85 - d * 0.22)) + ")";
+              ctx.fillRect(Math.round(cx - cam.x + Math.cos(ra) * (19 + d * 3)) - 1, Math.round(cy - cam.y + Math.sin(ra) * (19 + d * 3)) - 1, 2, 2);
+            }
+          }
+          for (i = 0; i < 4; i++) {
+            var sa = i * 1.7 + 0.6, sf = Math.floor(t * 7 + i * 1.5) % 4;
+            if (TB.has("nature/sparkle_" + sf)) TB.spr(ctx, "nature/sparkle_" + sf, cx - cam.x + Math.cos(sa) * 21, cy - cam.y + Math.sin(sa) * 15 + 4);
+          }
+          if (glow > 0.4) {
+            // (on a dark strip, so that it can be read over flowers and floorboards)
+            var tw = TB.measure(D.items[item].name + "!");
+            ctx.fillStyle = "rgba(44,30,46,0.72)";
+            ctx.fillRect(Math.round(cx - cam.x - tw / 2) - 4, Math.round(m.gy - cam.y) - 33, tw + 8, 12);
+          }
+          if (glow > 0.4) TB.text(ctx, D.items[item].name + "!", Math.round(cx - cam.x), Math.round(m.gy - cam.y) - 31, { align: "center", color: TB.COL.gold, shadow: TB.COL.plum });
+        } else {
+          // and down it comes, to where it will stay
+          var w = TB.clamp((t - tSet) / MK_SET, 0, 1), ew = w * w;
+          s = 2 - ew;
+          cx = m.gx + (m.tx - m.gx) * ew; cy = m.gy + (m.ty - m.gy) * ew;
+        }
+        var sw = Math.round(f.w * s), sh = Math.round(f.h * s);
+        ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(cx - cam.x - sw / 2), Math.round(cy - cam.y - sh / 2), sw, sh);
+      },
+    };
+    pl.dir = Math.abs(a.x - pl.x) > Math.abs(a.y - pl.y) ? (a.x > pl.x ? "right" : "left") : (a.y > pl.y ? "down" : "up");
+    ui.push(m);
+  };
+
   play.update = function (dt) {
     var st = TB.state, pl = TB.player;
     play.time += dt;
@@ -2251,6 +2460,7 @@
     if (pl.emoteT > 0) { pl.emoteT -= dt; if (pl.emoteT <= 0) pl.emote = null; }
 
     for (var i = 0; i < TB.actors.length; i++) { var a = TB.actors[i]; if (a !== pl && !a.hidden) a.update(dt); }
+    keepTick(dt);
     updateAnimals(dt);
     updateBalloons(dt);
     if (!busy) updateFright(dt);
@@ -2374,7 +2584,16 @@
       var pp = world.plots[i], s2 = game.plotState(i);
       if (s2) sortables.push({ y: pp.ty * T + 12, crop: s2, p: pp });
     }
-    for (i = 0; i < TB.actors.length; i++) { var a = TB.actors[i]; if (!a.hidden) sortables.push({ y: a.y, a: a }); }
+    for (i = 0; i < TB.actors.length; i++) {
+      var a = TB.actors[i];
+      if (a.hidden) continue;
+      sortables.push({ y: a.y, a: a });
+      // what they were brought, out beside them (keepTick)
+      if (a.keepOut && D.keeps[a.id]) {
+        var kp = keepPlace(a, D.keeps[a.id]), kk = D.itemIcon(D.keeps[a.id].item);
+        if (TB.has(kk)) sortables.push({ y: kp[2], bramble: kk, x: kp[0], yy: kp[1], shade: D.keeps[a.id].style !== "under" });
+      }
+    }
     // the gatehouse front sorts at its foot line: a dog in the passage goes under it, a dog south of the door over it
     var gate = play.gate;
     if (gate && gate.x + 24 > cam.x && gate.x - 24 < cam.x + view.w && gate.y >= cam.y && gate.y - 64 < cam.y + view.h) sortables.push({ y: gate.y + 1, gate: gate });
@@ -2393,7 +2612,10 @@
       var q = sortables[i];
       if (q.a) q.a.draw(ctx, cam);
       else if (q.gate) TB.spr(ctx, "gatefront/front", q.gate.x - cam.x, q.gate.y - cam.y);
-      else if (q.bramble) TB.spr(ctx, q.bramble, q.x - cam.x, q.yy - cam.y);
+      else if (q.bramble) {
+        if (q.shade) { ctx.fillStyle = "rgba(28,20,32,0.22)"; ctx.fillRect(Math.round(q.x - cam.x) - 5, Math.round(q.y - cam.y) + 1, 10, 2); }
+        TB.spr(ctx, q.bramble, q.x - cam.x, q.yy - cam.y);
+      }
       else if (q.life) drawCritter(ctx, q, cam, time);
       else if (q.crop) {
         TB.spr(ctx, q.crop.crop.sprite + q.crop.stage, q.p.tx * T + 8 - cam.x, q.p.ty * T + 14 - cam.y);

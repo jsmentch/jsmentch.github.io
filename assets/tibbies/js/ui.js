@@ -385,14 +385,17 @@
     lines = paged;
     var m = {
       kind: "dialogue", i: 0, shown: 0, lines: lines, who: opts.who || null, onDone: opts.onDone, blink: 0,
+      // quick: a passing word (a nuzzle). It writes itself out twice as fast and, left alone, goes away by itself
+      // once there has been time to read it: no second press needed.
+      quick: !!opts.quick, restT: 0,
       cur: function () {
         var l = m.lines[m.i];
         return typeof l === "string" ? { text: l, who: m.who } : { text: l.text, who: l.who === undefined ? m.who : l.who };
       },
       advance: function () {
         var c = m.cur();
-        if (m.shown < c.text.length) { m.shown = c.text.length; return; }
-        m.i++; m.shown = 0;
+        if (m.shown < c.text.length && !m.quick) { m.shown = c.text.length; return; }   // (a quick one: one press and it is gone)
+        m.i++; m.shown = 0; m.restT = 0;
         TB.sfx("next");
         if (m.i >= m.lines.length) {
           ui.pop(m);
@@ -402,7 +405,8 @@
       tapOutside: function () { m.advance(); },
       update: function (dt) {
         var c = m.cur(), before = Math.floor(m.shown);
-        m.shown = Math.min(c.text.length, m.shown + dt * 55);
+        m.shown = Math.min(c.text.length, m.shown + dt * (m.quick ? 110 : 55));
+        if (m.quick && m.shown >= c.text.length) { m.restT += dt; if (m.restT > 0.9 + c.text.length * 0.03) { m.restT = 0; m.advance(); return; } }
         if (Math.floor(m.shown) > before && Math.floor(m.shown) % 3 === 0) TB.sfx("talk", c.who && c.who.voice);
         m.blink += dt;
         if (TB.input.pressed("confirm") || TB.input.pressed("cancel")) { TB.input.consume("confirm"); m.advance(); }

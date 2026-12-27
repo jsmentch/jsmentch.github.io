@@ -115,7 +115,7 @@
   game.friendWantMet = function (id) {
     var f = (D.friends || {})[id], w = f && f.want, st = TB.state;
     if (!w) return true;
-    if (w.item && TB.inv.count(w.item) < (w.qty || 1)) return false;
+    if (w.item && !game.hasWish(w.item, w.qty)) return false;
     if (w.night && !time.isNight()) return false;
     if (w.floor && (st.delve.best || 0) < w.floor && TB.delve && TB.delve.start) return false;
     // if the caves failed to load, their wishes are waived so nobody is left out for good
@@ -182,7 +182,7 @@
     if (deed === "sit") return "Sit quietly beside them";
     if (deed === "wheel") return "Spin every courtyard prayer wheel in one day";
     if (deed === "crown") return "Wear a flower crown";
-    if (deed.indexOf("delve") === 0) return "Reach floor " + deed.slice(5) + " of the Dream Caves";
+    if (deed.indexOf("delve") === 0) return "To be found, on floor " + deed.slice(5) + " of the Dream Caves";
     if (deed.indexOf("friend:") === 0) { var f = game.dogDef(deed.slice(7)); return "Bring " + (f ? f.name : "a friend") + " along"; }
     return deed;
   };
@@ -191,7 +191,7 @@
   game.wantMet = function (def) {
     var st = TB.state, w = def.want;
     if (!w) return true;
-    if (w.type === "item") return TB.inv.count(w.item) >= (w.qty || 1);
+    if (w.type === "item") return game.hasWish(w.item, w.qty);
     var deed = w.deed, met = st.met[def.id] || {};
     if (deed === "balloon") return st.stats.balloons > (met.balloons || 0);
     // if a mini-game failed to load, its wish is waived so the pack can still be completed
@@ -217,9 +217,10 @@
   game.befriend = function (dog) {
     var st = TB.state, def = dog.def;
     if (st.pack[def.id]) return;
-    if (def.want && def.want.type === "item") TB.inv.take(def.want.item, def.want.qty || 1);
+    if (def.want && def.want.type === "item") game.takeWish(def.want.item, def.want.qty);
     crownCheck();
     var before = TB.packSize();
+    if (dog.tangled) { dog.tangled = false; dog.frozen = false; if (dog.ownHome) dog.home = dog.ownHome; }   // (out of the bramble, however it came about)
     st.pack[def.id] = { hearts: 1, joined: Date.now(), n: before + 1 };
     game.syncWorn();
     if (def.fact && st.facts.indexOf(def.id) < 0) st.facts.push(def.id);
@@ -227,7 +228,10 @@
     TB.sfx("join");
     dog.setState("happy"); dog.say("bubble_heart", 3);
     if (TB.play) TB.play.burst(dog.x, dog.y - 10, "items/heart", 8);
-    TB.toast(def.name + " joined the pack!  " + n + " / " + TB.TOTAL, "ui/i_paw", 4.5);
+    // nobody comes home empty-pawed: each little lion brings biscuits (st.flags.purse counts who has paid in)
+    st.flags.purse = (st.flags.purse || before) + 1;
+    game.earn(game.HOME_PURSE, true, dog.x, dog.y - 22);
+    TB.toast(def.name + " joined the pack!  " + n + " / " + TB.TOTAL + "  (+" + game.HOME_PURSE + " biscuits)", "ui/i_paw", 4.5);
     if (game.followerCount() < game.FOLLOW_MAX) st.followers.push(def.id);   // three at most, friends included; François on his walk is extra
     // new places
     TB.world.zones.forEach(function (z) {
@@ -435,7 +439,7 @@
     var st = TB.state, n = 0, hearts = 0;
     Object.keys(st.pack).forEach(function (id) { n++; hearts += st.pack[id].hearts || 1; });
     if (n < 2) return 0;
-    var r = n * 0.9 + hearts * 0.25;
+    var r = 1.5 + n * 0.9 + hearts * 0.25;   // (the 1.5 is so that a pack of two is not a long wait for a wedge of cheese)
     if (TB.hasTalent("lookout")) r *= 1.3;
     if (st.flags.blessedDay === st.day) r *= 1.2;
     return r;
@@ -516,7 +520,10 @@
       st.garden[i] = null;
       st.stats.harvests += n;
       TB.sfx("harvest");
-      TB.toast("Picked " + n + " × " + D.items[ps.crop.item].name + ".", D.itemIcon(ps.crop.item));
+      // now and then a crop leaves seed behind for next time: one seed three times in ten, two one time in ten
+      var roll = Math.random(), back = roll < game.SEED_BACK[1] ? 2 : roll < game.SEED_BACK[0] ? 1 : 0, sd = ps.crop.seed;
+      if (back && sd && D.items[sd]) TB.inv.add(sd, back); else back = 0;
+      TB.toast("Picked " + n + " × " + D.items[ps.crop.item].name + (back ? ", and it left " + back + " × " + D.items[sd].name : "") + ".", D.itemIcon(ps.crop.item));
       if (TB.play) TB.play.burst(plot.tx * T + 8, plot.ty * T + 4, D.itemIcon(ps.crop.item), n);
       TB.emit("harvest", ps.crop.item, n);
       return;
@@ -693,15 +700,23 @@
   };
 
   // ---------------------------------------------------------------- crafting and wearing
-  // Things made by paw (D.recipes). Most are somebody's wish, and are made in the Bag, from a row under
-  // any of the finds they take.
-  // is this one known about: its asker has been met and has not had it yet (a thing nobody asked for: always)
+  // Things made out of several finds (D.recipes). Each is somebody's wish, and nobody has to make it up
+  // beforehand: bring what it takes and hand that over (game.hasWish, game.takeWish), and it is put together
+  // there and then. Only a thing with no asker (the flower crown, which you can wear yourself) is made in the Bag.
   game.recipeKnown = function (id) {
-    var r = D.recipes[id], st = TB.state;
-    if (!r) return false;
-    if (!r.who || TB.debugUnlock) return true;
-    if ((D.friends || {})[r.who]) return (!!st.flags["friend_" + r.who] || game.friendStage(r.who) >= 1) && !game.friendIn(r.who);
-    return !!st.met[r.who] && !st.pack[r.who];
+    var r = D.recipes[id];
+    return !!r && !r.who;
+  };
+  // is a wish for `item` in the bag: the thing itself (shears; a crown woven to wear; something made in an
+  // older game) or everything it is made of
+  game.hasWish = function (item, qty) { return TB.inv.count(item) >= (qty || 1) || game.canCraft(item); };
+  // hand it over: the thing itself if it is there, otherwise what it is made of. Says what became of the parts.
+  game.takeWish = function (item, qty) {
+    if (TB.inv.count(item) >= (qty || 1)) return TB.inv.take(item, qty || 1);
+    var r = D.recipes[item];
+    if (!r || !game.canCraft(item)) return false;
+    Object.keys(r.from).forEach(function (k) { TB.inv.take(k, r.from[k]); });   // (play.making has shown it being made)
+    return true;
   };
   game.recipeParts = function (id) {
     var r = D.recipes[id];
@@ -715,7 +730,7 @@
   // for the To do list and the hints: what a wish that is made by paw still needs (nothing once it is in the bag)
   game.madeNote = function (item) {
     if (!D.recipes[item] || TB.inv.count(item)) return "";
-    return " (" + (game.canCraft(item) ? "all found: make it from your bag" : game.recipeProgress(item)) + ")";
+    return " (" + (game.canCraft(item) ? "all found: bring it over" : game.recipeProgress(item)) + ")";
   };
   game.craft = function (id) {
     var r = D.recipes[id];
@@ -726,6 +741,17 @@
     TB.toast(r.done, D.itemIcon(id));
     return true;
   };
+  game.HOME_PURSE = 20;          // biscuits each tibbie brings home on joining the pack
+  // A game from before tibbies brought biscuits home: the pack turns out its pockets, once, for everyone already in.
+  game.pursePay = function () {
+    var st = TB.state, n = TB.packSize(), owed = n - (st.flags.purse || 0);
+    st.flags.purse = n;
+    if (owed <= 0) return 0;
+    game.earn(owed * game.HOME_PURSE, true);
+    TB.toast("The pack turned out its pockets: " + owed * game.HOME_PURSE + " biscuits.", "ui/i_biscuit", 5);
+    return owed * game.HOME_PURSE;
+  };
+  game.SEED_BACK = [0.4, 0.1];   // a harvest gives back at least one seed below the first, two below the second
   game.CROWN_FLOWERS = D.recipes.flower_crown.from.flower;
   game.GREAT_STICKS = D.recipes.great_stick.from.stick;
   game.weaveCrown = function () { return game.craft("flower_crown"); };
@@ -824,20 +850,29 @@
       text = String(one(text));
       return text.indexOf(f.name + ":") === 0 ? text : f.name + ": " + text;
     }
-    if (w.returns) ready = game.friendNews(id);   // there is a trip down she has not heard about
+    if (w.returns) {
+      ready = game.friendNews(id);   // there is a trip down she has not heard about: any time will do
+      if (ready) return f.name + ": You are back from the caves. Go and tell her (" + (st.flags[id + "_n"] || 0) + " / " + w.returns + ")  (ready!)";
+    }
     return f.name + ": " + game.friendWantText(id) + (ready ? "  (ready!)" : "");
   }
-  game.todo = function () {
-    var st = TB.state, out = [], n = TB.packSize();
-    if (!st.flags.intro) return ["Talk to François on the wall."];
+  // The To do list as plain lines (game.todoRows has, for each, whose line it is)
+  game.todo = function () { return game.todoRows().map(function (r) { return r.s; }); };
+  // [{ s: the line, who: the animal it is about, or nothing }]: the list draws a small face for who
+  game.todoRows = function () {
+    var st = TB.state, rows = [], n = TB.packSize(), who = null;
+    var out = { push: function (s) { rows.push({ s: s, who: who }); who = null; } };
+    if (!st.flags.intro) return [{ s: "Talk to François on the wall.", who: "francois" }];
     var act = game.act();
-    if (act) out.push(act.goal);
+    // (Jampa's face only once Jampa has been found and is up at the cave door)
+    if (act) { who = act.n === 2 && play_jampaUp() ? "jampa" : null; out.push(act.goal); }
     (D.roster || []).forEach(function (def) {
       if (st.pack[def.id] || !st.met[def.id]) return;
+      who = def.id;
       out.push(def.name + ": " + game.wantText(def) + (game.wantMet(def) ? "  (ready!)" : ""));
     });
     (D.friendList || D.friendIds || []).forEach(function (id) {
-      if (game.friendStage(id) === 1) out.push(friendRow(id));
+      if (game.friendStage(id) === 1) { who = id; out.push(friendRow(id)); }
     });
     var next = null;
     TB.world.zones.forEach(function (z) { if (z.need > n && (!next || z.need < next.need)) next = z; });
@@ -854,8 +889,9 @@
     var unmet = open.filter(function (d) { return d.when !== "night"; });
     if (unmet.length) out.push(unmet.length + " tibbie" + (unmet.length > 1 ? "s" : "") + " nearby you have not met.");
     if (!st.stats.balloons) out.push("Bark at a hot-air balloon to chase it off.");
-    return out;
+    return rows;
   };
+  function play_jampaUp() { var jd = TB.play && TB.play.dogs && TB.play.dogs.jampa; return jd ? !jd.hidden : game.bossBeaten("boss_balloon"); }
 
   // ---------------------------------------------------------------- new day
   TB.on("newday", function () {

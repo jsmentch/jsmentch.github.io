@@ -139,8 +139,8 @@
    ],
    "hint": [
     "I don't know you. I know the cheese from the café. We go back.",
-    "Someone who arrived with a cheese board would be less of a stranger. Three wedges. Three apples, for the look of it.",
-    "You'd set it out yourself, from your bag. I wouldn't watch."
+    "Someone who arrived with a cheese board would be less of a stranger. One good wedge. Two apples, for the look of it.",
+    "Bring the cheese and the apples. I'll set them out myself. Don't watch."
    ],
    "thanks": [
     "Fine. You're no longer a stranger. You're an acquaintance with a cheese board.",
@@ -194,8 +194,8 @@
    ],
    "hint": [
     "A proper gift comes wrapped in a white scarf. The trader keeps them on her top shelf.",
-    "And a scarf is wrapped round something. Two bones, say. Four flowers, tucked in. I'm only saying.",
-    "You'd fold it yourself, from your bag. If a dog were to be given properly."
+    "And a scarf is wrapped round something. A bone, say. Two flowers, tucked in. I'm only saying.",
+    "Bring the scarf and what goes in it. The folding can be done here. If a dog were to be given properly."
    ],
    "thanks": [
     "A gift, in a khata. Correctly folded, even. Then I am given, and I accept.",
@@ -301,12 +301,12 @@
     "The gardener and I have an understanding. She doesn't understand it yet."
    ],
    "hint": [
-    "If someone grew a whole basket on purpose and handed it over, that wouldn't be stealing.",
-    "Eight carrots. Six beans. I've counted what's in those beds often enough to know a basket when I see one.",
-    "You fill it yourself, from your bag. I'd like to try the honest life. Just to see how it tastes."
+    "If someone made up a plate of crudités on purpose and handed it over, that wouldn't be stealing.",
+    "Four carrots. Three beans. Raw, cut, laid out. I've counted what's in those beds often enough to know crudités when I see them.",
+    "Just bring them. I'll do the arranging. I'd like to try the honest life. Just to see how it tastes."
    ],
    "thanks": [
-    "A whole basket, freely given. So this is how it feels. Crunchy.",
+    "Crudités, freely given. So this is how it feels. Crunchy.",
     "I'll come to the wall. Don't count the beans on your way out."
    ],
    "pack": [
@@ -359,7 +359,7 @@
    "hint": [
     "An apology would be nice. A proper one. Woven. The kind that sits on the head.",
     "The meadow's full of flowers. I'm not picking them myself. I'm sulking.",
-    "A proper crown takes ten flowers. I counted. From here. Lying down."
+    "A proper crown takes eight flowers. I counted. From here. Lying down."
    ],
    "thanks": [
     "Oh. It's a crown. For me. I suppose I've been not speaking long enough.",
@@ -413,8 +413,8 @@
    ],
    "hint": [
     "I had a tennis ball. It's in my spot. It's happy there. Now I've nothing to chase.",
-    "Two tennis balls would be right. And two of the small white ones. And apples. And berries. Four each. They all roll.",
-    "Put them in one bag, from your bag. One to keep, and the rest to also keep."
+    "A tennis ball would be right. And two of the small white ones. And apples. And berries. Three each. They all roll.",
+    "Bring them all at once. One to keep, and the rest to also keep."
    ],
    "thanks": [
     "A whole bag of round things. You understand me. Nobody has understood me before.",
@@ -468,11 +468,11 @@
    ],
    "hint": [
     "In the old days we barked and the mastiffs came running. Now a cow looks up.",
-    "An alarm ought to carry. One bell is a doorbell. Three bells, up on a stick, is an announcement.",
-    "You'd hang them yourself, from your bag. I've been doing it all by throat."
+    "An alarm ought to carry. One bell is a doorbell. Two bells, up on a stick, is an announcement.",
+    "Bring the bells and the stick. We'll hang them here. I've been doing it all by throat."
    ],
    "thanks": [
-    "A bell pole. Three bells. Now when I say something, the whole valley will have to know.",
+    "A bell pole. Two bells. Now when I say something, the whole valley will have to know.",
     "To the wall, then. A real wall. I've been practising on a rock."
    ],
    "pack": [
@@ -576,8 +576,8 @@
    ],
    "hint": [
     "There's an apple tree across the clearing. Good apples. Wrong tree.",
-    "I'm not coming down for less than a basket. Six apples. Four lots of berries. Four pinecones, for throwing.",
-    "Fill it from your bag. It's a long way down and I'd be giving up a view."
+    "I'm not coming down for less than a basket. Four apples. Three lots of berries. Three pinecones, for throwing.",
+    "Bring the lot. It's a long way down and I'd be giving up a view."
    ],
    "thanks": [
     "A basket. Fine. Stand back. I'm coming down the fast way.",
@@ -739,8 +739,8 @@
    ],
    "hint": [
     "It's the glare off the lake. I have to squint, and squinting is effort.",
-    "They say there are dark glasses down in those caves. The trader had a pair once, too.",
-    "And a blanket to lie on. And a cold coffee. Pack it up as one kit, from your bag. I'd go myself, but. The sun."
+    "They say there are dark glasses down in those caves. The trader keeps a pair, too.",
+    "And a blanket to lie on. And a cold coffee. Bring all three together. I'd go myself, but. The sun."
    ],
    "thanks": [
     "Oh, that's much better. Glasses on, blanket down, coffee within reach. Hello, sun.",
@@ -793,9 +793,9 @@
     "I've just finished my left side. It took an hour. Don't shake near me."
    ],
    "hint": [
-    "The smooth stones in the shallows are very fine. Twelve, stacked flat, would make a proper seat.",
+    "The smooth stones in the shallows are very fine. Eight, stacked flat, would make a proper seat.",
     "I won't be fetching them. They're in the wet. You look like you don't mind the wet.",
-    "Stack them yourself, from your bag. Dry. I shall know."
+    "Bring them all. Dry. I shall know. The stacking I will see to."
    ],
    "thanks": [
     "A stone seat, and you dried every one. I didn't ask you to dry them. You may stay.",
@@ -903,7 +903,7 @@
    "hint": [
     "The one thing this mountain lacks is coffee. Cold coffee. A Finn runs on it.",
     "The café in the village does one with ice. Bring two. One is for now and one is for later.",
-    "Pack them in snowflakes for the climb. Eight should hold. You do that from your bag. Ice, they charge for. Up here it's free."
+    "And snowflakes to pack them in for the climb. Five should hold. Ice, they charge for. Up here it's free."
    ],
    "thanks": [
     "Coffee. Still cold. Carried up a mountain in its own snow. Kindest thing since the sauna.",
@@ -958,7 +958,7 @@
    "hint": [
     "All those years I was the warm thing in the bed. Nobody asks who warms the warm thing.",
     "A nest wants a blanket, thick and woollen. A cushion under it. A sock at each end, for the draught.",
-    "You make it up yourself, from your bag. I've been nesting on a kitchen towel since autumn."
+    "Bring them and I'll make it up myself. I've been nesting on a kitchen towel since autumn."
    ],
    "thanks": [
     "Wool. A cushion. Socks. Oh, that is a nest. Turn round three times with me. Go on.",
@@ -1012,7 +1012,7 @@
    ],
    "hint": [
     "I had hot dumplings once. Somebody's lunch. I counted five. Then there were none.",
-    "Five dumplings, and two butter teas to go with them. Packed as a lunch. You pack it from your bag.",
+    "Five dumplings, and a butter tea to go with them. Bring them together. That's a lunch.",
     "I've counted to five every day since. It isn't the same without them."
    ],
    "thanks": [
@@ -1516,7 +1516,7 @@
    ],
    "ask": [
     "You go down into the cave, I hear. I would come. But the night watch is long, and a dog does not leave a gate on an empty stomach.",
-    "A watchman's supper. Three butter teas, four momos, three bones. You pack it yourself, from your bag.",
+    "A watchman's supper. Two butter teas, three momos, two bones. Bring it all together.",
     "Bring it after dark. Then we will talk."
    ],
    "waiting": [
@@ -1627,11 +1627,11 @@
    "ask": [
     "Do you know the best thing there is? A squeaky toy. You bite it and it says something.",
     "Do you know the second best thing? A duck. I saw one once, on this lake. It would not come over.",
-    "So: a squeaky duck. One squeaky toy from the trader, in a coat of six feathers. You make it yourself, from your bag. I thought of it on my own."
+    "So: a squeaky duck. One squeaky toy from the trader, and four feathers for its coat. Bring them and we make a duck. I thought of it on my own."
    ],
    "waiting": [
     "I have been watching for the duck. It is still not coming over. A squeaky duck would be over here.",
-    "Six feathers and one squeaky toy. I have been practising the bite. On nothing. It is not the same.",
+    "Four feathers and one squeaky toy. I have been practising the bite. On nothing. It is not the same.",
     "No duck yet? That is all right. You came to see me. That is good too."
    ],
    "thanks": [
@@ -1647,16 +1647,16 @@
    ],
    "ask": [
     "Do you know what I like best? Feathers. They float, and then you jump, and then they float again.",
-    "A dream catcher is the thing. A hoop of six sticks, and eight feathers hung from it. Bat one and they all swing.",
-    "You weave it yourself, from your bag. Bring it and I will show you my pounce. Nobody pounces like a Chin."
+    "A dream catcher is the thing. A hoop of four sticks, and six feathers hung from it. Bat one and they all swing.",
+    "Bring the sticks and the feathers and we will weave it here. Then I will show you my pounce. Nobody pounces like a Chin."
    ],
    "waiting": [
-    "Feathers turn up in the grass, by the trees. Eight of them! And six sticks for the hoop. I can wait. I am waiting very fast.",
+    "Feathers turn up in the grass, by the trees. Six of them! And four sticks for the hoop. I can wait. I am waiting very fast.",
     "I practised my pounce on a leaf this morning. I missed. It was wonderful.",
-    "Eight feathers. Not seven. With seven there is one fewer to look forward to."
+    "Six feathers. Not five. With five there is one fewer to look forward to."
    ],
    "thanks": [
-    "Oh! Oh, they swing. All eight of them. They are perfect. Watch, watch.",
+    "Oh! Oh, they swing. All six of them. They are perfect. Watch, watch.",
     "Did you see? Up, over, and down on top of it. That is the Chin pounce. Things nearby go quite dizzy.",
     "Take me down into your cave some time. I will pounce for the Jitters. They will not know which way is up."
    ],
@@ -1691,12 +1691,12 @@
    ],
    "ask": [
     "I like to carry a stick. A good one. Long enough to stick out both sides.",
-    "No stick has been long enough yet. I have tried a lot of them. A great stick would be. Eight good sticks, bound into one.",
-    "Could you make me one? You bind them yourself, from your bag, once you have eight."
+    "No stick has been long enough yet. I have tried a lot of them. A great stick would be. Six good sticks, bound into one.",
+    "Could you bring me six? We can bind them here. I will hold the end."
    ],
    "waiting": [
     "Sticks lie at the foot of the wall and the cliffs. The good ones are a bit heavy. You will know.",
-    "Eight sticks make a great stick. Bind them from your bag when you have eight. I am keeping a place for it. Here.",
+    "Six sticks make a great stick. Bring them when you have six. I am keeping a place for it. Here.",
     "Everybody is where they were. You are a bit closer. Hello."
    ],
    "thanks": [
@@ -1732,7 +1732,7 @@
     "People go down into the caves, you know. Then I do not know where they are. I find that hard."
    ],
    "ask": [
-    "Could you do something for me? When you come back up, come and tell me. Every time. Just for a while.",
+    "Could you do something for me? Each time you come back up, come and tell me. It need not be right away. Three times, I think. Then I will know.",
     "I know it is a long walk. You need not stay. Only say that you are back. Then I can stop listening for you."
    ],
    "waiting": [
@@ -1784,7 +1784,7 @@
    "ask": [
     "The green eyes go from the ball, to you, to the ball. It is quite clear what is wanted.",
     "Not this ball. This one is busy. Several, knotted into a sock so that they rattle, would do very well.",
-    "Five ping-pong balls and one sock. You knot it yourself, from your bag. Kiko has plainly thought about this."
+    "Three ping-pong balls and one sock. The knot is easily done. Kiko has plainly thought about this."
    ],
    "waiting": [
     "Kiko looks at your paws. No rattle sock. Kiko looks at the table again. The table, at least, has a ball.",
