@@ -128,13 +128,13 @@
   };
 
   // ---------------------------------------------------------------- manager
-  var ui = (TB.ui = { stack: [], toasts: [], hots: [], zones: [], pressedHot: null, drag: null, wheelAcc: 0, t: 0 });
+  var ui = (TB.ui = { stack: [], toasts: [], hots: [], zones: [], pressedHot: null, drag: null, wheelAcc: 0, t: 0, shownAt: -1, dead: false });
 
   // the press that opens a dialog must not also act on it
-  ui.push = function (modal) { ui.stack.push(modal); ui.swallow = true; if (modal.open) modal.open(); return modal; };
+  ui.push = function (modal) { ui.stack.push(modal); ui.swallow = true; ui.shownAt = ui.t; if (modal.open) modal.open(); return modal; };
   ui.pop = function (modal) {
     var i = modal ? ui.stack.indexOf(modal) : ui.stack.length - 1;
-    if (i >= 0) { var m = ui.stack.splice(i, 1)[0]; if (m.close) m.close(); }
+    if (i >= 0) { var m = ui.stack.splice(i, 1)[0]; if (i === ui.stack.length) ui.shownAt = ui.t; if (m.close) m.close(); }
   };
   ui.top = function () { return ui.stack[ui.stack.length - 1] || null; };
   ui.busy = function () { return ui.stack.length > 0; };
@@ -181,12 +181,38 @@
   ui.scrollArrows = function (ctx, ax, upY, downY, canUp, canDown, page) {
     if (canUp) {
       TB.spr(ctx, "ui/i_arrow_u", ax, upY, { tl: true });
-      ui.hot(ax - 14, upY - 6, 26, 16, function () { page(-1); });
+      ui.hot(ax - 14, upY - 8, 28, 20, function () { page(-1); });
     }
     if (canDown) {
       TB.spr(ctx, "ui/i_arrow_d", ax, downY, { tl: true });
-      ui.hot(ax - 14, downY - 3, 26, 16, function () { page(1); });
+      ui.hot(ax - 14, downY - 4, 28, 20, function () { page(1); });
     }
+  };
+
+  // How tall a list row is: a finger needs more room than a cursor does.
+  ui.rowH = function () { return TB.input.touch ? 18 : 14; };
+
+  // The close box in the top right corner of a panel: a 13x13 drawing with its top-left at x,y. The
+  // tap target is 22x22 and reaches a little past the drawing (and past the panel's corner).
+  // Call it AFTER everything it may overlap, so that it wins.
+  ui.closeBox = function (ctx, x, y, fn) {
+    x = Math.round(x); y = Math.round(y);
+    var hx = x - 4, hy = y - 8, down = ui.isPressed(hx, hy, 22, 22);
+    ctx.fillStyle = "#6b4430"; ctx.fillRect(x + 1, y, 11, 13); ctx.fillRect(x, y + 1, 13, 11);
+    ctx.fillStyle = down ? "#e6d2ac" : "#fff4dc"; ctx.fillRect(x + 1, y + 1, 11, 11);
+    if (!down) { ctx.fillStyle = "#ecdcb8"; ctx.fillRect(x + 1, y + 10, 11, 2); }
+    ctx.fillStyle = TB.COL.red;
+    for (var i = 0; i < 5; i++) { ctx.fillRect(x + 3 + i, y + 4 + i, 2, 1); ctx.fillRect(x + 8 - i, y + 4 + i, 2, 1); }
+    ui.hot(hx, hy, 22, 22, fn);
+  };
+
+  // A line cut to fit maxW, ending in an ellipsis when something had to go.
+  // more: something was cut off already, so it ends in an ellipsis whether it fits or not.
+  TB.fit = function (str, maxW, font, more) {
+    str = String(str);
+    if (!more && TB.measure(str, font) <= maxW) return str;
+    while (str.length > 1 && TB.measure(str + "\u2026", font) > maxW) str = str.slice(0, -1);
+    return str.replace(/[ ,.:;]+$/, "") + "\u2026";
   };
 
   function dropPress() {
@@ -202,6 +228,11 @@
       // not ours: leave alone whatever another finger is holding down
       if (!h && !ui.busy()) return false;
       dropPress();
+      // A menu that has only just appeared (or been uncovered) does not take a press yet: the second
+      // tap of a double tap must not choose a row of the menu the first tap opened. Dialogue is exempt.
+      var fresh = ui.top();
+      ui.dead = !!(fresh && fresh.kind !== "dialogue" && ui.t - ui.shownAt < 0.35);
+      if (ui.dead) { ui.pressedHot = null; ui.drag = null; return true; }
       ui.pressedHot = h;
       var z = findIn(ui.zones, x, y);
       ui.drag = z ? { zone: z, y: y, steps: 0, moved: false } : null;
@@ -211,6 +242,7 @@
     var was = ui.pressedHot, d = ui.drag;
     ui.drag = null;
     dropPress();
+    if (ui.dead) { ui.dead = false; return true; }
     if (d && d.moved) return true; // the finger was scrolling a list: not a tap on anything
     if (h && was && h.x === was.x && h.y === was.y) { if (h.fn) h.fn(); return true; }
     if (!h && !was) {
@@ -233,7 +265,7 @@
   };
 
   // The press was taken away (pointercancel, window blur): nothing fires.
-  ui.cancelPress = function () { ui.drag = null; dropPress(); };
+  ui.cancelPress = function () { ui.drag = null; ui.dead = false; dropPress(); };
 
   // Wheel or two-finger scroll, dy in pixels. Returns true if a list took it.
   ui.wheel = function (x, y, dy) {
@@ -268,6 +300,8 @@
       // Only the top dialog takes presses: whatever is under it (other dialogs, the scene's own
       // buttons) is drawn but inert, so a tap beside a small menu closes it instead of falling through.
       if (isTop) { ui.hots.length = 0; ui.zones.length = 0; }
+      // a menu that only leads to other screens (pause, the trader's first menu) steps aside while one is open over it
+      else if (ui.stack[i].hideUnder) continue;
       if (ui.stack[i].draw) ui.stack[i].draw(ctx, isTop);
     }
     drawToasts(ctx);
@@ -297,6 +331,11 @@
       if (t.icon) { TB.spr(ctx, t.icon, x + 4, yy + Math.floor((h - 16) / 2), { tl: true }); tx += 18; }
       for (var j = 0; j < lines.length; j++) TB.text(ctx, lines[j], tx, yy + 5 + j * 10 + Math.floor((h - 8 - lines.length * 10) / 2));
       ctx.globalAlpha = 1;
+      // A long one can be put away with a tap, once it has been up long enough to have been seen (so a
+      // toast that pops up under a finger is not gone before it was read). The target is a little taller than the toast.
+      if (t.life >= 4 && t.t > 0.4 && t.life - t.t > 0.25) {
+        (function (toast) { ui.hot(x - 2, yy - 2, w + 4, Math.max(h + 4, 20), function () { toast.t = Math.max(toast.t, toast.life - 0.25); }); })(t);
+      }
       y += h + 3;
     }
   }
@@ -309,17 +348,39 @@
     if (!Array.isArray(lines)) lines = [lines];
     lines = lines.filter(function (l) { return l !== undefined && l !== null && l !== ""; });
     if (!lines.length) { if (opts.onDone) opts.onDone(); return null; }
-    // a line too long for the box (narrow phones) is split into pages of four rows
-    var roomW = Math.min(view.w - 8, 300) - 18 - (opts.who && opts.who.portrait ? 40 : 0);
+    // a line too long for the box (narrow phones) is split into pages of at most four rows: at the end of
+    // a sentence where there is one, and measured for the box that line is drawn in (its own speaker's)
+    var boxW = Math.min(view.w - 8, 300) - 18;
     var paged = [];
     lines.forEach(function (l) {
-      var text = typeof l === "string" ? l : l.text;
-      var rows = TB.wrap(text, roomW);
-      if (rows.length <= 4) { paged.push(l); return; }
-      for (var r = 0; r < rows.length; r += 4) {
-        var chunk = rows.slice(r, r + 4).join(" ");
-        paged.push(typeof l === "string" ? chunk : { text: chunk, who: l.who });
+      var isObj = typeof l !== "string", text = isObj ? l.text : l;
+      var lw = isObj && l.who !== undefined ? l.who : opts.who;
+      var roomW = boxW - (lw && lw.portrait ? 40 : 0);
+      if (TB.wrap(text, roomW).length <= 4) { paged.push(l); return; }
+      // whole sentences (a full stop, ! or ? and a space; not when a small letter follows, as after "...")
+      var parts = [], from = 0, i, nx;
+      for (i = 0; i < text.length - 2; i++) {
+        nx = text.charAt(i + 2);
+        if (".!?".indexOf(text.charAt(i)) >= 0 && text.charAt(i + 1) === " " && !(nx >= "a" && nx <= "z")) { parts.push(text.slice(from, i + 1)); from = i + 2; }
       }
+      parts.push(text.slice(from));
+      var pages = [], cur = [];
+      function fits(a) { return TB.wrap(a.join(" "), roomW).length <= 4; }
+      parts.forEach(function (p) {
+        p = p.replace(/^ +/, "");
+        if (!p) return;
+        if (fits(cur.concat(p))) { cur.push(p); return; }
+        if (cur.length) pages.push(cur);
+        var rows = TB.wrap(p, roomW);
+        // one sentence longer than the box: even pages, so the last is never a word on its own
+        while (rows.length > 4) { var take = Math.min(4, Math.ceil(rows.length / 2)); pages.push([rows.slice(0, take).join(" ")]); rows = rows.slice(take); }
+        cur = [rows.join(" ")];
+      });
+      if (cur.length) pages.push(cur);
+      // a last page of a few words takes the sentence before it along, when the page before can spare it
+      var last = pages[pages.length - 1], prev = pages[pages.length - 2];
+      if (prev && prev.length > 1 && TB.wrap(last.join(" "), roomW).length < 2 && TB.wrap(prev.slice(0, -1).join(" "), roomW).length > 1 && fits([prev[prev.length - 1]].concat(last))) last.unshift(prev.pop());
+      pages.forEach(function (pg) { paged.push(isObj ? { text: pg.join(" "), who: l.who } : pg.join(" ")); });
     });
     lines = paged;
     var m = {
@@ -361,9 +422,11 @@
           tx += 40; tw -= 40;
         }
         if (who && who.name) {
-          var nw = TB.measure(who.name, "b") + 12;
+          // a long title on a narrow phone: the smaller letters, and if it must, an ellipsis, so the plate stays on the box
+          var nf = TB.measure(who.name, "b") > w - 24 ? "f" : "b", nm = TB.fit(who.name, w - 24, nf);
+          var nw = TB.measure(nm, nf) + 12;
           TB.box(ctx, "ui/panel_dark", x + 6, y - 11, nw, 16);
-          TB.text(ctx, who.name, x + 12, y - 9, { font: "b", color: TB.COL.gold });
+          TB.text(ctx, nm, x + 12, y - (nf === "b" ? 9 : 7), { font: nf, color: TB.COL.gold });
         }
         var linesW = TB.wrap(c.text, tw);
         var left = Math.floor(m.shown);
@@ -383,11 +446,53 @@
   };
 
   // ---------------------------------------------------------------- menu
-  // cfg: {title, items: [{label, right, icon, desc, disabled, onPick, keep}], onCancel, width, sub, x, y, cancelLabel, descLines}
+  // cfg: {title, titleRight, sub, items: [..] or function, onCancel, noCancel, width, x, y, rowH, maxRows,
+  //       desc: false (no description area), twoTap (every row is selected by the first tap and chosen by
+  //       the second: for a menu whose selection itself shows something), hideUnder (not drawn while
+  //       another dialog is open over it)}
+  // item: {label, right, icon, iconDx, iconDy, desc, disabled, keep, onPick(it, m), hint}
+  //
+  // By touch or mouse: a row with nothing to read is chosen by one tap. A row with a description is
+  // selected by the first tap (which shows the description) and chosen by the second; on touch the
+  // panel says so ("Tap again to choose", or the item's own hint; hint: "" for none). A tap on the panel
+  // itself does nothing. The close box in the corner, a tap outside the panel, or Escape cancels,
+  // unless noCancel.
+  //
+  // The panel sizes itself: the title and the sub line wrap, a label that would run into its right-hand
+  // text wraps or sends that text to a line of its own (such a row is taller), and the description area
+  // is as tall as the longest description needs, as long as three rows still fit on the screen (a
+  // description that still does not fit ends in an ellipsis). A list too long for the screen scrolls:
+  // by the arrow keys, a dragging finger, the wheel, or the arrows beside it.
+  function menuLayout(items, w, rowH, gutter) {
+    var rows = [], hts = [], total = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], label = String(it.label === undefined ? "" : it.label);
+      var right = it.right !== undefined && it.right !== null ? String(it.right) : "";
+      var avail = w - 20 - gutter - (it.icon ? 17 : 0);
+      var rw = right ? TB.measure(right) + 6 : 0;
+      var lines = [label], rline = 0;
+      if (TB.measure(label) + rw > avail) {
+        lines = TB.wrap(label, avail);
+        if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = TB.fit(lines[1], avail, "f", true); }
+        for (var k = 0; k < lines.length; k++) lines[k] = TB.fit(lines[k], avail);
+        rline = lines.length - 1;
+        if (right && TB.measure(lines[rline]) + rw > avail) rline++;
+      }
+      var h = rowH + Math.max(lines.length - 1, rline) * 10;
+      rows.push({ lines: lines, right: right, rline: rline }); hts.push(h); total += h;
+    }
+    return { rows: rows, hts: hts, total: total, room: total, maxScroll: 0 };
+  }
+
   TB.menu = function (cfg) {
     var m = {
-      kind: "menu", sel: 0, scroll: 0, cfg: cfg,
+      kind: "menu", sel: 0, scroll: 0, cfg: cfg, hideUnder: !!cfg.hideUnder, rows: 1, lay: null, need: 0,
       items: function () { return typeof cfg.items === "function" ? cfg.items() : cfg.items; },
+      // armed: the label of the row the player chose to look at (the row shown when the menu opened, a
+      // tapped row, or one reached with the arrow keys). Only that row is chosen by the next tap: not a
+      // row that slid under the finger when the one above it left the list, or that a drag carried along.
+      armed: undefined,
+      arm: function () { var a = m.items()[m.sel]; m.armed = a ? String(a.label) : null; },
       close: function () {},
       cancel: function () { TB.sfx("back"); ui.pop(m); if (cfg.onCancel) cfg.onCancel(); },
       pick: function (i) {
@@ -398,81 +503,158 @@
         if (!it.keep) ui.pop(m);
         if (it.onPick) it.onPick(it, m);
       },
+      // a tap or click on row i
+      tap: function (i) {
+        var it = m.items()[i];
+        if (!it) return;
+        if (m.armed === undefined) m.arm();
+        if ((m.sel !== i || m.armed !== String(it.label)) && (cfg.twoTap || (cfg.desc !== false && it.desc))) { m.sel = i; m.arm(); TB.sfx("move"); return; }
+        m.sel = i;
+        m.pick(i);
+      },
       update: function () {
         var n = m.items().length, inp = TB.input;
         if (!n) { if (inp.pressed("cancel") || inp.pressed("confirm")) m.cancel(); return; }
         if (m.sel >= n) m.sel = n - 1;
-        if (inp.pressed("down")) { m.sel = (m.sel + 1) % n; TB.sfx("move"); }
-        if (inp.pressed("up")) { m.sel = (m.sel + n - 1) % n; TB.sfx("move"); }
+        if (m.armed === undefined) m.arm();
+        if (inp.pressed("down")) { m.sel = (m.sel + 1) % n; m.arm(); TB.sfx("move"); }
+        if (inp.pressed("up")) { m.sel = (m.sel + n - 1) % n; m.arm(); TB.sfx("move"); }
         if (inp.pressed("confirm")) { inp.consume("confirm"); m.pick(m.sel); }
         else if (inp.pressed("cancel") || inp.pressed("menu")) { inp.consume("cancel"); inp.consume("menu"); if (!cfg.noCancel) m.cancel(); }
       },
       tapOutside: function () { if (!cfg.noCancel) m.cancel(); },
+      // how many rows fit, starting at row s (rows are not all the same height)
+      vis: function (s) {
+        var L = m.lay, n = 0, used = 0;
+        if (!L) return 1;
+        for (var i = s; i < L.hts.length; i++) {
+          if (n && used + L.hts[i] > L.room) break;
+          used += L.hts[i]; n++;
+        }
+        return Math.max(1, n);
+      },
       // move the list by d rows (touch drag, wheel, the arrow buttons); the selection stays in view
-      scrollBy: function (d) { return ui.scrollList(m, d, m.items().length, m.rows || 1); },
+      scrollBy: function (d) {
+        var L = m.lay;
+        if (!L) return false;
+        var to = TB.clamp(m.scroll + d, 0, L.maxScroll);
+        if (to === m.scroll) return false;
+        m.scroll = to;
+        var keepSel = m.sel;
+        m.sel = TB.clamp(m.sel, to, to + m.vis(to) - 1);
+        if (m.sel !== keepSel) m.armed = null;
+        return true;
+      },
       draw: function (ctx, isTop) {
-        var items = m.items();
-        var rowH = cfg.rowH || 14;
+        var items = m.items(), n = items.length, touch = TB.input.touch;
+        var rowH = cfg.rowH || ui.rowH(), pad = Math.max(0, Math.floor((rowH - 14) / 2));
         var w = Math.min(view.w - 8, cfg.width || 170);
+        var closable = !cfg.noCancel, edge = closable ? 19 : 0;
         // a title too long for the panel (a confirm question on a phone) wraps instead of running off it
-        var tl = cfg.title ? TB.wrap(cfg.title, w - 18 - (cfg.titleRight ? 64 : 0), "b") : [];
-        var titleH = tl.length ? 4 + tl.length * 12 : 4;
-        var descLines = cfg.descLines || 2;
-        var descH = cfg.desc === false ? 0 : 4 + descLines * 10;
-        var subH = cfg.sub ? 11 : 0;
+        var tr = cfg.titleRight ? String(typeof cfg.titleRight === "function" ? cfg.titleRight() : cfg.titleRight) : "";
+        var tl = cfg.title ? TB.wrap(cfg.title, w - 18 - edge - (tr ? TB.measure(tr) + 8 : 0), "b") : [];
+        var titleH = tl.length ? 4 + tl.length * 12 : closable ? 16 : 4;
+        var subText = cfg.sub ? String(typeof cfg.sub === "function" ? cfg.sub() : cfg.sub) : "";
+        var sl = subText ? TB.wrap(subText, w - 18) : [];
+        var subH = sl.length ? sl.length * 10 + 1 : 0;
+        // the description area: as many lines as the longest description wants (it only ever grows, so
+        // the panel does not twitch as the selection moves), while three rows still fit above it
+        var hasDesc = cfg.desc !== false, dw = w - 18;
+        var hintH = touch && (hasDesc || cfg.twoTap) ? 10 : 0;
+        if (hasDesc) {
+          if (m.dcW !== dw) { m.dcW = dw; m.dc = {}; m.need = 0; }
+          for (var q = 0; q < n; q++) {
+            var dq = items[q].desc;
+            if (!dq) continue;
+            dq = String(typeof dq === "function" ? dq() : dq);
+            var cnt = m.dc[dq];
+            if (cnt === undefined) cnt = m.dc[dq] = TB.wrap(dq, dw).length;
+            if (cnt > m.need) m.need = cnt;
+          }
+        }
+        var dMax = Math.max(1, Math.floor((view.h - 16 - titleH - subH - 10 - Math.min(Math.max(n, 1), 3) * rowH - 4 - hintH) / 10));
+        var dLines = hasDesc ? Math.min(Math.max(m.need, 1), dMax) : 0;
+        var descH = hasDesc || hintH ? 4 + dLines * 10 + hintH : 0;
+        // the list
         var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - descH - subH - 10) / rowH));
         if (cfg.maxRows) maxRows = Math.max(3, Math.min(maxRows, cfg.maxRows));
-        var rows = Math.min(items.length, maxRows);
-        var h = titleH + subH + rows * rowH + descH + 10;
+        var room = maxRows * rowH, gutter = 0;
+        var L = menuLayout(items, w, rowH, 0);
+        if (L.total > room) { gutter = 12; L = menuLayout(items, w, rowH, gutter); }   // a scrolling list keeps a gutter for its arrows
+        L.room = room;
+        for (var b = n - 1, tail = 0; b >= 0; b--) { tail += L.hts[b]; if (tail > room) { L.maxScroll = Math.min(b + 1, n - 1); break; } }
+        m.lay = L;
+        if (m.sel >= n) m.sel = Math.max(0, n - 1);
+        if (m.scroll > L.maxScroll) m.scroll = L.maxScroll;
+        if (m.sel < m.scroll) m.scroll = m.sel;
+        while (m.scroll < L.maxScroll && m.sel >= m.scroll + m.vis(m.scroll)) m.scroll++;
+        var rows = n ? m.vis(m.scroll) : 0;
+        m.rows = rows;
+        var listH = Math.min(L.total, room);
+        var h = titleH + subH + listH + descH + 10;
         var x = cfg.x !== undefined ? cfg.x : Math.round((view.w - w) / 2);
         var y = cfg.y !== undefined ? cfg.y : Math.round((view.h - h) / 2);
+        if (x + w > view.w - 4) x = view.w - 4 - w;
+        if (y + h > view.h - 4) y = view.h - 4 - h;
+        if (x < 4) x = 4;
         if (y < 4) y = 4;
-        if (m.sel >= items.length) m.sel = Math.max(0, items.length - 1);
-        m.rows = rows;
-        if (m.scroll > Math.max(0, items.length - rows)) m.scroll = Math.max(0, items.length - rows);
-        if (m.sel < m.scroll) m.scroll = m.sel;
-        if (rows > 0 && m.sel >= m.scroll + rows) m.scroll = m.sel - rows + 1;
         TB.box(ctx, "ui/panel", x, y, w, h);
+        // the panel's own title, description and padding: a tap there is not a tap outside the menu
+        ui.hot(x, y, w, h, null);
         // more entries than fit: a finger dragged anywhere on the panel, or the wheel, moves the list
-        if (items.length > rows) ui.scrollZone(x, y, w, h, rowH, m.scrollBy);
+        if (gutter) ui.scrollZone(x, y, w, h, rowH, m.scrollBy);
         var cy = y + 6;
         if (tl.length) {
           for (var ti = 0; ti < tl.length; ti++) TB.text(ctx, tl[ti], x + 9, cy - 1 + ti * 12, { font: "b", color: TB.COL.ink });
-          if (cfg.titleRight) TB.text(ctx, typeof cfg.titleRight === "function" ? cfg.titleRight() : cfg.titleRight, x + w - 9, cy + 1, { align: "right", color: TB.COL.inkSoft });
-          cy += titleH - 1;
+          if (tr) TB.text(ctx, tr, x + w - 9 - edge, cy + 1, { align: "right", color: TB.COL.inkSoft });
         }
-        if (cfg.sub) { TB.text(ctx, typeof cfg.sub === "function" ? cfg.sub() : cfg.sub, x + 9, cy - 2, { color: TB.COL.inkSoft }); cy += subH; }
+        if (titleH > 4) cy += titleH - 1;
+        for (var si = 0; si < sl.length; si++) TB.text(ctx, sl[si], x + 9, cy - 2 + si * 10, { color: TB.COL.inkSoft });
+        cy += subH;
+        var rw = w - 8 - gutter, ry = cy;
         for (var r = 0; r < rows; r++) {
-          var i = m.scroll + r, it = items[i];
-          var ry = cy + r * rowH;
-          if (i === m.sel && isTop) TB.hilite(ctx, x + 4, ry - 2, w - 8, rowH + 1);
+          var i = m.scroll + r, it = items[i], row = L.rows[i], rh = L.hts[i];
+          if (i === m.sel && isTop) TB.hilite(ctx, x + 4, ry - 2, rw, rh + 1);
           var lx = x + 10;
-          if (it.icon) { TB.spr(ctx, it.icon, lx - 2, ry - 3, { tl: true }); lx += 17; }
+          if (it.icon) { TB.spr(ctx, it.icon, lx - 2 + (it.iconDx || 0), ry - 3 + pad + (it.iconDy || 0), { tl: true }); lx += 17; }
           var col = it.disabled ? TB.COL.dim : TB.COL.ink;
-          TB.text(ctx, it.label, lx, ry + 2, { color: col });
-          if (it.right !== undefined) TB.text(ctx, String(it.right), x + w - 10, ry + 2, { align: "right", color: it.disabled ? TB.COL.dim : TB.COL.goldDark });
-          (function (idx) {
-            ui.hot(x + 4, ry - 2, w - 8, rowH, function () {
-              if (m.sel === idx) { m.pick(idx); return; }
-              m.sel = idx; TB.sfx("move");
-              // a tap on the first or last visible row also brings the next one into view
-            });
-          })(i);
+          for (var k = 0; k < row.lines.length; k++) TB.text(ctx, row.lines[k], lx, ry + 2 + pad + k * 10, { color: col });
+          if (row.right) TB.text(ctx, row.right, x + w - 10 - gutter, ry + 2 + pad + row.rline * 10, { align: "right", color: it.disabled ? TB.COL.dim : TB.COL.goldDark });
+          (function (idx) { ui.hot(x + 4, ry - 2, rw, rh, function () { m.tap(idx); }); })(i);
+          ry += rh;
         }
-        // the arrows are buttons: each tap turns the list by one page, less a row so the place is not lost
-        ui.scrollArrows(ctx, x + w - 12, cy - 6, cy + rows * rowH - 3, m.scroll > 0, m.scroll + rows < items.length, function (dir) {
-          if (m.scrollBy(dir * Math.max(1, rows - 1))) TB.sfx("move");
-        });
+        if (gutter) {
+          // the gutter: two arrows (each tap turns the list by a page, less a row so the place is not
+          // lost) and between them a mark that shows how far down the list is
+          var gx = x + w - 13, up = m.scroll > 0, dn = m.scroll < L.maxScroll;
+          var t0 = cy + 9, tlen = Math.max(4, listH - 22);
+          var th = Math.max(4, Math.min(tlen, Math.round(tlen * room / L.total)));
+          var tp = t0 + Math.round((tlen - th) * (L.maxScroll ? m.scroll / L.maxScroll : 0));
+          ctx.fillStyle = "rgba(107,68,48,0.25)"; ctx.fillRect(gx + 3, t0, 2, tlen);
+          ctx.fillStyle = TB.COL.goldDark; ctx.fillRect(gx + 3, tp, 2, th);
+          TB.spr(ctx, "ui/i_arrow_u", gx, cy - 1, { tl: true, alpha: up ? 1 : 0.3 });
+          TB.spr(ctx, "ui/i_arrow_d", gx, cy + listH - 11, { tl: true, alpha: dn ? 1 : 0.3 });
+          var page = function (dir) { if (m.scrollBy(dir * Math.max(1, rows - 1))) TB.sfx("move"); };
+          if (up) ui.hot(x + w - 19, cy - 3, 22, 22, function () { page(-1); });
+          if (dn) ui.hot(x + w - 19, cy + listH - 21, 22, 22, function () { page(1); });
+        }
         if (descH) {
-          var d = items[m.sel] && items[m.sel].desc;
-          var dy = cy + rows * rowH + 3;
+          var cur = items[m.sel], d = hasDesc && cur && cur.desc;
+          var dy = cy + listH + 3;
           ctx.fillStyle = "rgba(107,68,48,0.35)";
           ctx.fillRect(x + 8, dy - 2, w - 16, 1);
           if (d) {
-            var dl = TB.wrap(typeof d === "function" ? d() : d, w - 18);
-            for (var k = 0; k < dl.length && k < descLines; k++) TB.text(ctx, dl[k], x + 9, dy + 1 + k * 10, { color: TB.COL.inkSoft });
+            var dl = TB.wrap(String(typeof d === "function" ? d() : d), dw);
+            if (dl.length > dLines) { dl = dl.slice(0, dLines); dl[dLines - 1] = TB.fit(dl[dLines - 1], dw, "f", true); }
+            for (var j = 0; j < dl.length; j++) TB.text(ctx, dl[j], x + 9, dy + 1 + j * 10, { color: TB.COL.inkSoft });
+          }
+          if (hintH && cur && isTop) {
+            var hint = cur.hint !== undefined ? cur.hint : cur.disabled ? "" : (cfg.twoTap || d) ? "Tap again to choose" : "";
+            if (m.armed !== undefined && m.armed !== String(cur.label)) hint = "";   // not armed: this tap only selects
+            if (hint) TB.text(ctx, hint, x + w - 9, dy + 1 + dLines * 10, { align: "right", color: TB.COL.goldDark });
           }
         }
+        if (closable) ui.closeBox(ctx, x + w - 19, y + 5, m.cancel);
       },
     };
     return ui.push(m);
@@ -480,7 +662,7 @@
 
   TB.confirm = function (title, yes, no, cb) {
     return TB.menu({
-      title: title, desc: false, width: Math.max(120, TB.measure(title, "b") + 24),
+      title: title, desc: false, width: Math.max(120, TB.measure(title, "b") + 43),
       items: [
         { label: yes || "Yes", onPick: function () { cb(true); } },
         { label: no || "No", onPick: function () { cb(false); } },
@@ -507,13 +689,16 @@
     return out.trim().slice(0, 12).trim();
   };
 
-  TB.askName = function (title, initial, cb) {
+  // onBack (optional): the card then has a Back button (and Escape) that closes it and calls onBack instead of cb.
+  TB.askName = function (title, initial, cb, onBack) {
     var wrap = document.createElement("div");
     wrap.className = "tb-ask";
     wrap.innerHTML =
       '<form class="tb-ask-card"><label for="tb-ask-input"></label>' +
       '<input id="tb-ask-input" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false">' +
-      '<button type="submit">OK</button></form>';
+      '<button type="submit">OK</button>' +
+      (onBack ? '<button type="button" class="tb-ask-back" style="background:#e8decb;font-weight:400">Back</button>' : '') +
+      '</form>';
     wrap.querySelector("label").textContent = title;
     var inputEl = wrap.querySelector("input");
     inputEl.value = initial || "";
@@ -521,6 +706,18 @@
     var blocker = { kind: "ask", update: function () {}, draw: function () {} };
     ui.push(blocker);
     setTimeout(function () { inputEl.focus(); inputEl.select(); }, 30);
+    function shut() {
+      if (!wrap.parentNode) return false;
+      document.body.removeChild(wrap);
+      ui.pop(blocker);
+      TB.input.down = {};
+      return true;
+    }
+    if (onBack) {
+      var back = function (e) { if (e && e.preventDefault) e.preventDefault(); if (shut()) onBack(); };
+      wrap.querySelector(".tb-ask-back").addEventListener("click", back);
+      inputEl.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Esc") back(e); });
+    }
     wrap.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault();
       var typed = String(inputEl.value || ""), v = TB.cleanName(typed);
@@ -532,10 +729,7 @@
         return;
       }
       v = v || initial || "Pup";
-      document.body.removeChild(wrap);
-      ui.pop(blocker);
-      TB.input.down = {};
-      cb(v);
+      if (shut()) cb(v);
     });
   };
 
@@ -544,7 +738,7 @@
     var h = (opts && opts.h) || 16;
     var down = ui.isPressed(x, y, w, h);
     TB.box(ctx, down ? "ui/button_down" : "ui/button", x, y, w, h);
-    TB.text(ctx, label, x + Math.floor(w / 2), y + 4 + (down ? 1 : 0), { align: "center", color: (opts && opts.color) || TB.COL.ink });
+    TB.text(ctx, label, x + Math.floor(w / 2), y + 4 + Math.floor((h - 16) / 2) + (down ? 1 : 0), { align: "center", color: (opts && opts.color) || TB.COL.ink });
     ui.hot(x, y, w, h, fn);
   };
 

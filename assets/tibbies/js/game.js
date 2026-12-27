@@ -79,12 +79,97 @@
     out.crown = true;
     return out;
   };
-  game.dogDef = function (id) { return id === "francois" ? TB.FRANCOIS : (D.rosterById || {})[id]; };
+  game.dogDef = function (id) { return id === "francois" ? TB.FRANCOIS : (D.rosterById || {})[id] || (D.friends || {})[id]; };
+  // ---- friends: 0 not asked yet, 1 they have said what they would like, 2 a friend (comes to the caves)
+  // A twin has no stage of his own: Sprinkles is "in" when Leo is.
+  function stageId(id) { var f = (D.friends || {})[id]; return f && f.twinOf ? f.twinOf : id; }
+  game.friendStage = function (id) { return TB.state.flags["fq_" + stageId(id)] || 0; };
+  game.friendIn = function (id) { return game.friendStage(id) >= 2; };
+  // ---- the four big dreams at the bottom of each band of the caves
+  // kind: "boss_balloon" | "boss_vacuum" | "boss_storm" | "boss_cone" (the "boss_" may be left off)
+  game.bossBeaten = function (kind) {
+    var d = TB.state.delve, b = (d && d.bosses) || {};
+    kind = String(kind || "");
+    if (kind.indexOf("boss_") !== 0) kind = "boss_" + kind;
+    return (b[kind] || 0) > 0;
+  };
+  game.bossCount = function () {
+    var n = 0;
+    (D.bossKinds || []).forEach(function (k) { if (game.bossBeaten(k)) n++; });
+    return n;
+  };
+  // how many of the friends who count (D.friendList) are friends now
+  game.friendCount = function () {
+    var n = 0;
+    (D.friendList || []).forEach(function (id) { if (game.friendIn(id)) n++; });
+    return n;
+  };
+  // Mochi: has anyone come back up from the caves since she was last told?
+  game.friendNews = function (id) {
+    var f = (D.friends || {})[id], st = TB.state;
+    if (!f || !f.want || !f.want.returns || game.friendStage(id) !== 1) return false;
+    return ((st.delve && st.delve.runs) || 0) > (st.flags[id + "_runs"] || 0);
+  };
+  // Is what they asked for done or in the bag? item wants are given (and taken); boss, returns and
+  // found wants take nothing.
+  game.friendWantMet = function (id) {
+    var f = (D.friends || {})[id], w = f && f.want, st = TB.state;
+    if (!w) return true;
+    if (w.item && TB.inv.count(w.item) < (w.qty || 1)) return false;
+    if (w.night && !time.isNight()) return false;
+    if (w.floor && (st.delve.best || 0) < w.floor && TB.delve && TB.delve.start) return false;
+    // if the caves failed to load, their wishes are waived so nobody is left out for good
+    var caves = !!(TB.delve && TB.delve.start);
+    if (w.boss && caves && !game.bossBeaten(w.boss)) return false;
+    if (w.returns && caves && (st.flags[id + "_n"] || 0) < w.returns) return false;   // told often enough (mochi_n)
+    if (w.found && (st.flags[w.found] || 0) < 3) return false;                        // found, and with you or home (sprinkles 3 or 4)
+    return true;
+  };
+  // what a friend would like, as the To do list words it
+  game.friendWantText = function (id) {
+    var f = (D.friends || {})[id], w = f && f.want;
+    if (!f) return "";
+    var t = f.wantText || "";
+    if (w && w.returns) t = t.replace(/,?\s*\d+ times\.?$/, "") + " (" + Math.min(w.returns, TB.state.flags[id + "_n"] || 0) + " / " + w.returns + ")";
+    return t;
+  };
+  game.friendJoin = function (id, quiet) {
+    var st = TB.state;
+    id = stageId(id);
+    var f = (D.friends || {})[id];
+    if (!f || game.friendIn(id)) return false;
+    st.flags["fq_" + id] = 2;
+    // the brother who was lost is home for good
+    var twin = f.twin && D.friends[f.twin];
+    if (twin) st.flags[f.twin] = 4;
+    if (!quiet) {
+      TB.sfx("levelup");
+      if (twin) TB.toast(f.name + " and " + twin.name + " are friends. Ask for them at the cave mouth: " + (f.powerName || "they come as one") + ".", "ui/i_heart", 6);
+      else TB.toast(f.name + " is a friend. Ask for " + f.name + " at the cave mouth" + (f.powerName ? ": " + f.powerName : "") + ".", "ui/i_heart", 6);
+    }
+    // somebody who goes wherever this one goes (Calpurnia, with Braxton)
+    (D.friendIds || []).forEach(function (cid) {
+      var c = D.friends[cid];
+      if (c.comesWith !== id || game.friendIn(cid)) return;
+      st.flags["fq_" + cid] = 2;
+      if (!quiet) TB.toast(c.name + " will come down too. She goes where " + f.name + " goes.", "ui/i_heart", 6);
+    });
+    TB.store.write();
+    return true;
+  };
+  // everyone who can be asked down into the caves: François, the pack in roster order, then friends
+  game.cavers = function () {
+    var st = TB.state, out = ["francois"];
+    (D.roster || []).forEach(function (r) { if (st.pack[r.id]) out.push(r.id); });
+    (D.friendList || D.friendIds || []).forEach(function (id) { if (game.friendIn(id)) out.push(id); });
+    return out;
+  };
   game.inPack = function (id) { return !!TB.state.pack[id]; };
   game.hearts = function (id) { var p = TB.state.pack[id]; return p ? p.hearts || 1 : 0; };
 
   game.wantText = function (def) {
     var w = def.want;
+    if (def.friend) return game.friendWantText(def.id);
     if (!w) return "";
     if (w.type === "item") return (w.qty > 1 ? w.qty + " × " : "") + ((D.items[w.item] || {}).name || w.item);
     var deed = w.deed;
@@ -140,7 +225,7 @@
     dog.setState("happy"); dog.say("bubble_heart", 3);
     if (TB.play) TB.play.burst(dog.x, dog.y - 10, "items/heart", 8);
     TB.toast(def.name + " joined the pack!  " + n + " / " + TB.TOTAL, "ui/i_paw", 4.5);
-    if (st.followers.length < 3) st.followers.push(def.id);
+    if (game.followerCount() < game.FOLLOW_MAX) st.followers.push(def.id);   // three at most, friends included; François on his walk is extra
     // new places
     TB.world.zones.forEach(function (z) {
       if (z.need > before && z.need <= n) {
@@ -151,30 +236,134 @@
     if (before < 2 && n >= 2) setTimeout(function () { TB.toast("The pack takes turns on the wall. Lookouts earn biscuits.", "ui/i_biscuit", 5); }, 4600);
     if (S("francois.pack_milestones." + n)) st.flags.milestone = n;
     game.assignRoles(true);
+    if (TB.play && TB.play.lineUp && TB.scene === TB.play) TB.play.lineUp(true);   // walking with you from here: beside you, not on top of you
     TB.store.write();
     TB.emit("befriend", def.id, n);
   };
 
   // ---------------------------------------------------------------- who is where
-  // Everyone in the pack is walking with you, on the wall, or pottering in the courtyard.
+  // Everyone in the pack is walking with you, on the wall, or pottering in the courtyard. And one of them,
+  // from a pack of two, is asleep on the old monk's feet (play.oldmonk, made in play.enter).
+
+  // Who has the old monk's feet: a pack dog who is neither walking with you nor taking a turn on the wall.
+  // Whoever has the job keeps it for the day (st.flags.warmer, st.flags.warmerDay), wall turns included, until
+  // asked along on a walk. Once Lhamo, the retired bed-warmer, is home it is always hers, unless she is out
+  // walking with you. Nobody has it while the pack gathers for the sunset (play.gathering): the ending gets everybody.
+  function footWarmer(ids, wallTurn) {
+    var st = TB.state, play = TB.play, om = play.oldmonk;
+    if (!om || !om.foot || !om.feet || play.gathering || ids.length < 2 || TB.world.isSolid(om.foot.tx, om.foot.ty)) return null;
+    function free(id) { var d = play.dogs[id]; return !!d && !d.hidden && !!st.pack[id] && st.followers.indexOf(id) < 0; }
+    if (free("lhamo")) return "lhamo";
+    var cur = st.flags.warmer, best = null, bh = 0;
+    if (cur && free(cur) && st.flags.warmerDay === st.day) return cur;
+    ids.forEach(function (id) {
+      if (!free(id) || wallTurn(id)) return;
+      var h = TB.hash(id + "feet" + st.day);   // a different one most days
+      if (best === null || h < bh) { best = id; bh = h; }
+    });
+    if (!best && cur && free(cur)) best = cur;   // everybody else is on the wall: the same one carries on
+    if (best) { st.flags.warmer = best; st.flags.warmerDay = st.day; }
+    return best;
+  }
+
+  // Up from the old monk's feet. assignRoles does this itself when the job changes paws; with no argument it frees
+  // whoever has the job now. The dog is left awake where it is: the next assignRoles gives it somewhere to be.
+  game.unwarm = function (dog) {
+    var play = TB.play, om = play && play.oldmonk;
+    dog = dog || (om && om.warmer);
+    if (!dog) return;
+    if (dog.warming) {
+      dog.warming = false; delete dog.reach; delete dog.tapW;
+      if (dog.state === "sleep") dog.setState("idle");
+    }
+    if (om && om.warmer === dog) { om.warmer = null; om.warm = false; }
+  };
+
+  // ---- who may walk with you
+  // st.followers holds ids: pack tibbies, friends (the dogs who are not tibbies, and the cats) and, while he
+  // is out on his walk, "francois". Three at most, tibbies and friends together; François is not counted,
+  // and neither is Sprinkles on his way home to Leo (he is not in the list at all).
+  // A friend's id is one of D.friendList (so never "sprinkles": he goes where Leo goes) and counts once that
+  // friend is a friend (game.friendIn). game.assignRoles drops everything else from the list, the Pack Book's
+  // button offers the same ids, and "Who comes down?" starts from them (every one is in game.cavers()).
+  game.FOLLOW_MAX = 3;
+  game.followerCount = function () {
+    return TB.state.followers.filter(function (id) { return id !== "francois"; }).length;
+  };
+  game.canFollow = function (id) {
+    var st = TB.state, play = TB.play;
+    if (id === "francois") return true;   // whether he feels like a walk is his own affair (play.js, startWalk)
+    if (st.pack[id]) return true;
+    if (!D.friendList || D.friendList.indexOf(id) < 0 || !game.friendIn(id)) return false;
+    // somebody whose pictures are not in the sheets yet is not in the valley to walk with
+    return !(play && TB.scene === play && play.animal && !play.animal(id));
+  };
+  // Ask somebody to walk with you (on left out, or true) or to stay home (on false): what the Pack Book's
+  // button does, for code and for the console. Tibbies and friends alike ("sprinkles" means Leo, who brings
+  // him); not François, whose walks are started by talking to him. True if it was done or already so.
+  game.follow = function (id, on) {
+    var st = TB.state, i;
+    id = stageId(id);
+    if (id === "francois") return false;
+    i = st.followers.indexOf(id);
+    if (on === false) { if (i >= 0) st.followers.splice(i, 1); }
+    else if (i < 0) {
+      if (!game.canFollow(id) || game.followerCount() >= game.FOLLOW_MAX) return false;
+      st.followers.push(id);
+    }
+    game.assignRoles(true);
+    if (on !== false && TB.play && TB.play.lineUp && TB.scene === TB.play) TB.play.lineUp(true);   // beside you, not on top of you
+    return on === false || st.followers.indexOf(id) >= 0;
+  };
+
+  var TRAIL_HALF = 7.5;   // half a tibbie's room on the trail: two tibbies walk 15 pixels apart
+
   game.assignRoles = function (now) {
     var st = TB.state, play = TB.play;
     if (!play || !play.dogs) return;
     var hour = Math.floor(st.clock / 60), night = time.isNight();
     var ids = Object.keys(st.pack).sort(function (a, b) { return (st.pack[a].n || 0) - (st.pack[b].n || 0); });
     var fi = 0;
-    st.followers = st.followers.filter(function (id) { return st.pack[id] || id === "francois"; });
+    // only those who may walk with you, each once, and no more than three besides François
+    var kept = [], count = 0;
+    st.followers.forEach(function (id) {
+      id = stageId(id);
+      if (kept.indexOf(id) >= 0 || !game.canFollow(id)) return;
+      if (id !== "francois" && ++count > game.FOLLOW_MAX) return;
+      kept.push(id);
+    });
+    st.followers = kept;
+    // The line behind you: everybody gets room according to size (trailHalf: half the room one takes; a
+    // mastiff's is about three times a tibbie's). followGap is how far back along the trail each one walks.
+    var back = 0, prev = TRAIL_HALF;
+    function fallIn(a) { var h = a.trailHalf || TRAIL_HALF; back += prev + h; prev = h; a.followGap = back; }
+    function wallTurn(id) { return night ? (TB.hash(id) + st.day) % 4 === 0 : (TB.hash(id) + hour) % 3 !== 0; }
+    var om = play.oldmonk || null, warmId = footWarmer(ids, wallTurn);
     ids.forEach(function (id, order) {
       var dog = play.dogs[id];
       if (!dog) return;
+      if (dog.warming && id !== warmId) game.unwarm(dog);
       var fidx = st.followers.indexOf(id);
       if (fidx >= 0) {
         if (dog.mode !== "follow") { dog.mode = "follow"; dog.path = null; if (now && TB.player) { dog.x = TB.player.x; dog.y = TB.player.y; } }
         dog.followIndex = fi++; dog.ignoreLock = true; dog.lazy = false;
+        fallIn(dog);
+        return;
+      }
+      if (id === warmId) {
+        // to the old monk's feet. Walking there is "script" mode (follow the path, then stay put); the monk's
+        // own tick (play.js) tucks the dog in at om.feet and keeps it asleep.
+        if (!dog.warming || dog.mode !== "script") {
+          dog.warming = true; dog.mode = "script"; dog.roam = false; dog.post = null; dog.path = null; dog.running = false;
+          if (now && !play.started) { dog.x = om.feet.x; dog.y = om.feet.y; dog.dir = "down"; dog.setState("sleep"); }
+          else dog.goTo(om.foot.tx, om.foot.ty, null, { teleport: true, ignoreLock: true });
+        }
+        dog.ignoreLock = true; dog.lazy = false;
+        om.warmer = dog;
         return;
       }
       var slot = TB.world.slots[order + 1] || TB.world.slots[TB.world.slots.length - 1];
-      var onWall = play.gathering || (night ? (TB.hash(id) + st.day) % 4 === 0 : (TB.hash(id) + hour) % 3 !== 0);
+      var onWall = play.gathering || wallTurn(id);
       dog.ignoreLock = true;
       if (onWall) {
         if (dog.mode !== "post" || !dog.post || dog.post.tx !== slot.tx) { dog.mode = "post"; dog.post = { tx: slot.tx, ty: slot.ty, dir: "down" }; dog.thinkT = 0; dog.path = null; }
@@ -182,6 +371,7 @@
         dog.mode = "home"; dog.roam = true; dog.path = null;
         var hx = 37 + (TB.hash(id + "x") % 24), hy = 15 + (TB.hash(id + "y") % 6);
         var f = TB.world.nearestFree(hx, hy);
+        if (om && om.foot && f.tx === om.foot.tx && f.ty === om.foot.ty) f = TB.world.nearestFree(f.tx + 2, f.ty + 1);   // not the old monk's feet: that place is spoken for
         dog.home = { x: f.tx * T + 8, y: f.ty * T + 11, r: 40 };
         dog.seatSeeker = true;
         dog.goTo(f.tx, f.ty, null, { teleport: true, ignoreLock: true });
@@ -192,9 +382,29 @@
     var fr = play.francois;
     if (fr && !fr.frozen) {
       var ff = st.followers.indexOf("francois");
-      if (ff >= 0) { fr.mode = "follow"; fr.followIndex = fi++; fr.path = null; }
+      if (ff >= 0) { fr.mode = "follow"; fr.followIndex = fi++; fr.path = null; fallIn(fr); }
       else if (fr.mode === "follow") { fr.mode = "post"; fr.post = null; }
     }
+    // The friends who are not tibbies, and the cats (play.walkWith gets them up from their posts and sends
+    // them home again). They walk behind the tibbies, the small ones first, so that nobody is hidden
+    // behind a mastiff. Leo's brother comes one step behind Leo.
+    if (play.walkWith) {
+      var F = D.friends || {}, walkers = [];
+      st.followers.forEach(function (id, i) {
+        var a = F[id] && play.animal(id);
+        if (a) walkers.push({ id: id, half: a.trailHalf || TRAIL_HALF, i: i });
+      });
+      walkers.sort(function (p, q) { return p.half - q.half || p.i - q.i; });
+      (D.friendList || []).forEach(function (id) { if (st.followers.indexOf(id) < 0) play.walkWith(id, false); });
+      walkers.forEach(function (w) {
+        var a = play.walkWith(w.id, true), bro = F[w.id].twin && play.animal(F[w.id].twin);
+        if (!a) return;
+        fallIn(a);
+        if (bro && bro.mode === "follow") { back += 16; prev = bro.trailHalf || TRAIL_HALF; bro.followGap = back; }
+      });
+    }
+    // where the line ends: Sprinkles, on his way home to Leo, walks behind everybody
+    play.followEnd = back + prev;
   };
 
   // François keeps a schedule: the wall, lunch on the terrace, ping pong in the afternoon.
@@ -350,7 +560,9 @@
     d.kit[id] = game.gearTier(id) + 1;
     if (!game.gearWorn(g.slot)) d.worn[g.slot] = id;
     TB.sfx(d.kit[id] > 1 ? "levelup" : "coin");
-    TB.toast(game.gearName(id) + ". " + g.tiers[d.kit[id] - 1], g.icon, 5);
+    // the first make says how it is used, because nothing about it is pressed
+    if (d.kit[id] === 1) TB.toast(game.gearName(id) + (d.worn[g.slot] === id ? (g.slot === "toy" ? ", carried" : ", on") : ", packed away") + ". It works by itself in the Dream Caves: nothing to press.", g.icon, 6);
+    else TB.toast(game.gearName(id) + ". " + g.tiers[d.kit[id] - 1], g.icon, 5);
     TB.store.write();
     return true;
   };
@@ -378,7 +590,7 @@
             var item = D.items[id], p = game.price(id);
             return {
               label: item.name, icon: D.itemIcon(id), right: p, desc: item.desc + (TB.inv.count(id) ? "  (You have " + TB.inv.count(id) + ".)" : ""),
-              disabled: st.biscuits < p, keep: true,
+              disabled: st.biscuits < p, keep: true, hint: st.biscuits < p ? "Not enough biscuits" : "Tap again to buy",
               onPick: function () {
                 if (st.biscuits < p) return;
                 st.biscuits -= p;
@@ -400,7 +612,7 @@
           return ids.map(function (id) {
             var item = D.items[id];
             return {
-              label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id) + "  +" + item.sell, desc: item.desc, keep: true,
+              label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id) + "  +" + item.sell, desc: item.desc, keep: true, hint: "Tap again to sell one",
               onPick: function () { if (TB.inv.take(id)) { st.biscuits += item.sell; TB.sfx("coin"); crownCheck(); } },
             };
           });
@@ -408,9 +620,11 @@
       });
     }
     if (shopId === "stall") {
-      TB.menu({ title: shop.title, desc: false, width: 130, items: [
-        { label: "Buy", onPick: buyMenu }, { label: "Sell", onPick: sellMenu },
-        { label: "Cave gear", onPick: function () { TB.screens.gear(true); } }, { label: "Never mind" },
+      // Buy, Sell and Cave gear open over this menu (keep), which steps out of sight meanwhile (hideUnder):
+      // closing one of them comes back to the stall, not to the valley.
+      TB.menu({ title: shop.title, desc: false, width: 130, hideUnder: true, items: [
+        { label: "Buy", keep: true, onPick: buyMenu }, { label: "Sell", keep: true, onPick: sellMenu },
+        { label: "Cave gear", keep: true, onPick: function () { TB.screens.gear(true); } }, { label: "Never mind" },
       ] });
     } else buyMenu();
   };
@@ -514,14 +728,78 @@
     }
   };
 
+  // ---------------------------------------------------------------- the spine: five parts
+  // Derived from the save, never stored (only st.flags.act, the last part announced, is kept).
+  // Text comes from script key story.acts ([{title, goal}] with {n} pack, {k} old dreams quiet,
+  // {f} friends; optional goal_up for part 2, goal_quiet for part 3 and goal_done for part 5), with these as fallback.
+  var ACTS = [
+    { title: "The Empty Wall", goal: "Bring four little lions home to the wall. {n} / 4" },
+    { title: "Under the Monastery", goal: "Go down to floor 5 of the Dream Caves. Bring Jampa home.", goal_up: "Jampa is by the cave door. Bring him home." },
+    { title: "The Old Dreams", goal: "Fill the wall: {n} / {total}. Quiet the old dreams: {k} / {bosses}.", goal_quiet: "The caves are quiet. Fill the wall: {n} / {total}." },
+    { title: "Sunset", goal: "Everyone is home. Find François on the wall." },
+    { title: "Keeping Watch", goal: "Keep watch. Old dreams quiet: {k} / {bosses}. Friends: {f} / {friends}.", goal_done: "All is well. Keep watch." },
+  ];
+  var ROMAN = ["", "I", "II", "III", "IV", "V"];
+  game.actNumber = function () {
+    var st = TB.state, n = TB.packSize();
+    if (!st || !st.flags || !st.flags.intro) return 0;
+    if (st.seenEnding) return 5;
+    if (n >= TB.TOTAL) return 4;
+    if (n < 4) return 1;
+    if (!st.pack.jampa && (D.rosterById || {}).jampa) return 2;
+    return 3;
+  };
+  // { n: 1..5, roman, title, goal } or null before the intro has been heard
+  game.act = function () {
+    var num = game.actNumber();
+    if (!num) return null;
+    var acts = S("story.acts", null), fb = ACTS[num - 1], a = (Array.isArray(acts) && acts[num - 1]) || {};
+    var kMax = (D.bossKinds || []).length || 4, fMax = (D.friendList || []).length;
+    var vars = { n: TB.packSize(), k: game.bossCount(), f: game.friendCount(), total: TB.TOTAL, bosses: kMax, friends: fMax };
+    var goal = a.goal || fb.goal;
+    // part 2, once Jampa has been brought up and is waiting by the cave door (the test game.todo uses)
+    if (num === 2) { var jd = TB.play && TB.play.dogs && TB.play.dogs.jampa; if (jd ? !jd.hidden : game.bossBeaten("boss_balloon")) goal = a.goal_up || fb.goal_up; }
+    if (num === 3 && vars.k >= kMax) goal = a.goal_quiet || a.goal_done || fb.goal_quiet;   // the script calls it goal_done
+    if (num === 5 && vars.k >= kMax && vars.f >= fMax) goal = a.goal_done || fb.goal_done;
+    return { n: num, roman: ROMAN[num], title: a.title || fb.title, goal: fmt(goal, vars) };
+  };
+  // When a new part has begun: remembers it and returns the line to show ("Part II: Under the
+  // Monastery"). Otherwise null. The valley toasts what this returns.
+  game.actNews = function () {
+    var st = TB.state, a = game.act();
+    if (!a || a.n <= (st.flags.act || 0)) return null;
+    st.flags.act = a.n;
+    return "Part " + a.roman + ": " + a.title;
+  };
+
   // ---------------------------------------------------------------- to-do list (what the notice board and menu show)
+  // one row for a friend who has said what they would like
+  function friendRow(id) {
+    var st = TB.state, f = D.friends[id], w = f.want || {}, text, ready = game.friendWantMet(id);
+    if (w.found) {
+      // Leo: where his brother was last seen
+      var s = st.flags[w.found] || 0;
+      text = s >= 3 ? S("friends." + id + ".hint_home", "Sprinkles is walking with you. Take him home to Leo.")
+        : s === 2 ? S("friends." + id + ".hint_3", "Sprinkles went further on, past the meadow.")
+        : s === 1 ? S("friends." + id + ".hint_2", "Sprinkles was seen in the meadow.")
+        : S("friends." + id + ".hint_1", "Sprinkles was seen near the garden.");
+      text = String(one(text));
+      return text.indexOf(f.name + ":") === 0 ? text : f.name + ": " + text;
+    }
+    if (w.returns) ready = game.friendNews(id);   // there is a trip down she has not heard about
+    return f.name + ": " + game.friendWantText(id) + (ready ? "  (ready!)" : "");
+  }
   game.todo = function () {
     var st = TB.state, out = [], n = TB.packSize();
     if (!st.flags.intro) return ["Talk to François on the wall."];
-    if (n >= TB.TOTAL && !st.seenEnding) out.push("Everyone is home. Find François on the wall.");
+    var act = game.act();
+    if (act) out.push(act.goal);
     (D.roster || []).forEach(function (def) {
       if (st.pack[def.id] || !st.met[def.id]) return;
       out.push(def.name + ": " + game.wantText(def) + (game.wantMet(def) ? "  (ready!)" : ""));
+    });
+    (D.friendList || D.friendIds || []).forEach(function (id) {
+      if (game.friendStage(id) === 1) out.push(friendRow(id));
     });
     var next = null;
     TB.world.zones.forEach(function (z) { if (z.need > n && (!next || z.need < next.need)) next = z; });
@@ -530,7 +808,7 @@
     else if (!st.pack.jampa && !st.met.jampa && (D.rosterById || {}).jampa) {
       // Jampa is not on the list above until he has been met at the cave door
       var jd = TB.play && TB.play.dogs && TB.play.dogs.jampa;
-      var waiting = jd ? !jd.hidden : st.delve.best >= 5;
+      var waiting = jd ? !jd.hidden : game.bossBeaten("boss_balloon");
       out.push(waiting ? "Someone is waiting by the cave door." : !st.delve.runs ? "Try the Dream Caves, west of the gate." : "Someone is lost on floor 5 of the Dream Caves.");
     }
     var open = (D.roster || []).filter(function (d) { return !st.met[d.id] && !st.pack[d.id] && d.zone !== "caves" && TB.world.zoneById[d.zone] && TB.world.zoneById[d.zone].need <= n; });

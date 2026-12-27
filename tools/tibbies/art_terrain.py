@@ -11,16 +11,33 @@ terrain keep their marks inside the tile (or share their joints, for stone,
 cobble and wood), so they can be mixed at random.
 
 How the overlays are meant to be used (see `map_scene` below, a small
-autotiler that the previews use):
+autotiler that the previews use; the game's is world.renderGround):
   <set>_n/_e/_s/_w   on a tile whose neighbour on that side is <set>'s terrain
   <set>_ne/.../_sw   on a tile where only the diagonal neighbour is that terrain
-  bank_*             same rules, drawn on a water tile next to land; draw the
-                     grass fringe over it if the land is grass
-Extras beyond the brief:
-  <set>_in_ne/_in_nw/_in_se/_in_sw   (grassf, snowf, pinef, sandf, bank)
-      inside corner: BOTH neighbours at that corner are the terrain. Draw
-      after the two side overlays; it rounds the corner and tidies the lips.
-  cliff_base         bottom row of a cliff, darkening toward the ground
+  <set>_in_ne/.../_in_sw   inside corner: BOTH neighbours at that corner are the
+                     terrain. Drawn after the two side overlays; it rounds the
+                     corner and tidies the lips. (The game uses these on water
+                     tiles only.)
+  sets: grassf, snowf, pinef, sandf (the ground running over lower ground),
+        dirtf (a path spilling onto cobbles or flagstones),
+        bank (earth bank, on a water tile next to land that is not sand or ice;
+              the land's own fringe is drawn over it),
+        surf (on a water tile next to sand, under the sand fringe),
+        shoalf (shallow water, on a DEEP water tile next to a shallow one)
+
+Tiles the game picks by rule rather than at random:
+  grass_0..7         0..1 quiet, 2..3 sparse, 4..7 busy; busy ones in drifts
+  grassb_<k>_<i><j>  big patch k, two tiles by two (i = column, j = row)
+  water_<f>, water_deep_<f>   four frames; each tile runs at its own phase
+  wood_0..3          0 no butt joint, 1..3 a joint in the 1st, 2nd, 3rd board
+  deck_n/e/s/w       the deck's own edge, on the deck tile at that side
+  stone_0..3, stone_edge_0..1 (border course), stone_worn_0..1 (the lane)
+  cliff_<c>_<r>      the rock face: c = x % 6, r = 2 - tiles above the foot
+  cliff_lip_g<v> / cliff_lip_s<v>   16x20 overlay for the tile ABOVE a cliff
+                     (turf / snow), v = x % 3; its last 4 rows lie on the rock
+  cliff_foot_g/p/s<v>   overlay for the lowest cliff tile, by the ground below
+                     (grass / pine floor / snow)
+  cliff_end_w/e      dark edge at the outer end of a cliff
 """
 import os
 import random
@@ -106,7 +123,8 @@ GRASS_MOTTLE = [
 ]
 
 
-def grass(variant):
+def grass_rich(variant):
+    """The four busy tiles: two soft dark patches, two sunny ones, a few blades."""
     img = blank(T, T, G)
     dark, sun = GRASS_MOTTLE[variant]
     for x, y, rows in dark:
@@ -133,8 +151,96 @@ def grass(variant):
     return img
 
 
-for i in range(4):
+def grass(variant):
+    """Eight tiles, from quiet to busy. If every tile carried the same number of marks in the same places the
+    lawn would show a 16 px lattice, so most of the lawn is nearly plain (0..3) and the busy tiles (4..7) are
+    laid in drifts by the game.
+      0, 1  quiet: one blade, or one faint patch
+      2, 3  sparse: one patch and a blade or a tuft
+      4..7  rich: the full mottling"""
+    if variant >= 4:
+        return grass_rich(variant - 4)
+    img = blank(T, T, G)
+    if variant == 0:
+        blade(img, 11, 6)
+    elif variant == 1:
+        blob(img, 3, 8, [(1, 3), (0, 5), (1, 3)], G_SOFT)
+    elif variant == 2:
+        blob(img, 8, 3, [(0, 4), (-1, 6), (1, 2)], G_SUN)
+        blade(img, 4, 11)
+    else:
+        blob(img, 8, 9, [(0, 4), (-1, 6), (0, 3)], G_SOFT)
+        tuft(img, 3, 4)
+    return img
+
+
+GRASS_N = 8
+for i in range(GRASS_N):
     sh.add_img("grass_%d" % i, grass(i))
+
+
+# Big patches, two tiles by two: a drift of longer grass, a sunny patch, a clump of tufts. They are larger than
+# a tile and the game lays them on a staggered grid, which is what really hides the tile lattice.
+def ragged_ellipse(img, cx, cy, rx, ry, color, seed):
+    rnd = random.Random(seed)
+    for y in range(int(cy - ry), int(cy + ry) + 1):
+        k = (y - cy) / float(ry)
+        if abs(k) > 1:
+            continue
+        half = rx * (1 - k * k) ** 0.5
+        x0 = int(round(cx - half)) + rnd.choice([-1, 0, 0, 1])
+        x1 = int(round(cx + half)) + rnd.choice([-1, 0, 0, 1])
+        for x in range(x0, x1 + 1):
+            if 0 <= x < img.width and 0 <= y < img.height:
+                img.putpixel((x, y), rgba(color))
+
+
+def grass_big(kind):
+    img = blank(2 * T, 2 * T, G)
+
+    def bl(x, y):
+        img.putpixel((x, y), rgba(G_LITE))
+        img.putpixel((x, y + 1), rgba(G_DARK))
+
+    def tf(x, y):
+        for (px_, py_) in ((x, y), (x + 2, y - 1)):
+            img.putpixel((px_, py_), rgba(G_LITE))
+        for (px_, py_) in ((x, y + 1), (x + 1, y + 1), (x + 2, y)):
+            img.putpixel((px_, py_), rgba(G_DARK))
+
+    if kind == 0:      # a drift of longer, darker grass
+        ragged_ellipse(img, 15, 15, 11, 6, G_SOFT, 3)
+        ragged_ellipse(img, 22, 20, 6, 3, G_SOFT, 4)
+        ragged_ellipse(img, 7, 8, 4, 2, G_SUN, 5)
+        tf(9, 14)
+        tf(19, 17)
+        bl(14, 11)
+        bl(24, 21)
+        bl(5, 24)
+    elif kind == 1:    # a sunny patch
+        ragged_ellipse(img, 16, 14, 10, 5, G_SUN, 6)
+        ragged_ellipse(img, 9, 19, 5, 3, G_SUN, 7)
+        ragged_ellipse(img, 24, 24, 4, 2, G_SOFT, 8)
+        bl(12, 12)
+        bl(21, 15)
+        tf(25, 6)
+    else:              # a clump of tufts close together, plain grass round it
+        ragged_ellipse(img, 14, 17, 7, 4, G_SOFT, 9)
+        tf(9, 16)
+        tf(14, 13)
+        tf(15, 19)
+        tf(20, 16)
+        bl(12, 20)
+        bl(26, 8)
+    return img
+
+
+GRASS_BIG_N = 3
+for _k in range(GRASS_BIG_N):
+    _big = grass_big(_k)
+    for _j in range(2):
+        for _i in range(2):
+            sh.add_img("grassb_%d_%d%d" % (_k, _i, _j), _big.crop((_i * T, _j * T, _i * T + T, _j * T + T)))
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +301,7 @@ def dirt(variant):
         P(img, [(12, 5), (13, 5)], D_LITE)
         P(img, [(6, 14)], D_DARK)
         P(img, [(6, 13)], D_LITE)
-    else:
+    elif variant == 1:
         blob(img, 8, 2, [(1, 3), (0, 5), (0, 4)], D_SOFT)
         blob(img, 2, 9, [(0, 4), (0, 6), (2, 3)], D_SOFT)
         blob(img, 2, 3, [(0, 4), (1, 4)], D_LITE)
@@ -204,11 +310,18 @@ def dirt(variant):
         P(img, [(5, 6), (6, 6)], D_LITE)
         P(img, [(13, 8)], D_DARK)
         P(img, [(13, 7)], D_LITE)
+    else:
+        # the quiet one: trodden smooth, one soft patch and a single pebble
+        blob(img, 4, 6, [(1, 4), (0, 7), (1, 5)], D_SOFT)
+        blob(img, 10, 12, [(0, 3), (-1, 4)], D_LITE)
+        P(img, [(11, 4)], D_DARK)
+        P(img, [(11, 3)], D_LITE)
     return img
 
 
 sh.add_img("dirt_0", dirt(0))
 sh.add_img("dirt_1", dirt(1))
+sh.add_img("dirt_2", dirt(2))
 
 
 # ---------------------------------------------------------------------------
@@ -266,8 +379,69 @@ def stone(variant):
     return img
 
 
+def stone_tall():
+    """Like stone_0, but the big slab is two courses high: it breaks the joint on row 8."""
+    img = blank(T, T, S_GROUT)
+    slab(img, 0, 0, 8, 14, round_corners="d")
+    slab(img, 10, 0, 14, 7, face=S_ALT, hi=S_FACE)
+    slab(img, 10, 9, 17 - 3, 14)
+    vline(img, 15, 9, 6, S_FACE)                         # the slab that runs on into the next tile
+    hline(img, 15, 9, 1, S_HI)
+    P(img, [(12, 12), (13, 12)], S_LOW)
+    return img
+
+
+SB_FACE = mix(C["s4"], C["s3"], 0.42)
+SB_HI = mix(C["s4"], C["s3"], 0.12)
+SB_GROUT = mix(C["s3"], C["s2"], 0.35)
+
+
+def stone_border(variant):
+    """The border course round the courtyard: four square setts a tile, a step darker than the field.
+    Joints on rows 7 and 15 and columns 7 and 15, so it lines up with the field's joint on row 15."""
+    img = blank(T, T, SB_GROUT)
+    for (x0, y0) in ((0, 0), (8, 0), (0, 8), (8, 8)):
+        slab(img, x0, y0, x0 + 6, y0 + 6, face=SB_FACE, hi=SB_HI, grout=SB_GROUT, round_corners="")
+    if variant == 0:
+        P(img, [(3, 4), (4, 4)], mix(SB_FACE, C["s3"], 0.5))
+        P(img, [(11, 12)], mix(SB_FACE, C["s3"], 0.5))
+    else:
+        P(img, [(12, 3), (12, 4)], mix(SB_FACE, C["s3"], 0.5))
+        moss = mix(C["g1"], C["s2"], 0.30)
+        P(img, [(7, 6), (7, 7), (6, 7), (8, 7)], moss)
+    return img
+
+
+SW_FACE = mix(C["s4"], C["s5"], 0.50)
+SW_HI = C["s5"]
+SW_GROUT = mix(C["s4"], C["s3"], 0.50)
+
+
+def stone_worn(variant):
+    """The lane from the gate to the temple door: the same courses, polished pale by feet and paws."""
+    img = blank(T, T, SW_GROUT)
+    if variant == 0:
+        slab(img, 0, 0, 8, 7, face=SW_FACE, hi=SW_HI, grout=SW_GROUT, round_corners="d")
+        slab(img, 10, 0, 14, 7, face=SW_FACE, hi=SW_HI, grout=SW_GROUT)
+        slab(img, 3, 9, 10, 14, face=SW_FACE, hi=SW_HI, grout=SW_GROUT, round_corners="a")
+        slab(img, 12, 9, 17, 14, face=SW_FACE, hi=SW_HI, grout=SW_GROUT)
+        P(img, [(5, 4), (6, 4), (6, 5)], S_FACE)
+    else:
+        slab(img, 13, 0, 21, 7, face=SW_FACE, hi=SW_HI, grout=SW_GROUT, round_corners="c")
+        slab(img, 7, 0, 11, 7, face=SW_FACE, hi=SW_HI, grout=SW_GROUT)
+        slab(img, 5, 9, 13, 14, face=SW_FACE, hi=SW_HI, grout=SW_GROUT, round_corners="b")
+        slab(img, 15, 9, 19, 14, face=SW_FACE, hi=SW_HI, grout=SW_GROUT)
+        P(img, [(8, 12), (9, 12)], S_FACE)
+    return img
+
+
 for i in range(3):
     sh.add_img("stone_%d" % i, stone(i))
+sh.add_img("stone_3", stone_tall())
+sh.add_img("stone_edge_0", stone_border(0))
+sh.add_img("stone_edge_1", stone_border(1))
+sh.add_img("stone_worn_0", stone_worn(0))
+sh.add_img("stone_worn_1", stone_worn(1))
 
 
 # ---------------------------------------------------------------------------
@@ -418,26 +592,38 @@ def dash(img, x, y, n, phase, color, tip=None):
         P(img, [(x + x0 + 1, y)], tip)
 
 
-def water(f):
-    img = blank(T, T, W)
+# deep water, two tiles or more from any shore: a step darker and calmer
+WDP = mix(C["w2"], C["w1"], 0.34)
+WDP_SOFT = mix(C["w2"], C["w1"], 0.50)
+WDP_DARK = mix(C["w2"], C["w1"], 0.68)
+WDP_LITE = mix(C["w2"], C["w3"], 0.30)
+
+
+def water(f, deep=False):
+    """Every tile wraps on itself, so the game may show neighbouring tiles at different frames."""
+    base, soft, dark, lite = (WDP, WDP_SOFT, WDP_DARK, WDP_LITE) if deep else (W, W_SOFT, W_DARK, W_LITE)
+    img = blank(T, T, base)
     # slow soft swells that slide one pixel back and forth
     s = (0, 1, 1, 0)[f]
-    blob(img, 1 + s, 7, [(1, 5), (0, 7)], W_SOFT)
-    blob(img, 9 - s, 14, [(0, 6), (1, 4)], W_SOFT)
-    blob(img, 10 + s, 3, [(0, 4)], W_SOFT)
+    blob(img, 1 + s, 7, [(1, 5), (0, 7)], soft)
+    blob(img, 9 - s, 14, [(0, 6), (1, 4)], soft)
+    blob(img, 10 + s, 3, [(0, 4)], soft)
     # darker troughs under the highlights
-    hline(img, 3 + s, 4, 4, W_DARK)
-    hline(img, 10 - s, 11, 4, W_DARK)
-    # highlights: two groups in opposite phase
-    dash(img, 2, 3, 4, f, W_LITE, W_GLINT)
-    dash(img, 10, 10, 5, f, W_LITE, W_GLINT)
-    dash(img, 9, 6, 4, f + 2, W_LITE)
-    dash(img, 1, 13, 4, f + 2, W_LITE, W_GLINT)
+    hline(img, 3 + s, 4, 4, dark)
+    hline(img, 10 - s, 11, 4, dark)
+    # highlights: two groups in opposite phase (deep water keeps one of each, and no glint)
+    dash(img, 2, 3, 4, f, lite, None if deep else W_GLINT)
+    dash(img, 1, 13, 4, f + 2, lite, None if deep else W_GLINT)
+    if not deep:
+        dash(img, 10, 10, 5, f, lite, W_GLINT)
+        dash(img, 9, 6, 4, f + 2, lite)
     return img
 
 
 for i in range(4):
     sh.add_img("water_%d" % i, water(i))
+for i in range(4):
+    sh.add_img("water_deep_%d" % i, water(i, True))
 
 
 # ---------------------------------------------------------------------------
@@ -450,24 +636,70 @@ WD_GAP = mix(C["wd3"], C["wd2"], 0.90)
 WD_END = mix(C["wd2"], C["wd1"], 0.30)
 
 
+WD_B = mix(C["wd3"], C["wd2"], 0.16)       # every third board is a shade darker
+WD_C = mix(C["wd3"], C["wd4"], 0.10)       # and one a shade paler
+
+
 def wood(variant):
+    """Three boards a tile, running left to right. Long boards: a tile has at most ONE butt joint (variant 0
+    has none; 1, 2, 3 have it in the first, second or third board), and the game lays the four variants so
+    that each board runs four tiles between joints, staggered from board to board."""
     img = blank(T, T, WD)
-    planks = [(0, 4), (5, 9), (10, 15)]          # y0..y1, last row is the gap
-    joints = [4, None, 11] if variant == 0 else [None, 9, 2]
-    for (y0, y1), jx in zip(planks, joints):
-        hline(img, 0, y0, T, WD_HI)
+    planks = [(0, 4, WD), (5, 9, WD_B), (10, 15, WD_C)]          # y0..y1 (the last row is the gap), face
+    joint = {0: None, 1: (0, 5), 2: (1, 11), 3: (2, 8)}[variant]
+    for k_, (y0, y1, face) in enumerate(planks):
+        for y in range(y0, y1):
+            hline(img, 0, y, T, face)
+        hline(img, 0, y0, T, mix(face, C["wd4"], 0.30))
         hline(img, 0, y1, T, WD_GAP)
-        if jx is not None:
-            vline(img, jx, y0, y1 - y0, WD_END)
-    grains = [(8, 2, 4), (3, 7, 4), (12, 12, 3)] if variant == 0 else \
-             [(3, 2, 4), (11, 7, 3), (5, 13, 4)]
+        if joint and joint[0] == k_:
+            vline(img, joint[1], y0, y1 - y0, WD_END)
+            vline(img, joint[1] + 1, y0 + 1, y1 - y0 - 1, mix(face, C["wd4"], 0.30))   # the next board's lit end
+    grains = {0: [(8, 2, 5), (2, 7, 4), (10, 12, 4)], 1: [(9, 2, 4), (3, 13, 5)],
+              2: [(2, 3, 4), (3, 7, 3)], 3: [(10, 2, 3), (6, 7, 5), (12, 13, 3)]}[variant]
     for x, y, n in grains:
         hline(img, x, y, n, WD_GRAIN)
+    if variant == 0:
+        P(img, [(13, 7)], WD_END)                               # a knot
+        P(img, [(12, 7), (14, 7)], WD_GRAIN)
     return img
 
 
-sh.add_img("wood_0", wood(0))
-sh.add_img("wood_1", wood(1))
+for i in range(4):
+    sh.add_img("wood_%d" % i, wood(i))
+
+
+# The deck stands a little off the ground, so nothing grows over its edge. Instead it has an edge of its own
+# (overlays for the deck tile on that side): a fascia board along the front, a shaded side on the east, a lit
+# end on the west, a thin dark line along the back.
+def deck_edge(side):
+    img = blank(T, T)
+    fa, fb, fc = C["wd2"], mix(C["wd2"], C["wd1"], 0.55), mix(C["wd1"], C["wd0"], 0.55)
+    if side == "s":
+        for x in range(T):
+            img.putpixel((x, 12), rgba(mix(WD_C, C["wd4"], 0.45)))   # the nosing catches the light
+            img.putpixel((x, 13), rgba(fa))
+            img.putpixel((x, 14), rgba(fb))
+            img.putpixel((x, 15), rgba(fc))
+        for x in (5, 13):
+            img.putpixel((x, 13), rgba(fb))                     # joints in the fascia
+            img.putpixel((x, 14), rgba(fc))
+    elif side == "e":
+        for y in range(T):
+            img.putpixel((14, y), rgba(fa))
+            img.putpixel((15, y), rgba(fb))
+    elif side == "w":
+        for y in range(T):
+            img.putpixel((0, y), rgba(mix(C["wd2"], C["wd1"], 0.3)))
+            img.putpixel((1, y), rgba(mix(WD, C["wd4"], 0.45)))
+    else:
+        for x in range(T):
+            img.putpixel((x, 0), rgba(mix(C["wd2"], C["wd1"], 0.3)))
+    return img
+
+
+for _s in "nesw":
+    sh.add_img("deck_" + _s, deck_edge(_s))
 
 
 # ---------------------------------------------------------------------------
@@ -541,107 +773,283 @@ CF3 = mix(C["s3"], C["d3"], 0.18)
 CF12 = mix(CF1, CF2, 0.5)
 CF23 = mix(CF2, CF3, 0.45)
 CF01 = mix(CF0, CF1, 0.45)
+# the rock ramp, dark to light: 0 deep crack, 1 crack, 2..3 the foot, 4..5 the face, 6..7 lit edges, 8 the rim
+CR = [mix(CF0, C["outline"], 0.55), mix(CF0, C["outline"], 0.20), CF0, CF01, CF1, CF12, CF2, CF23, CF3]
 
-# Fractured rock. One wrap-around Voronoi of big uneven facets is laid over a
-# 3x3 block of tiles (Manhattan distance gives clean 45-degree pixel edges, and
-# weighting it makes the facets taller than wide, like a rock face). Each facet
-# is lit along its top and left and falls into a dark crack below and to the
-# right. Because the pattern only repeats every 48 pixels, it reads as craggy
-# stone, not as paving. The game picks the tile from (x % 3, rows down from the lip).
-CLIFF_N = 3
-CLIFF_PX = CLIFF_N * T
+# A rock FACE, seen from the front, three tiles high. What makes it a wall and not paving:
+#   * it is built of upright ribs, split by cracks that run from the lip to the foot (the big ones) or part of
+#     the way (the small ones); the cracks wander a pixel left and right as rock does
+#   * each buttress (a group of ribs between two big cracks) is lit on its left rib and dark on its right
+#   * it gets darker row by row toward the foot
+#   * ledges step across single ribs only, lit on top and dark underneath, never in one line
+# The strip is 6 tiles wide and wraps. The game picks the tile by (x % 6, 2 - tiles above the foot), so a cliff
+# two tiles high is the lower two thirds of the same rock and lines up with a three-tile cliff beside it.
+CLIFF_COLS = 6
+CLIFF_ROWS = 3
+CLIFF_W = CLIFF_COLS * T
+CLIFF_H = CLIFF_ROWS * T
 
 
-def cliff_block(seed=11, count=24, wy=0.62):
+def cliff_strip(seed=5):
     rnd = random.Random(seed)
-    seeds = []
-    tries = 0
-    while len(seeds) < count and tries < 4000:
-        tries += 1
-        sx, sy = rnd.randrange(CLIFF_PX), rnd.randrange(CLIFF_PX)
-        ok = True
-        for (ox, oy, _, _) in seeds:
-            dx = min(abs(sx - ox), CLIFF_PX - abs(sx - ox))
-            dy = min(abs(sy - oy), CLIFF_PX - abs(sy - oy))
-            if dx + wy * dy < 7:
-                ok = False
-                break
-        if ok:
-            seeds.append((sx, sy, rnd.choice([0, 0, 0, 1, 1, 2]), rnd.uniform(-1.5, 1.5)))
+    W_, H_ = CLIFF_W, CLIFF_H
+    ribs = []   # dict(x0, major, tone, off[y], open[y], ledges, jit)
+    x = 0
+    while x < W_:
+        big = rnd.choice([14, 16, 18, 20, 23])
+        if W_ - (x + big) < 12:
+            big = W_ - x
+        # split the buttress into ribs
+        widths = []
+        left = big
+        while left > 0:
+            w_ = rnd.choice([4, 5, 6, 6, 7, 8, 9])
+            if left - w_ < 4:
+                w_ = left
+            widths.append(w_)
+            left -= w_
+        n = len(widths)
+        rx = x
+        for i_, w_ in enumerate(widths):
+            if n == 1:
+                tone = 0.0
+            elif i_ == 0:
+                tone = 0.55
+            elif i_ == n - 1:
+                tone = -0.6
+            else:
+                tone = rnd.choice([-0.15, 0.1, 0.3])
+            ribs.append({"x0": rx, "major": i_ == 0, "tone": tone, "jit": rnd.randint(-3, 3)})
+            rx += w_
+        x += big
+    for r in ribs:
+        # the crack on this rib's left side: a slow random walk
+        off, o = [], rnd.choice([-1, 0, 0, 1])
+        seg = rnd.randint(3, 8)
+        for y in range(H_):
+            seg -= 1
+            if seg <= 0:
+                o = max(-1, min(1, o + rnd.choice([-1, 1])))
+                seg = rnd.randint(4, 10)
+            off.append(o)
+        r["off"] = off
+        # small cracks come and go; big ones run the whole height
+        if r["major"]:
+            r["open"] = [True] * H_
+        else:
+            op, y = [], 0
+            on = rnd.random() < 0.6
+            while y < H_:
+                ln = rnd.randint(7, 18) if on else rnd.randint(4, 9)
+                op += [on] * ln
+                y += ln
+                on = not on
+            r["open"] = op[:H_]
+        # ledges
+        led, y = [], rnd.randint(4, 22)
+        while y < H_ - 8:
+            led.append((y, rnd.choice([-2, -1, 1, 2]), rnd.choice([(0.0, 1.0), (0.0, 1.0), (0.0, 0.62), (0.38, 1.0)])))
+            y += rnd.randint(13, 26)
+        r["ledges"] = led
+        # a hairline or two down the rib
+        r["hair"] = [(rnd.randint(2, 4), rnd.randint(2, H_ - 16), rnd.randint(5, 13)) for _ in range(rnd.choice([0, 1, 1, 2]))]
+    # every pixel column changes tone at its own height, so the bands of the gradient break up into streaks
+    colj = [rnd.choice([-2, -1, -1, 0, 0, 1, 1, 2]) for _ in range(W_)]
 
-    def cell(x, y):
-        best, bi = 1e9, 0
-        for i_, (sx, sy, _, wgt) in enumerate(seeds):
-            dx = min(abs(x - sx), CLIFF_PX - abs(x - sx))
-            dy = min(abs(y - sy), CLIFF_PX - abs(y - sy))
-            d = dx + wy * dy + wgt + i_ * 1e-3
-            if d < best:
-                best, bi = d, i_
-        return bi
+    def base(y):
+        # 6.0 under the lip, 3.0 at the foot; a little faster at the two ends
+        t = y / float(H_ - 1)
+        return 6.4 - 3.6 * t
 
-    n = CLIFF_PX
-    g = [[cell(x, y) for x in range(n)] for y in range(n)]
-    img = blank(n, n)
-    face = {0: CF12, 1: mix(CF12, CF2, 0.7), 2: mix(CF1, CF12, 0.45)}
-    for y in range(n):
-        for x in range(n):
-            me = g[y][x]
-            tone = seeds[me][2]
-            below, right = g[(y + 1) % n][x], g[y][(x + 1) % n]
-            above, left = g[(y - 1) % n][x], g[y][(x - 1) % n]
-            below2, right2 = g[(y + 2) % n][x], g[y][(x + 2) % n]
-            c = face[tone]
-            if right2 != me or below2 != me:
-                c = mix(CF1, CF12, 0.35) if tone != 1 else CF12      # the facet turns away from the light
-            if left != me:
-                c = CF2                                             # lit left edge
-            if above != me:
-                c = CF23 if tone != 2 else CF2                      # lit top edge
-            if right != me or below != me:
-                c = CF01 if (x + 2 * y) % 7 else CF0                # the crack
-            img.putpixel((x, y), rgba(c))
+    img = blank(W_, H_)
+    nrib = len(ribs)
+    for y in range(H_):
+        bs = [r["x0"] + r["off"][y] for r in ribs]
+        for x in range(W_):
+            k = -1
+            for i_ in range(nrib):
+                if bs[i_] <= x:
+                    k = i_
+            if k < 0:
+                k = nrib - 1
+                dl = x + W_ - bs[k]
+            else:
+                dl = x - bs[k]
+            nxt = bs[(k + 1) % nrib] + (W_ if k == nrib - 1 or bs[(k + 1) % nrib] <= x else 0)
+            dr = nxt - 1 - x
+            wid = dl + dr + 1
+            r = ribs[k]
+            rn = ribs[(k + 1) % nrib]
+            lvl = base(min(H_ - 1, max(0, y + r["jit"] + colj[x]))) + r["tone"]
+            fixed = None
+            # ledges: a step across this rib, a pixel lower on its right half
+            for (ly, slope, (f0, f1)) in r["ledges"]:
+                fx = dl / float(max(1, wid - 1))
+                if fx < f0 or fx > f1:
+                    continue                                    # some ledges stop part of the way across
+                yy = ly + int(round(slope * fx))
+                if y == yy:
+                    fixed = 1
+                elif y == yy + 1:
+                    lvl += 1.3
+                elif y == yy - 1:
+                    lvl -= 0.7
+                elif y == yy - 2:
+                    lvl -= 0.3
+            for (hx, hy, hn) in r["hair"]:
+                if dl == hx and hy <= y < hy + hn and dr > 1:
+                    lvl -= 0.9
+            if r["open"][y]:
+                if dl == 0:
+                    fixed = 0 if r["major"] else 1
+                elif dl == 1:
+                    lvl += 1.0
+            if dr == 0:
+                lvl -= (1.5 if rn["major"] else 1.0) if rn["open"][y] else 0.5
+            elif rn["open"][y] and dr == 1 and rn["major"]:
+                lvl -= 0.5
+            # the foot settles into shadow
+            if y >= H_ - 5:
+                lvl -= 0.45 * (y - (H_ - 6))
+            idx_ = fixed if fixed is not None else int(round(min(7, max(2, lvl))))
+            if y == H_ - 1:
+                idx_ = min(idx_, 1)
+            img.putpixel((x, y), rgba(CR[idx_]))
+    # talus: a few fallen stones lying against the foot
+    stones = [(7, 5), (22, 3), (38, 4), (51, 6), (69, 3), (83, 5), (90, 3)]
+    for sx, sw in stones:
+        sx = (sx + rnd.randint(-2, 2)) % W_
+        top = H_ - (3 if sw < 5 else 4)
+        for j, y in enumerate(range(top, H_)):
+            last = y == H_ - 1
+            first = j == 0
+            for i_ in range(sw):
+                if first and (i_ == 0 or i_ == sw - 1):
+                    continue
+                c = CR[5]
+                if first:
+                    c = CR[7]
+                elif i_ == 0:
+                    c = CR[6]
+                elif i_ >= sw - 1:
+                    c = CR[3]
+                if last:
+                    c = CR[2] if i_ < sw - 1 else CR[1]
+                img.putpixel(((sx + i_) % W_, y), rgba(c))
+            if not first:
+                img.putpixel(((sx + sw) % W_, y), rgba(CR[1]))      # its own little shadow
     return img
 
 
-CLIFF_BLOCK = cliff_block()
+CLIFF_STRIP = cliff_strip()
 
 
 def cliff_tile(col, row):
-    return CLIFF_BLOCK.crop((col * T, row * T, col * T + T, row * T + T))
+    return CLIFF_STRIP.crop((col * T, row * T, col * T + T, row * T + T))
 
 
-def cliff_foot(col, row):
-    """The bottom row of a cliff: the same rock, settling into shadow where it meets the ground."""
-    img = cliff_tile(col, row).copy()
-    px_ = img.load()
-    for y in range(6, T):
-        t = 0.14 if y < 10 else 0.3 if y < 13 else 0.5
-        for x in range(T):
-            if y < 10 and (x + y) % 2:
-                continue
-            px_[x, y] = rgba(mix("#%02x%02x%02x" % px_[x, y][:3], CF0, t))
-    hline(img, 0, 15, T, mix(CF0, C["outline"], 0.5))
-    for x, n in ((1, 2), (6, 3), (12, 2)):
-        hline(img, (x + 5 * col) % T, 14, n, mix(CF0, C["g0"], 0.6))
+# The lip: an overlay for the ground tile above a cliff, 20 px tall so that its last four rows fall on the
+# rock itself. Turf (or snow) hangs over the edge; where it draws back the bare lit rim of the rock shows;
+# under the overhang the top of the face is in deep shadow.
+LIP_PROFS = [
+    [11, 11, 11, 12, 13, 13, 12, 11, 11, 10, 10, 11, 12, 12, 12, 11],
+    [11, 12, 13, 13, 14, 13, 12, 12, 11, 11, 10, 10, 10, 11, 11, 11],
+    [11, 10, 10, 10, 11, 12, 12, 13, 13, 12, 11, 11, 12, 13, 12, 11],
+]
+LIP_SNOW_PROFS = [
+    [13, 13, 14, 14, 14, 14, 13, 12, 12, 12, 13, 14, 15, 15, 14, 13],
+    [13, 14, 15, 15, 15, 14, 13, 13, 12, 12, 12, 13, 13, 14, 14, 13],
+    [13, 12, 12, 12, 13, 14, 14, 15, 15, 15, 14, 13, 13, 14, 14, 13],
+]
+
+
+LIP_DROP = [
+    [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1],
+    [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0],
+    [0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0],
+]
+
+
+def cliff_lip(variant, snowy=False):
+    img = blank(T, T + 4)
+    prof = (LIP_SNOW_PROFS if snowy else LIP_PROFS)[variant]
+    if snowy:
+        body, edge, under = SN, SN_SOFT, C["sn1"]
+        dark = mix(CR[2], C["sn0"], 0.30)
+    else:
+        body, edge, under = G, C["g1"], C["g0"]
+        dark = mix(CR[2], C["g0"], 0.25)
+    notch = {0: (5, 12), 1: (2, 9), 2: (7, 14)}[variant]
+    for x in range(T):
+        p = prof[x]
+        # turf or snow: rows of body colour above the edge hide whatever lies under it
+        col = [body] * (5 if snowy else 2) + [edge, under]
+        if snowy:
+            col = [body] * 4 + [SN_LITE if (x + variant) % 4 < 2 else body, edge, under, C["sn0"]]
+        y = p + 2 - len(col) + (1 if snowy else 0)
+        # the rim of the rock, where the turf leaves it bare
+        end = y + len(col)
+        nrim = max(0, 16 - end)
+        for j in range(nrim):
+            c = CR[8]
+            if j == 0 and nrim > 1:
+                c = mix(CR[5], under, 0.35)                 # shadow of the turf on the rim
+            elif j == nrim - 1 and nrim > 2:
+                c = CR[7]
+            col.append(c)
+        if x in notch and nrim >= 2:
+            col[-1] = CR[4]                                 # a chip out of the rim
+        elif nrim >= 2 and LIP_DROP[variant][x]:
+            col.append(CR[7])                               # here the rim's edge sits a pixel lower: no ruled line
+            end += 1
+        # under the overhang, on the face: deep shadow where the turf hangs right over, thin under a bare rim
+        depth = 1 if nrim >= 3 else 2 if nrim >= 1 else 3
+        depth = max(1, 16 + depth - max(16, end))
+        col += [CR[1]] * (depth - 1) + [CR[1] if depth == 1 else dark]
+        if depth >= 2 and (x + variant) % 3 == 0:
+            col.append(dark)
+        for j, c in enumerate(col):
+            if 0 <= y + j < T + 4:
+                img.putpixel((x, y + j), rgba(c))
     return img
 
 
-def cliff_top():
-    img = grass(0)
-    # the rock's lit top edge along the bottom, grass hanging over it
-    hline(img, 0, 15, T, CF3)
-    hline(img, 0, 14, T, CF3)
-    hline(img, 0, 13, T, CF23)
-    for x, n in ((1, 3), (8, 2), (12, 3)):
-        hline(img, x, 15, n, CF23)
-    prof = [11, 11, 12, 11, 10, 11, 10, 11, 11, 12, 12, 11, 10, 11, 12, 11]
+# The foot: an overlay for the bottom rows of the lowest cliff tile. The ground below climbs a little way up
+# the rock, in the cliff's own cast shadow (the game shades the first rows of the tile below it the same).
+def shaded(col, a=0.28):
+    return mix(col, C["shadow"], a)
+
+
+FOOT_PROFS = [
+    [2, 2, 2, 3, 3, 3, 2, 2, 1, 1, 2, 2, 2, 3, 2, 2],
+    [2, 2, 1, 1, 1, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 2],
+    [2, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 3, 3, 2, 2, 2],
+]
+FOOT_BLADES = [[(3, 2), (10, 3)], [(5, 3)], [(1, 2), (13, 3)]]
+
+
+def cliff_foot(variant, ground="grass"):
+    img = blank(T, T)
+    if ground == "grass":
+        body, edge, blade, tip = shaded(G), shaded(C["g1"]), shaded(C["g0"], 0.15), shaded(G_LITE, 0.2)
+    elif ground == "pine":
+        body, edge, blade, tip = shaded(PN), shaded(PN_DARK), shaded(C["p0"], 0.1), shaded(PN_MOSS, 0.1)
+    else:
+        body, edge, blade, tip = shaded(SN, 0.16), shaded(C["sn1"], 0.16), shaded(C["sn1"], 0.16), shaded(SN_LITE, 0.10)
+    prof = FOOT_PROFS[variant]
     for x in range(T):
-        for y in range(8, prof[x] + 1):
-            P(img, [(x, y)], G)
-        P(img, [(x, prof[x])], C["g1"])
-        P(img, [(x, prof[x] + 1)], C["g0"])                 # the dark underside of the turf
-        for y in range(prof[x] + 2, 13):
-            P(img, [(x, y)], mix(CF2, C["g0"], 0.45))       # shadow under the turf
+        h = prof[x] if ground != "snow" else max(1, prof[x] - 1)
+        for j in range(h):
+            y = T - 1 - j
+            img.putpixel((x, y), rgba(edge if j == h - 1 else body))
+        img.putpixel((x, T - 1 - h), rgba(CR[1]))               # the dark line where ground meets rock
+    if ground != "snow":
+        for bx, bh in FOOT_BLADES[variant]:
+            top = T - 1 - prof[bx] - bh
+            for y in range(top, T - prof[bx]):
+                img.putpixel((bx, y), rgba(blade))
+            img.putpixel((bx, top), rgba(tip))
+            img.putpixel((bx + 1, top + 1), rgba(blade))
     return img
 
 
@@ -651,20 +1059,23 @@ def cliff_end(side):
     x = 0 if side == "w" else T - 1
     inner = 1 if side == "w" else T - 2
     for y in range(T):
-        img.putpixel((x, y), rgba(mix(CF0, C["outline"], 0.4)))
-        img.putpixel((inner, y), rgba(CF2 if side == "w" else CF01))
+        img.putpixel((x, y), rgba(CR[0]))
+        img.putpixel((inner, y), rgba(CR[6] if side == "w" else CR[2]))
     return img
 
 
-sh.add_img("cliff_face", cliff_tile(0, 0))
-for _r in range(CLIFF_N):
-    for _c in range(CLIFF_N):
+for _r in range(CLIFF_ROWS):
+    for _c in range(CLIFF_COLS):
         sh.add_img("cliff_%d_%d" % (_c, _r), cliff_tile(_c, _r))
-sh.add_img("cliff_top", cliff_top())
-sh.add_img("cliff_base", cliff_foot(0, 1))
-for _r in range(1, CLIFF_N):
-    for _c in range(CLIFF_N):
-        sh.add_img("cliff_%d_%db" % (_c, _r), cliff_foot(_c, _r))
+sh.add_img("cliff_face", cliff_tile(0, 1))
+sh.add_img("cliff_base", cliff_tile(0, 2))
+for _v in range(3):
+    sh.add_img("cliff_lip_g%d" % _v, cliff_lip(_v), anchor=(0, 0))
+    sh.add_img("cliff_lip_s%d" % _v, cliff_lip(_v, True), anchor=(0, 0))
+    sh.add_img("cliff_foot_g%d" % _v, cliff_foot(_v, "grass"), anchor=(0, 0))
+    sh.add_img("cliff_foot_p%d" % _v, cliff_foot(_v, "pine"), anchor=(0, 0))
+    sh.add_img("cliff_foot_s%d" % _v, cliff_foot(_v, "snow"), anchor=(0, 0))
+sh.add_img("cliff_top", cliff_lip(0), anchor=(0, 0))
 sh.add_img("cliff_end_w", cliff_end("w"))
 sh.add_img("cliff_end_e", cliff_end("e"))
 
@@ -778,6 +1189,15 @@ PINE_PROFS = {
 }
 sh.add_set(make_fringes("pinef", sh.get("pine_0"), C["p1"], PINE_PROFS, 2))
 
+# dirt over paving: where a path runs onto the cobbles or the flagstones it spills a little way over them
+DIRT_PROFS = {
+    "n": [2, 2, 3, 3, 2, 2, 2, 3, 2, 2, 3, 3, 3, 2, 2, 2],
+    "s": [2, 2, 2, 3, 3, 3, 2, 2, 2, 3, 2, 2, 3, 3, 2, 2],
+    "w": [2, 2, 3, 3, 2, 2, 2, 3, 3, 2, 2, 2, 3, 2, 2, 2],
+    "e": [2, 2, 2, 3, 2, 2, 3, 3, 2, 2, 2, 3, 3, 2, 2, 2],
+}
+sh.add_set(make_fringes("dirtf", blank(T, T, D), mix(D, C["d1"], 0.45), DIRT_PROFS, 2))
+
 SAND_PROFS = {
     "n": [3, 3, 3, 2, 2, 3, 4, 4, 4, 3, 3, 2, 2, 3, 3, 3],
     "s": [3, 3, 4, 4, 4, 3, 3, 2, 2, 3, 3, 4, 4, 3, 3, 3],
@@ -785,6 +1205,21 @@ SAND_PROFS = {
     "e": [3, 3, 2, 2, 3, 3, 4, 4, 4, 3, 2, 2, 3, 3, 3, 3],
 }
 sh.add_set(make_fringes("sandf", sh.get("sand_0"), mix(C["sa1"], C["sa0"], 0.45), SAND_PROFS, 3))
+
+# shallow water over deep: the same rules, drawn on a deep tile beside a shallow one, so the deep part of the
+# lake has a soft scalloped outline instead of tile corners. Flat colour: it lies still while the water moves.
+SHOAL_PROFS = {
+    "n": [3, 3, 4, 4, 5, 4, 3, 2, 2, 3, 4, 5, 4, 3, 3, 3],
+    "s": [3, 3, 2, 2, 3, 4, 5, 4, 3, 3, 4, 4, 3, 2, 3, 3],
+    "w": [3, 3, 4, 5, 4, 3, 2, 2, 3, 3, 4, 4, 3, 3, 3, 3],
+    "e": [3, 3, 3, 2, 3, 4, 4, 3, 2, 3, 4, 5, 4, 3, 3, 3],
+}
+sh.add_set(make_fringes("shoalf", blank(T, T, W), mix(W, WDP, 0.55), SHOAL_PROFS, 3))
+
+# surf: where sand meets water there is no earth bank. A pale line of shallow water and foam lies just off
+# the sand; the game draws it on the water tile under the sand fringe (so it is two pixels deeper than that).
+SURF_PROFS = {k_: [v_ + 2 for v_ in SAND_PROFS[k_]] for k_ in SAND_PROFS}
+sh.add_set(make_fringes("surf", blank(T, T, C["w3"]), mix(C["w3"], C["w4"], 0.55), SURF_PROFS, 5))
 
 
 # ---------------------------------------------------------------------------
@@ -933,23 +1368,25 @@ def mixed_board(path, families, w=9, h=6, scale=3, cols=3, gap=4, bg="#2b1d2a", 
     return path
 
 
-FRINGE_PRIORITY = ["water", "ice", "dirt", "soil", "stone", "cobble", "wood", "sand", "pine", "grass", "snow"]
-FRINGE_OF = {"grass": "grassf", "snow": "snowf", "pine": "pinef", "sand": "sandf"}
+# low to high, as world.js PRIO has it (the deck, "wood", takes no fringe at all: it has its own edge)
+FRINGE_PRIORITY = ["water", "stone", "cobble", "dirt", "soil", "ice", "sand", "pine", "grass", "snow"]
+FRINGE_OF = {"grass": "grassf", "snow": "snowf", "pine": "pinef", "sand": "sandf", "dirt": "dirtf"}
 LEGEND = {
     "g": "grass", "m": "meadow", "d": "dirt", "w": "water", "s": "sand", "n": "snow", "p": "pine",
     "f": "stone", "c": "cobble", "k": "wood", "o": "soil", "i": "ice",
 }
 VARIANTS = {
-    "grass": [("grass_0", 4), ("grass_1", 3), ("grass_2", 3), ("grass_3", 2)],
+    "grass": [("grass_0", 4), ("grass_1", 3), ("grass_2", 2), ("grass_3", 2),
+              ("grass_4", 1), ("grass_5", 1), ("grass_6", 1), ("grass_7", 1)],
     "meadow": [("meadow_0", 1), ("meadow_1", 1), ("meadow_2", 1), ("grass_1", 2)],
-    "dirt": [("dirt_0", 3), ("dirt_1", 1)],
+    "dirt": [("dirt_0", 1), ("dirt_1", 1), ("dirt_2", 1)],
     "water": [("water_0", 1)],
     "sand": [("sand_0", 3), ("sand_1", 1)],
     "snow": [("snow_0", 3), ("snow_1", 1)],
     "pine": [("pine_0", 2), ("pine_1", 1)],
-    "stone": [("stone_0", 3), ("stone_1", 3), ("stone_2", 1)],
+    "stone": [("stone_0", 3), ("stone_1", 3), ("stone_2", 1), ("stone_3", 2)],
     "cobble": [("cobble_0", 1), ("cobble_1", 1)],
-    "wood": [("wood_0", 1), ("wood_1", 1)],
+    "wood": [("wood_0", 1), ("wood_1", 1), ("wood_2", 1), ("wood_3", 1)],
     "soil": [("soil_dry", 1)],
     "ice": [("ice_0", 1)],
 }
@@ -973,37 +1410,52 @@ def map_scene(path, rows, scale=4, seed=5, water_frame=0, bank_under_fringe=True
         y = min(max(y, 0), h - 1)
         return kind(rows[y][x])
 
+    def is_deep(x, y):
+        return all(at(x + ox, y + oy) == "water" for oy in range(-2, 3) for ox in range(-2, 3) if ox * ox + oy * oy <= 5)
+
     for y in range(h):
         for x in range(w):
             fam = VARIANTS[LEGEND[rows[y][x]]]
             nm = rnd.choices([n for n, _ in fam], [wt for _, wt in fam])[0]
             if nm.startswith("water"):
-                nm = "water_%d" % water_frame
+                nm = "water_%s%d" % ("deep_" if is_deep(x, y) else "", (water_frame + x + 2 * y) % 4)
+            if nm.startswith("wood"):
+                nm = "wood_%d" % [0, 2, 1, 3][(x + 3 * y) & 3]
             out.alpha_composite(sh.get(nm), (x * T, y * T))
     dirs = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
     diag = {"ne": (1, -1), "nw": (-1, -1), "se": (1, 1), "sw": (-1, 1)}
 
-    def overlays(x, y, prefix, test):
+    def overlays(x, y, prefix, test, xy=False):
+        def ok(nx, ny):
+            return test(nx, ny) if xy else test(at(nx, ny))
         for d, (dx, dy) in dirs.items():
-            if test(at(x + dx, y + dy)):
+            if ok(x + dx, y + dy):
                 out.alpha_composite(sh.get("%s_%s" % (prefix, d)), (x * T, y * T))
         for d, (dx, dy) in diag.items():
-            if test(at(x + dx, y + dy)) and not test(at(x + dx, y)) and not test(at(x, y + dy)):
+            if ok(x + dx, y + dy) and not ok(x + dx, y) and not ok(x, y + dy):
                 out.alpha_composite(sh.get("%s_%s" % (prefix, d)), (x * T, y * T))
-            if inner and test(at(x + dx, y)) and test(at(x, y + dy)):
+            if inner and ok(x + dx, y) and ok(x, y + dy):
                 out.alpha_composite(sh.get("%s_in_%s" % (prefix, d)), (x * T, y * T))
 
     for y in range(h):
         for x in range(w):
             me = at(x, y)
+            if me == "wood":
+                for d, (dx, dy) in dirs.items():
+                    if at(x + dx, y + dy) != "wood":
+                        out.alpha_composite(sh.get("deck_" + d), (x * T, y * T))
+                continue
             if me == "water":
+                if is_deep(x, y):
+                    overlays(x, y, "shoalf", lambda nx, ny: at(nx, ny) == "water" and not is_deep(nx, ny), xy=True)
                 overlays(x, y, "bank", lambda k: k not in ("water", "ice", "sand"))
+                overlays(x, y, "surf", lambda k: k == "sand")
             for terr in FRINGE_PRIORITY:
                 if terr not in FRINGE_OF:
                     continue
                 if FRINGE_PRIORITY.index(terr) <= FRINGE_PRIORITY.index(me):
                     continue
-                if me == "water" and terr != "sand" and not bank_under_fringe:
+                if me == "water" and (terr == "dirt" or (terr != "sand" and not bank_under_fringe)):
                     continue
                 overlays(x, y, FRINGE_OF[terr], lambda k, t=terr: k == t)
     for im, px_, py_ in (extra or []):
@@ -1025,6 +1477,20 @@ gggggwwggmgggggg
 gggggggggggggggg
 """
 
+SCENE_LAKE = """
+ggggggggggssssssgggggg
+gggggggsssssssssssgggg
+ggggggsssssssssssggggg
+gggggwwwwwwwwwwwwwwggg
+ggggwwwwwwwwwwwwwwwwgg
+gggwwwwwwwwwwwwwwwwwwg
+gggwwwwwwwwwwwwwwwwwwg
+ggggwwwwwwwwwwwwwwwwgg
+ggggggwwwwwwwwwwwwpppp
+gggggggggwwwwwwwpppppp
+gggggggggggggggggppppp
+"""
+
 SCENE_MIX = """
 nnnnnnggggggpppppp
 nnnnngggggggpppppp
@@ -1038,44 +1504,68 @@ wwwwwwwwwggggggooo
 """
 
 def cliff_scene(path, scale=5):
+    """A cliff three tiles high stepping down to two, as the game lays it: grass and snow above, grass and
+    pine floor below, with the lip and foot overlays and the cast shadow at the foot."""
     rnd = random.Random(2)
-    w, h = 10, 7
+    w, h = 14, 7
     out = blank(w * T, h * T)
-    rows = ["grass", "grass", "cliff_top", "cliff_face", "cliff_face", "cliff_base", "grass"]
-    for y, r in enumerate(rows):
+
+    def top_row(x):
+        return 2 if x < 6 else 3
+
+    for y in range(h):
         for x in range(w):
-            if r == "grass":
+            if top_row(x) <= y <= 4:
+                nm = "cliff_%d_%d" % (x % CLIFF_COLS, 2 - (4 - y))
+            elif y < 2 and x >= 9:
+                nm = "snow_%d" % rnd.choice([0, 0, 1])
+            elif y >= 5 and x >= 10:
+                nm = "pine_%d" % rnd.choice([0, 1])
+            else:
                 fam = VARIANTS["grass"]
                 nm = rnd.choices([n for n, _ in fam], [wt for _, wt in fam])[0]
-            else:
-                nm = r
-                if r in ("cliff_face", "cliff_base"):
-                    nm = "cliff_%d_%d%s" % (x % 3, y - 3, "b" if r == "cliff_base" else "")
             out.alpha_composite(sh.get(nm), (x * T, y * T))
-    out.alpha_composite(sh.get("shade_0"), (2 * T, 0))
-    out.alpha_composite(sh.get("shade_0"), (3 * T, 0))
-    out.alpha_composite(sh.get("shade_0"), (2 * T + 8, 6))
+    for x in range(w):
+        y = top_row(x)
+        if y == 3 and x >= 9:
+            out.alpha_composite(sh.get("snow_0"), (x * T, 2 * T))
+        out.alpha_composite(sh.get("cliff_lip_%s%d" % ("s" if x >= 9 else "g", x % 3)), (x * T, (y - 1) * T))
+        out.alpha_composite(sh.get("cliff_foot_%s%d" % ("p" if x >= 10 else "g", x % 3)), (x * T, 4 * T))
+    out.alpha_composite(sh.get("cliff_end_e"), (5 * T, 2 * T))
+    strip = Image.new("RGBA", (w * T, 3), rgba(C["shadow"], 71))
+    out.alpha_composite(strip, (0, 5 * T))
     out = out.resize((out.width * scale, out.height * scale), Image.NEAREST)
     out.convert("RGB").save(path)
     return path
 
 
 REQUIRED = {}
-for _n in (["grass_%d" % i for i in range(4)] + ["meadow_%d" % i for i in range(3)] +
+for _n in (["grass_%d" % i for i in range(GRASS_N)] + ["meadow_%d" % i for i in range(3)] +
+           ["grassb_%d_%d%d" % (k_, i_, j_) for k_ in range(GRASS_BIG_N) for j_ in range(2) for i_ in range(2)] +
            ["dirt_0", "dirt_1", "stone_0", "stone_1", "stone_2", "cobble_0", "cobble_1",
+            "dirt_2", "stone_3", "stone_edge_0", "stone_edge_1", "stone_worn_0", "stone_worn_1", "wood_2", "wood_3",
             "sand_0", "sand_1", "snow_0", "snow_1", "ice_0"] +
-           ["water_%d" % i for i in range(4)] +
+           ["water_%d" % i for i in range(4)] + ["water_deep_%d" % i for i in range(4)] +
            ["wood_0", "wood_1", "soil_dry", "soil_wet", "pine_0", "pine_1",
-            "cliff_face", "cliff_top", "shade_0"] +
-           ["%s_%s" % (p, s) for p in ("grassf", "snowf", "pinef", "sandf", "bank")
-            for s in ("n", "e", "s", "w", "ne", "nw", "se", "sw")]):
+            "cliff_face", "shade_0"] +
+           ["cliff_%d_%d" % (c_, r_) for c_ in range(CLIFF_COLS) for r_ in range(CLIFF_ROWS)] +
+           ["cliff_foot_%s%d" % (k_, v_) for k_ in "gps" for v_ in range(3)] +
+           ["%s_%s" % (p, s) for p in ("grassf", "snowf", "pinef", "sandf", "dirtf", "bank", "shoalf", "surf")
+            for s in ("n", "e", "s", "w", "ne", "nw", "se", "sw", "in_ne", "in_nw", "in_se", "in_sw")]):
     REQUIRED[_n] = (16, 16)
+for _n in ["deck_n", "deck_e", "deck_s", "deck_w"]:
+    REQUIRED[_n] = (16, 16)
+for _n in ["cliff_top"] + ["cliff_lip_%s%d" % (k_, v_) for k_ in "gs" for v_ in range(3)]:
+    REQUIRED[_n] = (16, 20)
 
-BASE_TILES = (["grass_%d" % i for i in range(4)] + ["meadow_%d" % i for i in range(3)] +
+BASE_TILES = (["grass_%d" % i for i in range(GRASS_N)] + ["meadow_%d" % i for i in range(3)] +
+              ["grassb_%d_%d%d" % (k_, i_, j_) for k_ in range(GRASS_BIG_N) for j_ in range(2) for i_ in range(2)] +
               ["dirt_0", "dirt_1", "stone_0", "stone_1", "stone_2", "cobble_0", "cobble_1",
+            "dirt_2", "stone_3", "stone_edge_0", "stone_edge_1", "stone_worn_0", "stone_worn_1", "wood_2", "wood_3",
                "sand_0", "sand_1", "snow_0", "snow_1", "ice_0"] +
-              ["water_%d" % i for i in range(4)] +
-              ["wood_0", "wood_1", "soil_dry", "soil_wet", "pine_0", "pine_1", "cliff_face"])
+              ["water_%d" % i for i in range(4)] + ["water_deep_%d" % i for i in range(4)] +
+              ["wood_0", "wood_1", "soil_dry", "soil_wet", "pine_0", "pine_1", "cliff_face"] +
+              ["cliff_%d_%d" % (c_, r_) for c_ in range(CLIFF_COLS) for r_ in range(CLIFF_ROWS)])
 
 
 def check():
@@ -1089,8 +1579,18 @@ def check():
         im = sh.get(n)
         alphas = set(im.getchannel('A').tobytes())
         assert alphas <= {0, 255}, "%s has soft alpha" % n
-        if n in BASE_TILES or n == "cliff_top":
+        if n in BASE_TILES:
             assert alphas == {255}, "%s has holes" % n
+        if n == "cliff_top" or n.startswith("cliff_lip_"):
+            # an overlay: the ground shows above the turf, but from the turf's highest edge down it is solid
+            a_ = im.getchannel('A').load()
+            for x_ in range(im.width):
+                col_ = [a_[x_, y_] for y_ in range(im.height)]
+                first = col_.index(255)
+                assert first <= 13 and 0 not in col_[first:17], "%s has a hole in column %d" % (n, x_)
+        if n.startswith("cliff_foot_"):
+            a_ = im.getchannel('A').load()
+            assert all(a_[x_, 15] == 255 for x_ in range(16)), "%s must cover the cliff's last row" % n
     print("check ok: %d sprites (%d required)" % (len(names), len(REQUIRED)))
 
 
@@ -1098,12 +1598,14 @@ if __name__ == "__main__":
     sh.save(scale=4, cols=12)
     check()
     tiles_board(os.path.join(PREV, "terrain_tiles_a.png"),
-                ["grass_0", "grass_1", "grass_2", "grass_3", "meadow_0", "meadow_1", "meadow_2",
+                ["grass_0", "grass_1", "grass_2", "grass_3", "grass_4", "grass_5", "grass_6", "grass_7",
+                 "meadow_0", "meadow_1", "meadow_2",
                  "dirt_0", "dirt_1", "sand_0", "sand_1", "snow_0", "snow_1", "ice_0", "pine_0", "pine_1"],
                 cols=4, n=4, scale=3)
     tiles_board(os.path.join(PREV, "terrain_tiles_b.png"),
-                ["stone_0", "stone_1", "stone_2", "cobble_0", "cobble_1", "wood_0", "wood_1",
-                 "soil_dry", "soil_wet", "water_0", "water_1", "water_2", "water_3", "cliff_face"],
+                ["stone_0", "stone_1", "stone_2", "stone_3", "stone_edge_0", "stone_edge_1", "stone_worn_0", "stone_worn_1",
+                 "cobble_0", "cobble_1", "wood_0", "wood_1", "wood_2", "wood_3",
+                 "soil_dry", "soil_wet", "water_0", "water_1", "water_deep_0", "water_deep_1", "dirt_2", "cliff_face"],
                 cols=4, n=4, scale=3)
     mixed_board(os.path.join(PREV, "terrain_mixed.png"),
                 [VARIANTS["grass"], VARIANTS["meadow"], VARIANTS["dirt"], VARIANTS["stone"],
@@ -1114,6 +1616,7 @@ if __name__ == "__main__":
     map_scene(os.path.join(PREV, "terrain_scene_pond_plain.png"), SCENE_POND, scale=5, inner=False, bank_under_fringe=False)
     map_scene(os.path.join(PREV, "terrain_scene_pond_plain2.png"), SCENE_POND, scale=5, inner=False)
     map_scene(os.path.join(PREV, "terrain_scene_mix.png"), SCENE_MIX, scale=3)
+    map_scene(os.path.join(PREV, "terrain_scene_lake.png"), SCENE_LAKE, scale=3)
     cliff_scene(os.path.join(PREV, "terrain_scene_cliff.png"))
     sh.preview(names=[n for n in sh.names() if "f_" in n or n.startswith("bank") or n == "shade_0"],
                path=os.path.join(PREV, "terrain_fringes.png"), scale=5, cols=12, bg="#8a6a8a")

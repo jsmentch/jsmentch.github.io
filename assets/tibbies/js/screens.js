@@ -10,15 +10,18 @@
   screens.pause = function () {
     var st = TB.state;
     TB.sfx("select");
+    // The screens opened from here are laid over this menu (keep), which steps out of sight meanwhile
+    // (hideUnder): closing one of them comes back here, not to the valley.
     TB.menu({
-      title: "Little Lions", width: 150, desc: false,
+      title: "Little Lions", width: 150, desc: false, hideUnder: true,
       titleRight: function () { return "Day " + st.day; },
       items: function () {
         return [
-          { label: "Pack Book", icon: "items/book", onPick: screens.book },
-          { label: "Bag", icon: "items/bone", onPick: screens.bag },
-          { label: "Cave gear", icon: "items/lantern", onPick: function () { screens.gear(false); } },
-          { label: "To do", icon: "items/map", onPick: screens.todo },
+          { label: "Resume", icon: "items/paw" },
+          { label: "Pack Book", icon: "items/book", keep: true, onPick: screens.book },
+          { label: "Bag", icon: "items/bone", keep: true, onPick: screens.bag },
+          { label: "Cave gear", icon: "items/lantern", keep: true, onPick: function () { screens.gear(false); } },
+          { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
           { label: "Sound: " + (st.settings.sound ? "on" : "off"), icon: "items/bell", keep: true, onPick: function () { st.settings.sound = !st.settings.sound; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
           { label: "Music: " + (st.settings.music ? "on" : "off"), icon: "items/note", keep: true, onPick: function () { st.settings.music = !st.settings.music; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
@@ -30,9 +33,18 @@
   };
 
   screens.help = function () {
+    var friendsLine = game.S("help.friends", "Some of the valley are not tibbies. Each would like something. See to it, and they will walk with you, and come down into the caves when you ask.") + " The Pack Book keeps a Friends page.";
+    // how menus work, said after the lines about the controls
+    // (a string or a list of strings; short enough that each fits one page of the box on a phone)
+    var menusLines = [].concat(input.touch
+      ? game.S("help.menus_touch", ["In a menu, tap a row to choose it. A row with something to read shows it first: tap again to choose.", "Drag a long list up or down. The red cross in the corner closes a menu. So does a tap beside it."])
+      : game.S("help.menus_keys", "In a menu: arrows to move, Enter to choose, Esc to go back. With a mouse, click a row, and click again if it has something to read. The red cross closes it."));
     var lines = input.touch
-      ? ["Drag anywhere to walk. Tap a thing to walk to it and use it.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "Two big dogs keep watch: Gonpo by the monastery gate and Braxton by the cave. Say hello."]
-      : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "Two big dogs keep watch: Gonpo by the monastery gate and Braxton by the cave. Say hello."];
+      ? ["Drag anywhere to walk. Drag further, until the little square lights up, to run.", "Tap a thing to walk to it and use it. Tap twice to run there.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", friendsLine]
+      : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run, or double-click to run there.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", friendsLine];
+    var at = 2;
+    for (var i = 0; i < lines.length; i++) if (lines[i].indexOf("Find tibbies") === 0) { at = i; break; }
+    lines = lines.slice(0, at).concat(menusLines, lines.slice(at));
     TB.say(lines);
   };
 
@@ -66,23 +78,24 @@
         var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2);
         TB.box(ctx, "ui/panel", x, y, w, h);
         TB.text(ctx, "To do", x + 9, y + 5, { font: "b" });
-        TB.text(ctx, "Pack " + TB.packSize() + " / " + TB.TOTAL, x + w - 9, y + 7, { align: "right", color: TB.COL.inkSoft });
+        TB.text(ctx, "Pack " + TB.packSize() + " / " + TB.TOTAL, x + w - 28, y + 7, { align: "right", color: TB.COL.inkSoft });
         wrapped.forEach(function (r, i) {
           if (r.first) TB.spr(ctx, "ui/i_paw", x + 9, y + 21 + i * 10, { tl: true });
           TB.text(ctx, r.s, x + 20, y + 21 + i * 10);
         });
         tipLines.forEach(function (s, i) { TB.text(ctx, s, x + 10, y + 26 + wrapped.length * 10 + i * 10, { color: TB.COL.inkSoft }); });
-        ui.hot(x, y, w, h, function () { ui.pop(m); });
+        ui.hot(x, y, w, h, null);   // a tap on the list itself is not a tap outside it: the close box, or a tap beside the panel, closes
         if (ui.scrollZone && m.max > 0) ui.scrollZone(x, y, w, h, 10, m.scrollBy);
         if (m.scroll > 0) {
           TB.spr(ctx, "ui/i_arrow_u", x + w - 17, y + 21, { tl: true });
-          ui.hot(x + w - 28, y + 17, 24, 20, function () { if (m.scrollBy(1 - maxRows)) TB.sfx("move"); });
+          ui.hot(x + w - 30, y + 17, 28, 22, function () { if (m.scrollBy(1 - maxRows)) TB.sfx("move"); });
         }
         if (m.scroll < m.max) {
           var ay = y + 21 + maxRows * 10 - 9;
           TB.spr(ctx, "ui/i_arrow_d", x + w - 17, ay, { tl: true });
-          ui.hot(x + w - 28, ay - 9, 24, 20, function () { if (m.scrollBy(maxRows - 1)) TB.sfx("move"); });
+          ui.hot(x + w - 30, ay - 11, 28, 22, function () { if (m.scrollBy(maxRows - 1)) TB.sfx("move"); });
         }
+        ui.closeBox(ctx, x + w - 19, y + 5, function () { TB.sfx("back"); ui.pop(m); });
       },
     };
     void items;
@@ -98,12 +111,13 @@
         var ids = TB.inv.list().filter(function (id) { return D.items[id]; });
         var rows = ids.map(function (id) {
           var item = D.items[id];
-          return { label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id), desc: item.desc, keep: true, onPick: function () { itemActions(id); } };
+          // nothing to do with it: no "Tap again to choose" under it (as for the charms below)
+          return { label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id), desc: item.desc, keep: true, hint: itemActs(id).length ? undefined : "", onPick: function () { itemActions(id); } };
         });
         // charms from cave chests are kept for good: they are not things to use, but this is where one looks for them
         var CH = (TB.delve && TB.delve.charms) || {}, got = (st.delve && st.delve.charms) || {};
         Object.keys(CH).forEach(function (id) {
-          if (got[id] > 0) rows.push({ label: CH[id].name, icon: "items/" + id, right: "Lv " + got[id], desc: CH[id].desc + " A cave charm: it works by itself in the Dream Caves.", keep: true, onPick: function () { TB.sfx("nope"); } });
+          if (got[id] > 0) rows.push({ label: CH[id].name, icon: "items/" + id, right: "Lv " + got[id], desc: CH[id].desc + " A cave charm: it works by itself in the Dream Caves.", keep: true, hint: "", onPick: function () { TB.sfx("nope"); } });
         });
         if (!rows.length) return [{ label: "Empty", desc: "Sniff around. Something is always buried.", disabled: true }];
         return rows;
@@ -137,7 +151,7 @@
       TB.menu({ title: game.gearName(id), width: 200, descLines: 3, items: acts });
     }
     TB.menu({
-      title: "Cave gear", width: 200, descLines: 4,
+      title: "Cave gear", width: 200, descLines: 4, sub: "All of it works by itself.",
       titleRight: function () { var n = TB.inv.count("moonstone"); return shop ? n + (n === 1 ? " moonstone" : " moonstones") : ""; },
       items: function () {
         var ids = D.gearIds.filter(function (id) { return shop || game.gearTier(id); });
@@ -168,7 +182,8 @@
     return best;
   }
 
-  function itemActions(id) {
+  // what can be done with a thing in the bag, as menu rows (none for most finds)
+  function itemActs(id) {
     var item = D.items[id], st = TB.state, acts = [];
     if (id === "flower" && TB.inv.count("flower") >= 3) acts.push({ label: "Weave a flower crown (3 flowers)", onPick: function () { game.weaveCrown(); } });
     if (id === "flower_crown") acts.push({ label: st.flags.wearing === "crown" ? "Take it off" : "Wear it", onPick: function () { game.wear("crown"); } });
@@ -179,34 +194,66 @@
       if (dog) acts.push({ label: "Share with " + dog.name, onPick: function () { ui.clear(); game.giveTreat(dog, id); } });
       if (item.kind !== "toy") acts.push({ label: "Eat it", onPick: function () { TB.inv.take(id); TB.player.say("bubble_heart", 1.5); TB.sfx("heart"); } });
     }
+    return acts;
+  }
+  function itemActions(id) {
+    var item = D.items[id], acts = itemActs(id);
     if (!acts.length) { TB.sfx("nope"); return; }
     acts.push({ label: "Never mind" });
     TB.menu({ title: item.name, desc: false, width: 180, items: acts });
   }
 
   // ---------------------------------------------------------------- pack book
+  // The tibbies, then a Friends page: everybody in the valley who is not a tibbie.
+  // Where a friend who has not been met yet may be looked for (the tibbies' pages name their zone the same way).
+  var FRIEND_HINT = {
+    gonpo: "Somebody big keeps the monastery gate.",
+    braxton: "Somebody big keeps the cave mouth.",
+    fluff: "Somebody small sits in the courtyard.",
+    hana: "Somebody small waits by the café.",
+    sam: "Somebody is out in the meadow.",
+    mochi: "Somebody small waits beside the good bed.",
+    kiko: "Somebody is watching the ping-pong table.",
+    leo: "Somebody sits near Granny's house, looking down the road.",
+    calpurnia: "Somebody comes and goes as she pleases.",
+  };
   screens.book = function () {
-    var st = TB.state;
+    var st = TB.state, F = D.friends || {};
+    var friendIds = (D.friendList || []).filter(function (id) { return F[id]; });
+    var SEP = { sep: true, id: "_friends" };   // the heading between the two parts of the list: never selected
     var entries = [TB.FRANCOIS].concat(D.roster || []);
+    if (friendIds.length) entries = entries.concat([SEP], friendIds.map(function (id) { return F[id]; }));
+    function friendCount() { return game.friendCount ? game.friendCount() : friendIds.filter(function (id) { return game.friendIn(id); }).length; }
     var m = {
-      kind: "book", sel: 0, scroll: 0, rows: 1,
+      kind: "book", sel: 0, scroll: 0, rows: 1, armed: -1,   // armed: the row a tap or the arrow keys chose
       // move the list by d rows (the arrows, a dragging finger, the wheel); the selection is carried along so it stays in view
       scrollBy: function (d) {
         var to = TB.clamp(m.scroll + d, 0, Math.max(0, entries.length - m.rows));
         if (to === m.scroll) return false;
         m.scroll = to;
-        m.sel = TB.clamp(m.sel, to, to + m.rows - 1);
+        var keepSel = m.sel;
+        m.sel = TB.clamp(m.sel, to, Math.min(entries.length, to + m.rows) - 1);
+        if (entries[m.sel].sep) m.sel += m.sel + 1 < Math.min(entries.length, to + m.rows) ? 1 : -1;
+        if (m.sel !== keepSel) m.armed = -1;   // carried along by the list, not chosen: the next tap on it only selects
         return true;
       },
-      update: function () {
+      // the selection steps over the heading
+      step: function (dir) {
         var n = entries.length;
-        if (input.pressed("down")) { m.sel = (m.sel + 1) % n; TB.sfx("move"); }
-        if (input.pressed("up")) { m.sel = (m.sel + n - 1) % n; TB.sfx("move"); }
+        m.sel = (m.sel + dir + n) % n;
+        if (entries[m.sel].sep) m.sel = (m.sel + dir + n) % n;
+        m.armed = m.sel;
+        TB.sfx("move");
+      },
+      update: function () {
+        if (input.pressed("down")) m.step(1);
+        if (input.pressed("up")) m.step(-1);
         if (input.pressed("right") && m.textBy(1)) TB.sfx("move");
         if (input.pressed("left") && m.textBy(-1)) TB.sfx("move");
         if (input.pressed("confirm")) { input.consume("confirm"); m.toggle(); }
-        if (input.pressed("cancel") || input.pressed("menu")) { input.consume("cancel"); TB.sfx("back"); ui.pop(m); }
+        if (input.pressed("cancel") || input.pressed("menu")) { input.consume("cancel"); input.consume("menu"); m.shut(); }
       },
+      shut: function () { TB.sfx("back"); ui.pop(m); },
       // the card's own text, when there is more of it than fits: left and right, the wheel, a dragging finger or its arrows
       dscroll: 0, dmax: 0, dfor: null,
       textBy: function (d) {
@@ -215,54 +262,76 @@
         m.dscroll = to;
         return true;
       },
-      known: function (def) { return def.id === "francois" || st.pack[def.id] ? 2 : st.met[def.id] ? 1 : 0; },
-      canWalk: function (def) { return def.id === "francois" ? false : !!st.pack[def.id]; },
+      // 0 not met, 1 met, 2 home (a tibbie) or a friend. Somebody who simply comes along with another
+      // friend (the cat, with Braxton) has been met once that friend has.
+      known: function (def) {
+        if (def.sep) return 0;
+        if (def.friend) {
+          if (game.friendIn(def.id)) return 2;
+          if (game.friendStage(def.id) >= 1 || st.flags["friend_" + def.id]) return 1;
+          return def.comesWith && (game.friendStage(def.comesWith) >= 1 || st.flags["friend_" + def.comesWith]) ? 1 : 0;
+        }
+        return def.id === "francois" || st.pack[def.id] ? 2 : st.met[def.id] ? 1 : 0;
+      },
+      canWalk: function (def) { return def.sep || def.id === "francois" ? false : def.friend ? game.friendIn(def.id) : !!st.pack[def.id]; },
       toggle: function () {
         var def = entries[m.sel];
         if (!m.canWalk(def)) { TB.sfx("nope"); return; }
         var i = st.followers.indexOf(def.id);
         if (i >= 0) st.followers.splice(i, 1);
-        else if (st.followers.length >= 3) { TB.toast("Three is company. Ask someone to stay home first.", null, 2.5); TB.sfx("nope"); return; }
+        // three at most, tibbies and friends together; François on his walk is not counted
+        else if (st.followers.filter(function (id) { return id !== "francois"; }).length >= 3) { TB.toast("Three is company. Ask someone to stay home first.", null, 2.5); TB.sfx("nope"); return; }
         else st.followers.push(def.id);
         TB.sfx("select");
         game.assignRoles(true);
       },
       tapOutside: function () { ui.pop(m); },
       draw: function (ctx) {
-        var wide = view.w >= 300;
+        var wide = view.w >= 300, touch = input.touch;
         var w = Math.min(view.w - 8, wide ? 310 : 240), h = Math.min(view.h - 8, wide ? 170 : 330);
         var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2);
         TB.box(ctx, "ui/panel", x, y, w, h);
-        ui.hot(x, y, w, h, function () {});   // a tap on the page itself (portrait, bio) is not a tap outside the book
+        ui.hot(x, y, w, h, null);   // a tap on the page itself (portrait, bio) is not a tap outside the book
+        if (entries[m.sel].sep) m.sel = Math.min(entries.length - 1, m.sel + 1);
+        var d = entries[m.sel], kn = m.known(d);
         TB.text(ctx, "Pack Book", x + 9, y + 5, { font: "b" });
-        TB.text(ctx, TB.packSize() + " / " + TB.TOTAL + " home", x + w - 22, y + 7, { align: "right", color: TB.COL.inkSoft });
-        TB.text(ctx, "×", x + w - 12, y + 6, { color: TB.COL.red, font: "b" });
-        ui.hot(x + w - 18, y + 2, 16, 16, function () { ui.pop(m); });
-        var listW = wide ? 100 : w - 28, rowH = 12;   // upright: a gutter on the right for the scroll arrows
-        var listH = wide ? h - 28 : Math.max(5, Math.min(10, Math.floor((h - 190) / rowH))) * rowH;   // upright: five to ten rows, whatever leaves the card its room
-        var rows = Math.floor(listH / rowH);
+        var count = d.friend ? "Friends " + friendCount() + " / " + friendIds.length : TB.packSize() + " / " + TB.TOTAL + " home";
+        TB.text(ctx, count, x + w - 26, y + 7, { align: "right", color: TB.COL.inkSoft });
+        // rows a finger can hit; upright there is a gutter on the right for the scroll arrows
+        var listW = wide ? 100 : w - 28, rowH = touch ? 16 : 12, pad = Math.floor((rowH - 12) / 2);
+        var listH = wide ? Math.floor((h - 28) / rowH) * rowH : Math.max(5, Math.min(10, Math.floor((h - 190) / rowH))) * rowH;   // upright: five to ten rows, whatever leaves the card its room
+        var rows = Math.max(1, Math.floor(listH / rowH));
         m.rows = rows;
+        if (m.scroll > Math.max(0, entries.length - rows)) m.scroll = Math.max(0, entries.length - rows);
         if (m.sel < m.scroll) m.scroll = m.sel;
         if (m.sel >= m.scroll + rows) m.scroll = m.sel - rows + 1;
         var lx = x + 8, ly = y + 21;
         // a finger dragged on the list, or the wheel, moves it (where the dialog manager offers that)
         if (ui.scrollZone && entries.length > rows) ui.scrollZone(lx - 3, ly - 2, wide ? listW + 6 : w - 10, listH + 4, rowH, m.scrollBy);
         for (var r = 0; r < rows && m.scroll + r < entries.length; r++) {
-          var i = m.scroll + r, def = entries[i], k = m.known(def), ry = ly + r * rowH;
+          var i = m.scroll + r, def = entries[i], ry = ly + r * rowH;
+          if (def.sep) {
+            // the heading of the Friends page, with its own count
+            ctx.fillStyle = "rgba(107,68,48,0.14)"; ctx.fillRect(lx - 2, ry - 1, listW + 2, rowH - 1);
+            TB.text(ctx, "Friends", lx + 2, ry + 1 + pad, { color: TB.COL.inkSoft });
+            TB.text(ctx, friendCount() + " / " + friendIds.length, lx + listW - 2, ry + 1 + pad, { align: "right", color: TB.COL.inkSoft });
+            continue;
+          }
+          var k = m.known(def);
           if (i === m.sel) TB.hilite(ctx, lx - 3, ry - 2, listW + 4, rowH + 1);
           var walking = st.followers.indexOf(def.id) >= 0;
-          TB.text(ctx, k ? def.name : "? ? ?", lx + 2, ry + 1, { color: k === 2 ? TB.COL.ink : TB.COL.dim });
-          if (k === 2) { if (walking) TB.spr(ctx, "ui/i_paw", lx + listW - 10, ry + 1, { tl: true }); }
-          else if (k === 1) TB.spr(ctx, "ui/i_heart_empty", lx + listW - 10, ry + 1, { tl: true });
-          // a tap selects; a tap on the first or last visible row also brings the next one into view, so touch can reach the whole list
+          TB.text(ctx, k ? def.name : "? ? ?", lx + 2, ry + 1 + pad, { color: k === 2 ? TB.COL.ink : TB.COL.dim });
+          if (k === 2) { if (walking) TB.spr(ctx, "ui/i_paw", lx + listW - 10, ry + 1 + pad, { tl: true }); }
+          else if (k === 1) TB.spr(ctx, "ui/i_heart_empty", lx + listW - 10, ry + 1 + pad, { tl: true });
+          // a tap selects; a second tap on the same row asks them to walk with you, or to stay home (as Enter does)
           (function (idx) {
             ui.hot(lx - 3, ry - 2, listW + 4, rowH, function () {
-              if (m.sel === idx) { m.toggle(); return; }
-              m.sel = idx; TB.sfx("move");
+              if (m.sel === idx && m.armed === idx) { m.toggle(); return; }
+              m.sel = idx; m.armed = idx; TB.sfx("move");
             });
           })(i);
         }
-        // the arrows turn a page. Upright they sit in the gutter, clear of the close button.
+        // the arrows turn a page. Upright they sit in the gutter, under the close box.
         var ax = wide ? lx + listW - 2 : lx + listW + 3;
         var auy = wide ? ly - 8 : ly, ady = wide ? ly + rows * rowH - 4 : ly + rows * rowH - 9;
         if (m.scroll > 0) {
@@ -273,35 +342,66 @@
           TB.spr(ctx, "ui/i_arrow_d", ax, ady, { tl: true });
           ui.hot(ax - 10, wide ? ady - 3 : ady - 12, 22, wide ? 14 : 22, function () { if (m.scrollBy(rows - 1)) TB.sfx("move"); });
         }
+        ui.closeBox(ctx, x + w - 19, y + 5, m.shut);
         // detail card
         var dx = wide ? x + 8 + listW + 8 : x + 8, dy = wide ? y + 21 : ly + listH + 6;
         var dw = wide ? w - listW - 24 : w - 16, dh = y + h - dy - 8;
         TB.box(ctx, "ui/panel_light", dx, dy, dw, dh);
-        var d = entries[m.sel], kn = m.known(d);
-        var zone = D.zoneNames[d.zone] || "the monastery";
         if (!kn) {
           TB.text(ctx, "Not met yet", dx + 8, dy + 7, { font: "b", color: TB.COL.inkSoft });
-          var hint = d.zone === "caves" ? "Lost somewhere in the Dream Caves." : "Lives somewhere in " + zone + ".";
+          var zone = D.zoneNames[d.zone] || "the monastery";
+          var hint = d.friend ? "Not a tibbie. " + game.S("friends." + d.id + ".where", FRIEND_HINT[d.id] || "Somebody lives in the valley.")
+            : d.zone === "caves" ? "Lost somewhere in the Dream Caves." : "Lives somewhere in " + zone + ".";
           TB.wrap(hint, dw - 16).forEach(function (s, i2) { TB.text(ctx, s, dx + 8, dy + 24 + i2 * 10, { color: TB.COL.inkSoft }); });
           return;
         }
+        // a brave sticker in the card's corner, for anybody who was at the bottom of the Dream Caves when it went quiet
+        var brave = !!(st.delve && st.delve.brave && st.delve.brave[d.id]);
+        // the name has the corner to itself when it needs it (the twins' title on an upright phone): the sticker then sits lower
+        var twinF = d.friend && d.twin && F[d.twin];
+        var cardName = twinF && kn === 2 ? d.name + " and " + twinF.name : d.name;
+        var low = brave && TB.measure(cardName, "b") > dw - 53 - 18;
+        var nameW = dw - 53 - (brave && !low ? 18 : 0);
+        if (brave) TB.spr(ctx, TB.has("delve2/sticker") ? "delve2/sticker" : "ui/i_star", dx + dw - 22, dy + (low ? 28 : 4), { tl: true });
         TB.box(ctx, "ui/slot", dx + 6, dy + 6, 36, 36, 4);
-        TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age);
-        TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
-        var coat = (D.coats[d.coat] || {}).name || d.coat;
-        TB.text(ctx, d.id === "francois" ? "Gold · Head Lookout" : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
-        if (kn === 2 && d.id !== "francois") { var hearts = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, q < hearts ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
-        else if (d.trait) TB.text(ctx, d.trait, dx + 47, dy + 31, { color: TB.COL.inkSoft });
+        if (d.friend) {
+          var pk = TB.friendSpr(d.id, "portrait");
+          if (TB.has(pk)) TB.spr(ctx, pk, dx + 8, dy + 8, { tl: true });
+          else TB.text(ctx, "?", dx + 24, dy + 18, { font: "b", align: "center", color: TB.COL.dim });   // the art is not in yet
+          var twin = d.twin && F[d.twin], pal = d.comesWith && F[d.comesWith];
+          var nf = TB.measure(cardName, "b") > nameW ? "f" : "b";   // too long even so (a narrower phone): the smaller letters, never a cut name
+          TB.text(ctx, TB.fit(cardName, nameW, nf), dx + 47, dy + (nf === "b" ? 6 : 8), { font: nf });
+          TB.text(ctx, TB.fit(d.breed || "", dw - 53), dx + 47, dy + 20, { color: TB.COL.inkSoft });
+          if (kn === 2) { TB.spr(ctx, "ui/i_heart", dx + 47, dy + 31, { tl: true }); TB.text(ctx, "Friend", dx + 58, dy + 31, { color: TB.COL.inkSoft }); }
+        } else {
+          TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age);
+          TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
+          var coat = (D.coats[d.coat] || {}).name || d.coat;
+          TB.text(ctx, d.id === "francois" ? "Gold · Head Lookout" : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
+          if (kn === 2 && d.id !== "francois") { var hearts = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, q < hearts ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
+          else if (d.trait) TB.text(ctx, d.trait, dx + 47, dy + 31, { color: TB.COL.inkSoft });
+        }
         var cy = dy + 46, tw = dw - 16, lines = [];
-        function para(s, color) { TB.wrap(s, tw).forEach(function (l) { lines.push({ s: l, c: color }); }); }
-        // what this tibbie does in the Dream Caves, in full
+        function para(s, color) { if (s) TB.wrap(s, tw).forEach(function (l) { lines.push({ s: l, c: color }); }); }
+        // what this one does in the Dream Caves, in full
         function move(id, name) {
           var P = TB.delve && TB.delve.powers && TB.delve.powers[id];
           return "In the caves: " + name + "." + (P && P.desc ? " " + P.desc + (P.best ? " " + P.best : "") : "");
         }
         function fill() {
           lines = [];
-          if (d.id === "francois") {
+          if (d.friend) {
+            para(game.S("friends." + d.id + ".book", ""));
+            if (kn === 1) {
+              if (d.want) para("Would like: " + (game.friendWantText ? game.friendWantText(d.id) : d.wantText), TB.COL.goldDark);
+              else if (pal) para("Goes where " + pal.name + " goes.", TB.COL.goldDark);
+            } else {
+              if (twin) para(d.name + " and " + twin.name + " go everywhere together.");
+              if (pal) para("Goes where " + pal.name + " goes.");
+              para(st.followers.indexOf(d.id) >= 0 ? "Walking with you." : "", TB.COL.green);
+              if (d.powerName) para(move(d.power, d.powerName), TB.COL.blue);
+            }
+          } else if (d.id === "francois") {
             para("Head Lookout. Likes green beans, cheese, turkey, walks, outdoor dining and ping pong. Dislikes hot-air balloons, thunder, fireworks and the vet. Executive producer.");
             para(st.followers.indexOf("francois") >= 0 ? "Walking with you." : "Loves a walk. Ask him.", TB.COL.green);
             para(move("ring", "The Lookout's Bark") + " His is twice as loud.", TB.COL.blue);
@@ -315,8 +415,10 @@
             if (d.powerName) para(move(d.power, d.powerName), TB.COL.blue);
             if (d.fact) para(d.fact, TB.COL.inkSoft);
           }
+          if (brave) para("Has a brave sticker from the bottom of the Dream Caves.", TB.COL.goldDark);
         }
-        var maxL = Math.max(1, Math.floor((dh - 46 - (m.canWalk(d) ? 20 : 4)) / 10));
+        var btnH = touch ? 22 : 16;   // "Walk with me": a proper target for a thumb
+        var maxL = Math.max(1, Math.floor((dh - 46 - (m.canWalk(d) ? btnH + 4 : 4)) / 10));
         fill();
         if (lines.length > maxL) { tw -= 10; fill(); } // room for the arrows
         if (m.dfor !== d.id) { m.dfor = d.id; m.dscroll = 0; }
@@ -331,7 +433,7 @@
         }
         if (m.canWalk(d)) {
           var on = st.followers.indexOf(d.id) >= 0;
-          TB.button(ctx, on ? "Stay home" : "Walk with me", dx + 8, dy + dh - 21, dw - 16, m.toggle);
+          TB.button(ctx, on ? "Stay home" : "Walk with me", dx + 8, dy + dh - btnH - 5, dw - 16, m.toggle, { h: btnH });
         }
       },
     };
@@ -412,6 +514,51 @@
     var pack = (D.roster || []).filter(function (r) { return st.pack[r.id]; }).map(function (r) { return { coat: r.coat, markings: r.markings, pup: r.age === "pup" }; });
     var left = pack.slice(0, Math.ceil(pack.length / 2)), right = pack.slice(Math.ceil(pack.length / 2));
     var row = left.concat([{ coat: TB.FRANCOIS.coat, markings: TB.FRANCOIS.markings, fr: true }, { coat: st.coat, markings: TB.playerMarkings(), me: true }], right);
+    // The friends who have come home, in the pictures they already have, which face the viewer: the lions
+    // watch the sun and the friends keep the road. The cats sit on the wall between lions (the brothers side
+    // by side, Calpurnia at the end Braxton is under); the dogs sit in a row at the foot of the wall, the
+    // mastiffs at the ends. Only those the player has, and only those whose pictures are in the sheets.
+    var F = D.friends || {};
+    function home(id) { return !!F[id] && game.friendIn(id) && TB.has(TB.friendSpr(id, "sit_0")); }
+    var FOOT = ["gonpo", "sam", "mochi", "fluff", "hana", "braxton"];
+    var foot = FOOT.slice(0, 3).filter(home)
+      .concat((D.friendIds || []).filter(function (id) { return !F[id].cat && FOOT.indexOf(id) < 0 && home(id); }))
+      .concat(FOOT.slice(3).filter(home))
+      .map(function (id) {
+        var f = TB.frame(TB.friendSpr(id, "sit_0")), toy = id === "fluff" && TB.has(TB.friendSpr(id, "toy"));
+        return { id: id, l: f.ax - 2, r: f.w - f.ax - 2 + (toy ? 8 : 0), w: f.w, h: f.h, toy: toy, x: 0 };
+      });
+    var tallest = 0;
+    foot.forEach(function (e) { tallest = Math.max(tallest, e.h); });
+    var twins = ["leo", "sprinkles"].filter(home).map(function (id) { return { cat: id }; });
+    var kiko = home("kiko") ? { cat: "kiko" } : null, cal = home("calpurnia") ? { cat: "calpurnia" } : null;
+    // the cats take places in a row of lions (the front one, if there are two): the brothers a little left
+    // of the middle, Kiko a little right of it, Calpurnia one from the right-hand end
+    function seatCats(seg) {
+      var L = seg.length, mid = Math.ceil(L / 2), i;
+      for (i = 0; i < L; i++) if (seg[i].fr) mid = i + 1;
+      // from the right, so that the places further left keep their numbers
+      if (cal) seg.splice(Math.max(Math.min(1, L), L - 1), 0, cal);
+      if (kiko) seg.splice(Math.max(Math.min(1, L), Math.min(L - 1, mid + 3)), 0, kiko);
+      if (twins.length) Array.prototype.splice.apply(seg, [Math.max(Math.min(1, L), mid - 3), 0].concat(twins));
+      return seg;
+    }
+    // lay a list of friends out between two x's. align: -1 from the left, 1 up to the right, 0 in the middle.
+    // Each takes the room its picture needs; they close up (and overlap a little) if there is not enough.
+    function spread(list, from, to, align) {
+      var total = 0, n = list.length;
+      list.forEach(function (e) { total += e.l + e.r; });
+      var gap = n > 1 ? TB.clamp((to - from - total) / (n - 1), -5, 4) : 0, width = total + gap * (n - 1);
+      var x = align < 0 ? from : align > 0 ? to - width : (from + to - width) / 2;
+      list.forEach(function (e) { e.x = Math.round(x + e.l); x += e.l + e.r + gap; });
+    }
+    // would they fit in that much room, closed up as far as they will go?
+    function fits(list, room) {
+      var total = 0;
+      list.forEach(function (e) { total += e.l + e.r; });
+      return total - 5 * Math.max(0, list.length - 1) <= room;
+    }
+    var CREDIT = "@francois_xr";
     var stars = [];
     var sr = TB.rng(77);
     for (var i = 0; i < 46; i++) stars.push({ x: sr(), y: sr() * 0.5, k: sr() < 0.3 ? 1 : 0, tw: sr() * 6 });
@@ -445,30 +592,74 @@
         if (far) for (var mx = -40; mx < w; mx += 160) ctx.drawImage(far, mx, horizon - 64 + 14);
         if (near) for (mx = -110; mx < w; mx += 160) ctx.drawImage(near, mx, horizon - 48 + 12);
         ctx.fillStyle = mixHex("#3c3058", "#141026", p); ctx.fillRect(0, horizon + 10, w, h - horizon);
-        // the wall
-        var wy = horizon + 8;
+        // how the lookouts fall into rows (a narrow screen takes two or more), and so where the wall's stones end
+        var n = row.length + twins.length + (kiko ? 1 : 0) + (cal ? 1 : 0), perRow = Math.max(3, Math.floor((w - 12) / 13));
+        var rows = Math.ceil(n / perRow), per = Math.ceil(row.length / rows), segs = [], r;
+        for (r = 0; r < rows; r++) {
+          if (rows === 1) segs.push(row.slice());
+          else if (rows === 2) segs.push(r === 0 ? row.filter(function (d, j) { return j % 2 === 1 || d.fr || d.me; }) : row.filter(function (d, j) { return j % 2 === 0 && !d.fr && !d.me; }));
+          else segs.push(row.slice(r * per, (r + 1) * per));
+        }
+        seatCats(segs[rows - 1]);
+        // the wall. With friends at its foot it has a foot: the grey base course, and a strip of grass for them to sit on.
+        // They sit above the line the credit is written on if the screen is tall enough for that, and otherwise
+        // on the bottom edge, in two groups either side of it.
+        var wy = horizon + 8, lionsEnd = Math.max(wy + 20, wy + 12 + (rows - 1) * 9);   // under the crenels, and under the front row's feet
+        var credit = TB.measure(CREDIT) / 2 + 7, hintW = TB.measure(input.touch ? "tap" : "Enter") + 10, half = Math.ceil(foot.length / 2);
+        var above = h - 19 - tallest >= lionsEnd + 2 || !fits(foot.slice(0, half), cx - credit - 2) || !fits(foot.slice(half), w - hintW - cx - credit);
+        var base = above ? h - 19 : h - 3, gy = base - 5;
         for (var x = 0; x < w; x += 16) {
           TB.spr(ctx, "structures/wall_top", x, wy, { tl: true });
           TB.spr(ctx, "structures/wall_face_top", x, wy + 16, { tl: true });
           for (var yy = wy + 32; yy < h; yy += 16) TB.spr(ctx, "structures/wall_face", x, yy, { tl: true });
           TB.spr(ctx, "structures/wall_crenel", x, wy + 12, { tl: true });
+          if (foot.length) {
+            if (TB.has("structures/wall_face_base") && gy - 16 >= wy + 20) TB.spr(ctx, "structures/wall_face_base", x, gy - 16, { tl: true });
+            for (yy = gy; yy < h; yy += 16) TB.spr(ctx, "terrain/grass_" + ((x / 16 + (yy - gy) / 16) % 2 ? 1 : 0), x, yy, { tl: true });
+          }
         }
-        // the lookouts, from behind
-        var n = row.length, perRow = Math.max(3, Math.floor((w - 12) / 13));
-        var rows = Math.ceil(n / perRow), per = Math.ceil(n / rows);
+        if (foot.length) { ctx.fillStyle = "rgba(43,29,42,0.28)"; ctx.fillRect(0, gy, w, 3); }
+        // the lookouts, from behind, and the cats among them, looking wherever cats look
         var key = TB.has("tibbie/sit_up") ? "tibbie/sit_up" : "tibbie/up_idle";
-        for (var r = 0; r < rows; r++) {
-          var seg = rows === 1 ? row : (r === 0 ? row.filter(function (d, j) { return j % 2 === 1 || d.fr || d.me; }) : row.filter(function (d, j) { return j % 2 === 0 && !d.fr && !d.me; }));
-          if (rows > 2) seg = row.slice(r * per, (r + 1) * per);
-          var gap = Math.min(15, (w - 14) / Math.max(1, seg.length));
-          var x0 = cx - (seg.length - 1) * gap / 2;
-          for (var j = 0; j < seg.length; j++) {
-            var d = seg[j], dx = Math.round(x0 + j * gap), dy = wy + 10 + r * 9;
+        for (r = 0; r < rows; r++) {
+          var seg = segs[r];
+          var gap = Math.min(15, (w - 14) / Math.max(1, seg.length)), span = (seg.length - 1) * gap, c = (seg.length - 1) / 2;
+          // François and you stay under the sun: the row is hung from the place between you, as far as the screen allows
+          for (var j = 0; j < seg.length; j++) if (seg[j].fr) c = j + 0.5;
+          var x0 = span > w - 14 ? cx - span / 2 : TB.clamp(cx - c * gap, 7, w - 7 - span);
+          var dy = wy + 10 + r * 9, d, dx;
+          for (j = 0; j < seg.length; j++) {
+            d = seg[j]; dx = Math.round(x0 + j * gap);
+            if (d.cat) continue;
             var hop = d.fr || d.me ? 0 : (Math.sin(t * 0.7 + j * 1.9 + r) > 0.985 ? -1 : 0);
             ctx.fillStyle = "rgba(28,20,32,0.3)"; ctx.fillRect(dx - 7, dy - 3, 14, 3);
             var k2 = d.pup && TB.has("tibbie/pup_up_idle") ? "tibbie/pup_up_idle" : key;
             TB.spr(ctx, k2, dx, dy + hop, { img: TB.coatImage(d.coat, d.markings) });
           }
+          // (a cat is narrower than a lion: drawn after the row, so that no lion's shoulder is across her)
+          for (j = 0; j < seg.length; j++) {
+            d = seg[j]; dx = Math.round(x0 + j * gap);
+            if (!d.cat) continue;
+            var ck = TB.friendSpr(d.cat, "sit_" + (Math.floor(t * 1.3 + j * 0.7) % 5 === 0 ? 1 : 0));
+            ctx.fillStyle = "rgba(28,20,32,0.3)"; ctx.fillRect(dx - 5, dy - 2, 11, 2);
+            TB.spr(ctx, TB.has(ck) ? ck : TB.friendSpr(d.cat, "sit_0"), dx, dy);
+          }
+        }
+        // the friends at the foot of the wall, keeping the road
+        if (foot.length) {
+          if (above) spread(foot, 3, w - 3, 0);
+          else {
+            spread(foot.slice(0, half), 2, cx - credit, 1);
+            spread(foot.slice(half), cx + credit, w - hintW, -1);
+          }
+          // the big ones first, so that where they have had to close up it is the small ones who are in front
+          foot.slice().sort(function (a, b) { return b.h - a.h; }).forEach(function (e, j) {
+            var hw = Math.floor(e.w / 2) - 3, fk = TB.friendSpr(e.id, "sit_" + (Math.floor(t * 1.1 + j * 0.6) % 2));
+            ctx.fillStyle = "rgba(28,20,32,0.3)";
+            ctx.fillRect(e.x - hw, base - 1, hw * 2, 3);
+            if (e.toy) { ctx.fillRect(e.x + hw + 3, base, 7, 1); TB.spr(ctx, TB.friendSpr(e.id, "toy"), e.x + hw + 6, base); }
+            TB.spr(ctx, TB.has(fk) ? fk : TB.friendSpr(e.id, "sit_0"), e.x, base);
+          });
         }
         // dusk settles over everything
         ctx.fillStyle = "rgba(60,30,80," + (0.1 + p * 0.3) + ")"; ctx.fillRect(0, horizon + 4, w, h - horizon);
@@ -488,7 +679,7 @@
           y += 3;
         });
         if (t > total) {
-          TB.text(ctx, "@francois_xr", cx, h - 13, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: Math.min(0.8, (t - total) / 2) });
+          TB.text(ctx, CREDIT, cx, h - 13, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: Math.min(0.8, (t - total) / 2) });
           if (Math.floor(t * 1.4) % 2 === 0) TB.text(ctx, input.touch ? "tap" : "Enter", w - 6, h - 13, { align: "right", color: TB.COL.dim, alpha: 0.8 });
         }
         ui.hot(0, 0, w, h, function () { if (m.t > total) m.done(); });
@@ -524,31 +715,37 @@
       title.menuOpen = false;
       TB.say(["Little Lions is a small game about Tibetan spaniels.", "It was made for François, a tibbie who kept watch over his people for many years.", "If you have ever loved one of these little lions, this is for you too."]);
     } });
-    TB.menu({ desc: false, width: 110, y: Math.round(view.h * 0.62), items: items, noCancel: false, onCancel: function () { title.menuOpen = false; } });
+    // the title's own menu: there is nothing behind it to go back to, so it has no close box and a stray tap does not shut it
+    TB.menu({ desc: false, width: 110, y: Math.round(view.h * 0.62), items: items, noCancel: true });
   };
 
-  function newGame() {
+  // Nothing is forgotten until the name has been given: the coat menu can be backed out of (to the
+  // title), and the name card has a Back button (to the coats, at the coat that was chosen).
+  function newGame(startAt) {
     title.menuOpen = true;
-    TB.store.reset();
-    var st = TB.state;
     var coats = D.coatIds;
-    var preview = { coat: "cream" };
     var m = TB.menu({
-      title: "Your coat", width: 150, x: 8, noCancel: true, desc: false,
-      items: coats.map(function (id) {
+      // twoTap: the first tap on a coat shows it in the little preview, the second takes it
+      title: "Your coat", width: 150, x: 8, desc: false, twoTap: true,
+      onCancel: function () { title.menuOpen = false; title.preview = null; title.coatMenu = null; },
+      items: coats.map(function (id, idx) {
         return { label: D.coats[id].name, onPick: function () {
-          st.coat = id;
-          st.markings = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
+          title.preview = null; title.coatMenu = null;
           TB.askName("What is your name, little lion?", "", function (name) {
+            TB.store.reset();
+            var st = TB.state;
+            st.coat = id;
+            st.markings = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
             st.name = name || "Pup";
             st.started = true;
             title.menuOpen = false;
             TB.setScene(TB.play);
-          });
+          }, function () { newGame(idx); });
         } };
       }),
     });
-    title.preview = function () { var id = coats[m.sel] || "cream"; preview.coat = id; return id; };
+    m.sel = TB.clamp(startAt || 0, 0, Math.max(0, coats.length - 1));
+    title.preview = function () { return coats[m.sel] || "cream"; };
     title.coatMenu = m;
   }
 
@@ -602,17 +799,19 @@
     if (!ui.busy() && Math.floor(t * 1.6) % 2 === 0) TB.text(ctx, input.touch ? "Tap to begin" : "Press Enter or click", cx, Math.round(h * 0.62) - 14, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
     TB.text(ctx, "for François", w - 5, h - 12, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
     // coat preview while choosing
-    if (title.preview && ui.busy() && ui.top() && ui.top().kind === "menu") {
+    if (title.preview && title.coatMenu && ui.top() === title.coatMenu) {
       var id = title.preview();
       var mk = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
       var px = Math.min(w - 50, 8 + 150 + Math.round((w - 158) / 2)), py = Math.round(h / 2) - 30;
       var cm = title.coatMenu && title.coatMenu.cfg;
       if (cm) { cm.y = undefined; cm.maxRows = undefined; }
       if (w < 250) {   // narrow phone: the menu would cover it there, so it goes above the menu
-        var mh = 26 + 14 * Math.min(D.coatIds.length, Math.max(3, Math.floor((h - 42) / 14)));
-        var room = h - 8 - (84 + mh);   // lowest the pair can start and still fit
+        // the menu's height, as TB.menu will lay it out: rows are taller on touch, where it also has a line for "Tap again to choose"
+        var rh = ui.rowH(), foot = input.touch ? 14 : 0;
+        var mh = 26 + foot + rh * Math.min(D.coatIds.length, Math.max(3, Math.floor((h - 42 - foot) / rh)));
+        var room = h - 16 - (84 + mh);   // lowest the pair can start and still fit, clear of "for François" in the corner
         px = Math.round(w / 2);
-        if (cm && room < 4) { cm.maxRows = Math.max(3, Math.floor((h - 122) / 14)); mh = 26 + 14 * Math.min(D.coatIds.length, cm.maxRows); room = h - 8 - (84 + mh); }   // short and narrow: the menu gives up rows
+        if (cm && room < 4) { cm.maxRows = Math.max(3, Math.floor((h - 130 - foot) / rh)); mh = 26 + foot + rh * Math.min(D.coatIds.length, cm.maxRows); room = h - 16 - (84 + mh); }   // short and narrow: the menu gives up rows
         if (cm && room >= 4) { py = Math.min(room, Math.round(h * 0.1) + 84) + 8; cm.y = py + 76; }   // under the logo when there is room
         else py = Math.max(12, Math.round((h - mh) / 2) - 78);
       }

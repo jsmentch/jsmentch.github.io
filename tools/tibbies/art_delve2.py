@@ -4,6 +4,9 @@ A dream of the vet's office. Clinic tiles and props, the vet Jitters (cone of
 shame, nail clippers, thermometer, capsule, the cold scale), the boss "The
 Cone", the treat jar and the BRAVE sticker, plus three extra 16x16 item icons
 for the main game (turkey, vet_cone, sticker).
+Also here, because this is the sheet the caves load second: "Festival night",
+the fireworks of cave floors 11 to 14 (sparkler, rocket, fountain, the
+fountain's thrown spark and the soft fw_burst of coloured lights).
 Run:  python3 tools/tibbies/art_delve2.py
 """
 import math
@@ -923,6 +926,277 @@ sh.add_img("sticker", sticker(peel=True))
 
 
 # ---------------------------------------------------------------------------
+# Festival night: the fireworks (cave floors 11 to 14). Somebody else's party.
+# ---------------------------------------------------------------------------
+# --- sparkler: a lit sparkler on its wire, with a crown of sparks ------------
+SPL = {"o": O, "q": C["y0"], "L": "#fff6c8", "Y": C["y3"], "h": C["white"], "a": C["o2"], "k": C["k2"],
+       "S": C["s4"], "s": C["s2"], "d": C["s1"], "e": C["black"]}
+spl_rod = """
+....oSso....
+....oSdo....
+.....oo.....
+.....oo.....
+.....oo.....
+"""
+G("sparkler_0", """
+..h..qq.....
+....qYYq..k.
+.qq.qYYq.qq.
+.qYqqLLqqYq.
+..qYLLLLYq..
+qYYLeLLeLYYq
+qYYLeLLeLYYq
+..qYLLLLYq..
+.qYqqLLqqYq.
+.qq.oSso.qq.
+a...oSso...h
+""" + spl_rod + """
+....oooo....
+...oo..oo...
+""", SPL, 12, 18)
+G("sparkler_1", """
+.....h......
+qq...qq...qq
+qYq.qYYq.qYq
+.qYqqLLqqYq.
+..qYLLLLYq..
+.qYLeLLeLYq.
+.qYLeLLeLYq.
+..qYLLLLYq..
+.qYqqLLqqYq.
+qYq.oSso.qYq
+qq..oSso..qq
+""" + spl_rod + """
+....oooo....
+..oo....oo..
+""", SPL, 12, 18)
+
+# --- rocket: red nose, white and blue stripes, fins for feet, a lit fuse ------
+RKT = {"o": O, "R": C["r3"], "r": C["r2"], "H": C["r4"], "W": C["white"], "C": C["sn1"], "B": C["b2"], "b": C["b1"],
+       "Y": C["y3"], "y": C["y1"], "e": C["black"], "f": C["grey2"], "s": C["o2"], "h": C["white"], "g": C["y3"]}
+rkt_top = """
+.......oo.......
+......oRRo......
+.....oRHRRo.....
+.....oRHRRo.....
+....oRHRRRro....
+...oRHRRRRrro...
+...oooooooooo...
+....oWWWWWCo....
+....oBBBBBbo....
+"""
+G("rocket_0", rkt_top + """
+....oWeWWeCo....
+....oWeWWeCo..s.
+....oBBBBBbo.shs
+....oWWooWCo..s.
+....oBBBBBbo.f..
+....oWWWWWCof...
+...ooYYYYYyoo...
+..oRRoooooorRo..
+..oRro....orro..
+..ooo......ooo..
+""", RKT, 16, 19)
+G("rocket_1", rkt_top + """
+....oWeWWeCo.s.s
+....oWeWWeCo..h.
+....oBBBBBbo.s.s
+....oWWooWCo..f.
+....oBBBBBbo.f..
+....oWWWWWCof...
+...ooYYYYYyoo...
+..oRRoooooorRo..
+.oRro.....orro..
+.ooo.......ooo..
+""", RKT, 16, 19)
+
+
+def rocket_fly(ang, frame):
+    """The rocket in flight, nose toward `ang` (radians, screen coordinates: y grows downward). Painted
+    from its shape, so every heading keeps the light on the top-left."""
+    N = 24
+    ca, sa = math.cos(ang), math.sin(ang)
+    img = blank(N, N)
+    # which long side of the body is in shade: the one whose normal points away from the top-left light
+    shade_sign = 1 if (-sa * 0.7 + ca * 0.7) > 0 else -1     # normal of the +v side is (-sa, ca); light comes from (-1,-1)
+
+    def uv(x, y):
+        dx, dy = x + 0.5 - N / 2.0, y + 0.5 - N / 2.0
+        return dx * ca + dy * sa, -dx * sa + dy * ca
+
+    for y in range(N):
+        for x in range(N):
+            u, v = uv(x, y)
+            av = abs(v)
+            c = None
+            lit = v * shade_sign < 0
+            if -4.5 <= u < 3.0 and av <= 3.0:                  # the tube: white and blue bands
+                band = int(math.floor((u + 4.5) / 1.5)) % 2
+                if band == 0:
+                    c = C["white"] if (v * shade_sign < 1.6) else C["sn1"]
+                else:
+                    c = C["b2"] if (v * shade_sign < 1.6) else C["b1"]
+            elif -5.6 <= u < -4.5 and av <= 3.0:               # gold collar
+                c = C["y3"] if lit else C["y1"]
+            elif 3.0 <= u <= 8.2 and av <= 3.9 * (1 - (u - 3.0) / 5.4):   # nose cone
+                c = C["r3"]
+                if v * shade_sign > 1.2:
+                    c = C["r2"]
+                elif v * shade_sign < -0.6 and u < 6.2:
+                    c = C["r4"]
+            elif -8.0 <= u < -4.5 and 3.0 < av <= 3.0 + (-4.5 - u) * 0.75:   # fins
+                c = C["r3"] if lit else C["r2"]
+            if c:
+                put(img, x, y, c)
+    img = outline(img)
+    # the exhaust: not outlined, it glows
+    ln = 6.4 if frame == 0 else 4.6
+    for y in range(N):
+        for x in range(N):
+            if img.getpixel((x, y))[3]:
+                continue
+            u, v = uv(x, y)
+            t = (-5.6 - u) / ln
+            if 0 <= t <= 1:
+                w = 2.6 * (1 - t) + (0.5 if frame == 1 and t < 0.5 else 0)
+                if abs(v) <= w:
+                    put(img, x, y, C["y4"] if abs(v) <= w * 0.45 and t < 0.6 else C["y3"] if abs(v) <= w * 0.8 else C["o2"])
+    # one determined eye, on the lit side
+    ex, ey = N / 2.0 + 1.3 * ca - (-1.1 * shade_sign) * sa, N / 2.0 + 1.3 * sa + (-1.1 * shade_sign) * ca
+    put(img, int(ex), int(ey), C["black"])
+    return img
+
+
+for _d in range(8):
+    for _f in range(2):
+        sh.add_img("rocket_fly%d_%d" % (_d, _f), rocket_fly(_d * math.pi / 4, _f), anchor=(12, 12))
+
+# --- fountain: a paper cone that throws sparks out of its top ------------------
+FTN = {"o": O, "V": C["v2"], "v": C["v1"], "H": C["v3"], "Y": C["y3"], "y": C["y1"], "R": C["k1"], "r": C["k0"],
+       "W": C["white"], "e": C["black"], "h": C["white"], "g": C["y3"], "a": C["o2"], "k": C["k2"], "t": "#3fc4b4"}
+ftn_body = """
+......oooo......
+.....oYYYyo.....
+.....oHVVvo.....
+....oVHVVVvo....
+....oHVVYVvo....
+...oVHVVVVVvo...
+...oHWeVVeWvo...
+..oVHWeVVeWVvo..
+..oHVVVVVVVVvo..
+.oVHVYVooVVVVvo.
+.oYYYYYYYYYYYyo.
+.oRRRRRRRRRRRro.
+..oooooooooooo..
+"""
+G("fountain_0", """
+.....g..h.......
+...a..g..g..k...
+..t...hgh....t..
+......gYh.......
+.......hg.......
+""" + ftn_body + """
+...oo......oo...
+..ooo......ooo..
+""", FTN, 16, 20)
+G("fountain_1", """
+....k.h..g......
+..g...g.h..a....
+.t....ghg.....t.
+.......Yg.......
+.......gh.......
+""" + ftn_body + """
+..oo........oo..
+.ooo........ooo.
+""", FTN, 16, 20)
+
+# --- the fountain's thrown spark: a hot pink ember, so nobody takes it for a gold courage mote ---
+FSP = {"h": C["white"], "K": C["k2"], "k": C["k1"], "a": C["o2"]}
+G("fw_spark_0", """
+a.......
+..kKKk..
+.kKhhKk.
+.KhhhhK.
+.KhhhhK.
+.kKhhKk.
+..kKKk..
+.......a
+""", FSP, 8, 8, anchor=(4, 4))
+G("fw_spark_1", """
+.......a
+..kkkk..
+.kKKKKk.
+.kKhhKk.
+.kKhhKk.
+.kKKKKk.
+..kkkk..
+a.......
+""", FSP, 8, 8, anchor=(4, 4))
+
+
+# --- fw_burst: a soft, silent burst of coloured lights ------------------------
+def fw_burst(frame, cols):
+    """cols: list of (bright, dim) pairs, dealt round the ring."""
+    N = 24
+    img = blank(N, N)
+    c0 = N / 2.0
+    n = 8
+
+    def at(r, i, off=0.0, droop=0.0):
+        a = (i + off) * math.tau / n - math.pi / 2
+        return int(math.floor(c0 + math.cos(a) * r)), int(math.floor(c0 + math.sin(a) * r * 0.92 + droop))
+
+    W = C["white"]
+    if frame == 0:
+        for (x, y) in ((11, 10), (12, 10), (10, 11), (11, 11), (12, 11), (13, 11), (10, 12), (11, 12), (12, 12), (13, 12), (11, 13), (12, 13)):
+            put(img, x, y, W)
+        for (x, y) in ((11, 9), (12, 9), (9, 11), (9, 12), (14, 11), (14, 12), (11, 14), (12, 14), (10, 10), (13, 10), (10, 13), (13, 13)):
+            put(img, x, y, cols[0][0])
+    elif frame == 1:
+        for (x, y) in ((11, 11), (12, 11), (11, 12), (12, 12)):
+            put(img, x, y, W)
+        for i in range(n):
+            b, d = cols[i % len(cols)]
+            x, y = at(5.0, i)
+            for (dx, dy) in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                put(img, x + dx - (1 if x >= c0 else 0) + (1 if x >= c0 else 0) - 0, y + dy, b)
+            x2, y2 = at(2.6, i, 0.5)
+            put(img, x2, y2, d)
+    elif frame == 2:
+        for i in range(n):
+            b, d = cols[i % len(cols)]
+            x, y = at(8.4, i)
+            put(img, x, y, W)
+            for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                put(img, x + dx, y + dy, b)
+            x2, y2 = at(5.2, i)
+            put(img, x2, y2, d)
+            x3, y3 = at(6.6, i, 0.5)
+            put(img, x3, y3, cols[(i + 1) % len(cols)][1])
+    else:
+        for i in range(n):
+            b, d = cols[i % len(cols)]
+            x, y = at(10.2, i, 0, 1.2)
+            put(img, x, y, b)
+            x2, y2 = at(8.2, i, 0.12, 1.6)
+            put(img, x2, y2, d)
+            if i % 2 == 0:
+                x3, y3 = at(9.0, i, 0.5, 1.4)
+                put(img, x3, y3, cols[(i + 1) % len(cols)][1])
+    return img
+
+
+BURSTS = {
+    "fw_burst": [(C["y3"], C["y1"]), (C["k2"], C["k0"]), ("#7fe6d2", "#2a9d9a")],          # gold, pink and teal together
+    "fw_burst_b": [(C["k2"], C["k0"]), (C["v3"], C["v1"]), (C["y4"], C["y2"])],             # pink and violet
+    "fw_burst_c": [("#7fe6d2", "#2a9d9a"), (C["b3"], C["b1"]), (C["y4"], C["y2"])],         # teal and blue
+}
+for _name, _cols in BURSTS.items():
+    for _f in range(4):
+        sh.add_img("%s_%d" % (_name, _f), fw_burst(_f, _cols), anchor=(12, 12))
+
+
+# ---------------------------------------------------------------------------
 # checks, previews
 # ---------------------------------------------------------------------------
 def _req():
@@ -936,6 +1210,17 @@ def _req():
                        ("pill_half", (8, 8)), ("scale", (24, 16)), ("boss_cone", (64, 64))):
         r[base + "_0"] = size
         r[base + "_1"] = size
+    # Festival night. A kind's two walking frames are <kind>_0 and <kind>_1 (delve.js resolveArt);
+    # the rocket also has eight headings in flight, rocket_fly<0..7>_<0|1>, 0 = east, clockwise by 45 degrees.
+    for base, size in (("sparkler", (12, 18)), ("rocket", (16, 19)), ("fountain", (16, 20)), ("fw_spark", (8, 8))):
+        r[base + "_0"] = size
+        r[base + "_1"] = size
+    for d in range(8):
+        for f in range(2):
+            r["rocket_fly%d_%d" % (d, f)] = (24, 24)
+    for base in ("fw_burst", "fw_burst_b", "fw_burst_c"):
+        for f in range(4):
+            r["%s_%d" % (base, f)] = (24, 24)
     return r
 
 
@@ -984,6 +1269,7 @@ def previews():
     for t in TILES:
         tiled_preview(sh.get(t), os.path.join(PV, "tile_%s.png" % t), n=4, scale=5)
     scene()
+    fireworks_previews()
 
 
 def scene():
@@ -1018,6 +1304,59 @@ def scene():
         parts.append((d1["bark_ring_1"], 120, 150))
         parts.append((d1["courage_0"], 170, 120)); parts.append((d1["hit_1"], 100, 125))
     scene_preview(os.path.join(PV, "scene.png"), WT, HT, ground, parts, scale=3)
+
+
+FW_WALK = ["sparkler_0", "sparkler_1", "rocket_0", "rocket_1", "fountain_0", "fountain_1", "fw_spark_0", "fw_spark_1"]
+FW_FLY = ["rocket_fly%d_%d" % (d, f) for f in range(2) for d in range(8)]
+FW_BURST = ["%s_%d" % (b, f) for b in ("fw_burst", "fw_burst_b", "fw_burst_c") for f in range(4)]
+CAVE_BG = "#342d4b"     # the cave floor's base colour: the fireworks only ever stand on it
+
+
+def fireworks_previews():
+    """The fireworks at 8x (to draw by) and at 2x (how they read in the game), and a cave room with a tibbie."""
+    for names, tag, cols in ((FW_WALK, "walk", 8), (FW_FLY, "fly", 8), (FW_BURST, "burst", 4)):
+        for scale in (8, 2):
+            sh.preview(names=names, path=os.path.join(PV, "fireworks_%s_%dx.png" % (tag, scale)), scale=scale,
+                       bg=CAVE_BG, cols=cols)
+    d1 = load_sheet("delve")
+    dog = load_sheet("tibbie")
+    if not d1:
+        return
+    rnd = random.Random(11)
+    WT, HT = 20, 12
+
+    def ground(x, y):
+        if y == 0:
+            return d1["wall_top"]
+        if y == 1:
+            return d1["wall_face"]
+        return d1[("floor_0", "floor_0", "floor_1", "floor_0", "floor_2")[(x * 7 + y * 3 + x * y) % 5]]
+
+    parts = []
+
+    def at(im, x, y):
+        parts.append((im, x, y))
+
+    def mid(name, x, y):       # a centre-anchored sprite, placed by its middle
+        im = sh.get(name)
+        parts.append((im, x, y + im.height // 2))
+
+    at(d1["torch_0"], 4 * 16 + 8, 31); at(d1["torch_1"], 15 * 16 + 8, 31)
+    for i in range(5):         # a string of sparklers
+        at(sh.get("sparkler_%d" % (i & 1)), 30 + i * 15, 78 + (4 if i & 1 else 0))
+    at(sh.get("rocket_0"), 60, 130); at(sh.get("rocket_1"), 250, 80); at(sh.get("rocket_0"), 285, 160)
+    at(sh.get("fountain_0"), 200, 70); at(sh.get("fountain_1"), 120, 170)
+    for i, a in enumerate((-0.9, -0.45, 0.0, 0.45, 0.9)):   # a fountain's fan, on its way out
+        mid("fw_spark_%d" % (i & 1), int(200 + math.sin(a) * 34), int(70 + math.cos(a) * 34 * 0.9))
+    mid("rocket_fly0_0", 150, 150); mid("rocket_fly1_1", 215, 125); mid("rocket_fly6_0", 95, 110); mid("rocket_fly3_1", 270, 120)
+    mid("fw_burst_1", 40, 150); mid("fw_burst_b_2", 170, 100); mid("fw_burst_c_3", 300, 60); mid("fw_burst_0", 240, 170)
+    for n in ("cracker_0", "spark_0", "cloud_0", "mailbag_0", "hairdryer_0", "umbrella_0"):
+        at(d1[n], rnd.randrange(20, 300), rnd.randrange(60, HT * 16 - 6))
+    if dog:
+        at(dog["down_idle"], 160, 120)
+        at(dog["side_idle"], 135, 128)
+    for scale in (3, 1):
+        scene_preview(os.path.join(PV, "fireworks_scene_%dx.png" % scale), WT, HT, ground, parts, scale=scale)
 
 
 sh.save(preview=False)

@@ -246,9 +246,11 @@
   MODES.follow = function (dt) {
     var pl = TB.player;
     if (!pl) return;
-    var target = TB.trailPoint((this.followIndex + 1) * 15);
+    // how far back along the trail: game.assignRoles works it out (followGap), so that a mastiff in the line gets its room
+    var gap = this.followGap || (this.followIndex + 1) * 15;
+    var target = TB.trailPoint(gap);
     var d = TB.dist(this.x, this.y, pl.x, pl.y);
-    if (d > 150) { // lost: catch up out of sight
+    if (d > Math.max(150, gap + 60)) { // lost: catch up out of sight
       this.x = target.x; this.y = target.y; return;
     }
     var td = TB.dist(this.x, this.y, target.x, target.y);
@@ -278,78 +280,433 @@
   TB.Dog = Dog;
 
   // ---------------------------------------------------------------- people
+  // def.seated: somebody sitting on a cushion (the old monk). The sprite is drawn def.lift px above this.y, so
+  // that this.y (what taps, reach and draw order go by) sits a little way down the legs, toward whoever is
+  // asleep on the feet. A seated person breathes slowly, may doze (this.dozing(), given by whoever made them),
+  // and may be given a tick(dt) to run every frame. def.voice: pitch of the talk blips (default 0.6).
   function Person(def) {
     this.id = def.id; this.name = def.name; this.key = def.key;
     this.x = def.x; this.y = def.y; this.t = Math.random() * 3;
     this.person = true;
+    if (def.voice) this.voice = def.voice;
+    if (def.reach) this.reach = def.reach;
+    if (def.tapW) this.tapW = def.tapW;
+    if (def.tapH) this.tapH = def.tapH;
+    this.seated = !!def.seated; this.lift = def.lift || 0;
+    this.emote = null; this.emoteT = 0; this.zT = 3;
   }
-  Person.prototype.update = function (dt) { this.t += dt; };
+  Person.prototype.say = function (key, secs) { this.emote = key; this.emoteT = secs || 2; };
+  Person.prototype.update = function (dt) {
+    this.t += dt;
+    if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+    if (this.tick) this.tick(dt);
+    if (this.dozing && this.dozing()) { this.zT -= dt; if (this.zT <= 0) { this.zT = 6 + Math.random() * 4; this.say("bubble_zzz", 2.4); } }
+  };
   Person.prototype.draw = function (ctx, cam) {
-    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y);
+    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y) - this.lift, n;
     ctx.fillStyle = "rgba(28,20,32,0.28)";
-    ctx.fillRect(sx - 6, sy - 1, 12, 2);
-    TB.spr(ctx, "chars/" + this.key + "_" + (Math.floor(this.t * 1.5) % 2), sx, sy);
+    if (this.seated) {
+      // a wide shadow under the cushion and a small one under the feet
+      ctx.fillRect(sx - 11, sy - 5, 22, 2);
+      ctx.fillRect(sx - 5, sy - 1, 10, 2);
+      // awake: a slow breath. Dozing: the head stays down and comes up now and then
+      n = this.dozing && this.dozing() ? (this.t % 5 < 4.2 ? 1 : 0) : Math.floor(this.t * 0.8) % 2;
+    } else {
+      ctx.fillRect(sx - 6, sy - 1, 12, 2);
+      n = Math.floor(this.t * 1.5) % 2;
+    }
+    var key = "chars/" + this.key + "_" + n, f = TB.frame(key);
+    TB.spr(ctx, key, sx, sy);
+    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h : 24) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Person = Person;
 
   // ---------------------------------------------------------------- the big dogs
-  // The mastiffs who guard the valley. Friends, not tibbies: they stay at their posts, sitting up
-  // when they are on duty and lying down for the hours in def.naps, and they are glad to be greeted.
+  // The mastiffs who guard the valley, and the other dogs who are not tibbies. Friends: they stay at
+  // their posts, sitting up when they are on duty and lying down for the hours in def.naps, and they
+  // are glad to be greeted. Three sizes: small (one tile), mid (one tile, a longer reach: the collie)
+  // and big (two tiles). Once they are friends they can be asked to walk with you (see below).
+  var SPIN_FPS = 16, SPIN_FRAMES = 12;   // three turns of four frames: three quarters of a second
   function Friend(def) {
     this.id = def.id; this.name = def.name; this.key = def.key; this.voice = def.voice;
     this.x = def.x; this.y = def.y; this.t = Math.random() * 3;
     this.naps = def.naps || null;       // [from, to) in hours
     this.person = true; this.friend = true;
-    this.reach = 36; this.tapW = 20; this.tapH = 38;   // twice the dog, twice the reach
+    this.small = !!def.small;                            // a Pekingese is not a mastiff
+    this.mid = !!def.mid && !this.small;                 // and a collie is somewhere in between
+    // markY: how far above the feet the "you can talk to me" marker floats
+    if (this.small) { this.reach = 26; this.tapW = 11; this.tapH = 22; this.markY = 20; }
+    else if (this.mid) { this.reach = 30; this.tapW = 14; this.tapH = 28; this.markY = 30; }
+    else { this.reach = 36; this.tapW = 20; this.tapH = 38; this.markY = 40; }   // twice the dog, twice the reach
     this.wagT = 0; this.emote = null; this.emoteT = 0; this.zT = 2;
+    this.spins = !!def.spins;            // Sam: a few quick circles on the spot, every so often
+    this.spinT = 0; this.spinIn = 20 + Math.random() * 20;
+    this.prop = def.prop || null;        // a sprite key drawn beside the paws once this one is a friend (Fluff's toy)
+    // walking with you (see "walking with the player" below). mode: null at the post, "follow" on the
+    // player's trail, "home" on the way back to the post.
+    this.mode = null; this.followGap = 30; this.trailHalf = this.small ? 10 : this.mid ? 16 : 22;
+    this.dir = "down"; this.left = false; this.walkT = 0; this.running = false;
+    this.path = null; this.pathI = 0; this.homing = null; this.speed = 44;
+    this.awakeT = 0;                     // seconds it stays up, woken in its napping hours for something it asked for (play.js, talkFriend)
   }
   Friend.prototype.asleep = function () {
+    if (this.mode || this.awakeT > 0) return false;   // nobody naps on a walk
     if (!this.naps || !TB.time) return false;
     var h = TB.time.hour(), a = this.naps[0], b = this.naps[1];
     return a <= b ? h >= a && h < b : h >= a || h < b;
   };
   Friend.prototype.say = function (key, secs) { this.emote = key; this.emoteT = secs || 2; };
   Friend.prototype.greet = function () { this.wagT = 3; this.say("bubble_heart", 2); };
+  // three quick tight circles, then carry on. Nothing happens until the frames are in the sheet.
+  Friend.prototype.spin = function () {
+    this.spinIn = 20 + Math.random() * 20;
+    if (!TB.has(TB.friendSpr(this.key, "spin_0"))) return false;
+    this.spinT = SPIN_FRAMES / SPIN_FPS;
+    return true;
+  };
   Friend.prototype.update = function (dt) {
     this.t += dt;
     if (this.wagT > 0) this.wagT -= dt;
+    if (this.awakeT > 0) this.awakeT -= dt;
     if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
     if (this.asleep() && this.wagT <= 0) { this.zT -= dt; if (this.zT <= 0) { this.zT = 5 + Math.random() * 3; this.say("bubble_zzz", 2.4); } }
+    if (this.spins) {
+      if (this.spinT > 0) this.spinT -= dt;
+      // every 20 to 40 seconds, while he is awake, standing still, and nobody is talking to him
+      else if (!this.asleep() && this.wagT <= 0 && this.walkT <= 0 && !(TB.ui && TB.ui.busy && TB.ui.busy())) {
+        this.spinIn -= dt;
+        if (this.spinIn <= 0) this.spin();
+      }
+    }
+    if (this.walkT > 0) this.walkT -= dt;
+    if (this.mode === "follow") this.followStep(dt);
+    else if (this.mode === "home") this.homeStep(dt);
   };
+
+  // ---- walking with the player
+  // A friend who has been asked along (TB.play.walkWith, from game.assignRoles) gets up from the post and
+  // walks the trail the pack walks, followGap pixels back: side frames (mirrored for left, and kept for
+  // walking away from the viewer), the front trot when coming toward the viewer, sitting whenever you
+  // stop. It keeps your pace, runs when you run, does not nap, and can still be greeted. Told to stay,
+  // it walks back to the post (goHome) and whoever sent it makes the post solid again.
+  Friend.prototype.follow = function () {
+    if (!this.mode) this.y -= 2;   // from the post's way of counting to a tibbie's (see draw)
+    this.mode = "follow"; this.path = null; this.homing = null; this.walkT = 0; this.running = false; this.spinT = 0;
+    return this;
+  };
+  // stop where it stands: no longer following, no longer on the way home. (Nothing is called back.)
+  Friend.prototype.stay = function () {
+    this.mode = null; this.path = null; this.homing = null; this.walkT = 0; this.running = false;
+    return this;
+  };
+  // one stride toward a point. solid: walls stop the feet (the box a tibbie's feet use), and somebody
+  // wedged against one is put on the point, which on the trail is always clear ground. True when there.
+  Friend.prototype.stride = function (tx, ty, step, solid) {
+    var dx = tx - this.x, dy = ty - this.y, d = Math.sqrt(dx * dx + dy * dy), ax = Math.abs(dx), ay = Math.abs(dy);
+    this.walkT = 0.15;
+    if (d <= Math.max(1, step)) { this.x = tx; this.y = ty; return true; }
+    // which way it faces: it leans toward the way it was already going, so a diagonal does not flicker
+    var side = this.dir === "left" || this.dir === "right";
+    if (side ? ax * 1.5 >= ay : ax > ay * 1.5) this.dir = dx < 0 ? "left" : "right";
+    else this.dir = dy < 0 ? "up" : "down";
+    if (ax > 1 && ax * 3 > ay) this.left = dx < 0;
+    var mx = (dx / d) * step, my = (dy / d) * step, bx = this.x, by = this.y, w = TB.world;
+    if (!solid) { this.x += mx; this.y += my; return false; }
+    if (!w.boxBlocked(this.x + mx, this.y - 3, 4, 3, true)) this.x += mx;
+    if (!w.boxBlocked(this.x, this.y + my - 3, 4, 3, true)) this.y += my;
+    if (TB.dist(bx, by, this.x, this.y) < 0.05) { this.x = tx; this.y = ty; }
+    return false;
+  };
+  Friend.prototype.followStep = function (dt) {
+    var pl = TB.player;
+    if (!pl || this.spinT > 0) return;   // Sam finishes his circles first, and then catches up
+    var g = trailGoal(this);
+    if (!g) { if (!pl.moving || g === false) { this.running = false; this.walkT = 0; } return; }   // you stopped (or it was put back on the trail): it sits
+    this.running = !!pl.running && pl.moving;   // friends run when you run
+    this.stride(g.x, g.y, g.speed * dt, true);
+  };
+  // back to the post: a tile path, then the exact place, then then() is called (it makes the post solid).
+  // With no way back, or once out of the player's sight, it is simply there.
+  Friend.prototype.goHome = function (then) {
+    var p = this.post;
+    this.mode = "home"; this.running = false; this.homing = then || null; this.pathI = 0;
+    this.path = p ? TB.world.findPath(Math.floor(this.x / T), Math.floor((this.y - 2) / T), p.tx, p.ty, { ignoreLock: true, limit: 9000 }) : null;
+    if (!this.path) this.arrive();
+    return this;
+  };
+  Friend.prototype.arrive = function () {
+    var cb = this.homing;
+    this.stay();
+    if (cb) cb.call(this);
+  };
+  Friend.prototype.homeStep = function (dt) {
+    var p = this.post, step = this.speed * dt;
+    if (this.spinT > 0) return;
+    if (!p || !this.path || outOfSight(this, 30, 46)) { this.arrive(); return; }
+    if (this.pathI < this.path.length) {
+      var n = this.path[this.pathI];
+      if (this.stride(n.tx * T + 8, n.ty * T + 11, step, false)) this.pathI++;
+    } else if (this.stride(p.x, p.y - 2, step, false)) this.arrive();   // two up: see draw
+  };
+
   // which frame, and whether it is mirrored
   Friend.prototype.frame = function () {
-    var k = "friends/" + this.key + "_", pl = TB.player;
+    var who = this.key, pl = TB.player;
     this.flip = false;
-    if (this.wagT > 0) return k + "wag_" + (Math.floor(this.t * 7) % 2);
-    if (this.asleep()) return k + "lie_" + (Math.floor(this.t * 0.7) % 2);
+    if (this.mode && this.walkT > 0) {
+      // two-frame walks. Toward the viewer: the front trot. Any other way: the side walk, facing the way it last went sideways.
+      var n = Math.floor(this.t * (this.running ? 9 : 6)) % 2;
+      if (this.dir === "down" && TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_" + n);
+      if (TB.has(TB.friendSpr(who, "walkside_0"))) { this.flip = this.left; return TB.friendSpr(who, "walkside_" + n); }
+      if (TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_" + n);
+    }
+    if (this.spinT > 0) return TB.friendSpr(who, "spin_" + (Math.floor((SPIN_FRAMES / SPIN_FPS - this.spinT) * SPIN_FPS) % 4));
+    if (this.wagT > 0) return TB.friendSpr(who, "wag_" + (Math.floor(this.t * 7) % 2));
+    if (this.asleep()) return TB.friendSpr(who, "lie_" + (Math.floor(this.t * 0.7) % 2));
     // somebody small is coming up on one side: he looks, without getting up
     if (pl && pl !== this) {
       var dx = pl.x - this.x, dy = pl.y - this.y;
-      if (Math.abs(dx) > 18 && Math.abs(dx) < 70 && Math.abs(dy) < 44) { this.flip = dx > 0; return k + "look"; }
+      if (Math.abs(dx) > (this.small ? 10 : this.mid ? 13 : 18) && Math.abs(dx) < 70 && Math.abs(dy) < 44 && TB.has(TB.friendSpr(who, "look"))) { this.flip = dx > 0; return TB.friendSpr(who, "look"); }
     }
-    return k + "sit_" + (Math.floor(this.t * 1.1) % 2);
+    return TB.friendSpr(who, "sit_" + (Math.floor(this.t * 1.1) % 2));
   };
   Friend.prototype.draw = function (ctx, cam) {
-    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y), key = this.frame(), f = TB.frame(key);
+    // off the post its place is counted the way a tibbie's is (the feet two pixels higher up the tile), so it is drawn two lower
+    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y) + (this.mode ? 2 : 0), key = this.frame(), f = TB.frame(key);
     var hw = f ? Math.floor(f.w / 2) - 3 : 16;
     ctx.fillStyle = "rgba(28,20,32,0.28)";
     ctx.fillRect(sx - hw, sy - 1, hw * 2, 3);
     ctx.fillRect(sx - hw + 3, sy + 2, hw * 2 - 6, 1);
+    // what a friend was given stays beside the paws (drawn first, so the dog overlaps it and not the other way round)
+    if (this.prop && !this.mode && TB.has(this.prop) && TB.game && TB.game.friendIn(this.id)) {
+      ctx.fillRect(sx + hw + 3, sy, 7, 1);
+      TB.spr(ctx, this.prop, sx + hw + 6, sy);
+    }
     TB.spr(ctx, key, sx, sy, { flip: this.flip });
-    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 12 : 0), sy - (f ? f.h : 38) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
+    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? (this.small ? 6 : this.mid ? 8 : 12) : 0), sy - (f ? f.h : 38) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Friend = Friend;
 
+  // ---------------------------------------------------------------- the cats
+  // Calpurnia goes where she likes. She sits for a while at one of her places, slinks to the next,
+  // and some of the time (most of the night) the place she picks is Braxton's side. Nothing is
+  // solid to a cat and a cat is solid to nobody.
+  // Any number of cats: each has its own id (and so its own frames, through TB.friendSpr), its own
+  // spots and, if it has one, its own pal. On top of Calpurnia's routine a cat can
+  //   keep hours     def.naps [from, to): asleep at its first spot for those hours, awake otherwise
+  //   prefer home    def.homeBias 0..1: how often the next place is its first spot
+  //   be pinned      pin(x, y) keeps it sitting (or asleep, by its hours or its mirror's) at one exact
+  //                  place until unpin()
+  //   be led         walk(path, exact, pace, then) / walkTo(x, y, pace, then)
+  //   follow you     follow() (or mode = "follow"): it walks the player's trail, followGap pixels back;
+  //                  goHome(x, y, then) trots it back afterwards
+  function Cat(def) {
+    this.id = def.id; this.name = def.name; this.voice = def.voice || 1.9;
+    this.spots = def.spots;            // [{tx, ty}]; with a pal, the last one is beside the big dog
+    this.pal = def.pal || null;        // the Friend she keeps company with
+    this.side = def.side || null;      // {x, y} in pixels: exactly where she settles beside him
+    this.naps = def.naps || null;      // [from, to) in hours
+    this.homeBias = def.homeBias || 0;
+    this.quest = !!def.quest;          // talked to like the friends (in narration), not only petted
+    this.person = true; this.cat = true;
+    this.reach = def.reach || 30; this.tapW = 11; this.tapH = 16; this.markY = 20;
+    this.t = Math.random() * 5; this.state = "sit"; this.stateT = 4 + Math.random() * 6;
+    this.at = 0; this.goal = -1; this.path = null; this.pathI = 0; this.flip = false; this.exact = null;
+    this.emote = null; this.emoteT = 0; this.petT = 0;
+    this.pace = 24;                    // pixels a second: a slink, not a trot
+    this.pinned = false; this.mirror = null; this.mode = null; this.followGap = 18;
+    this.onArrive = null; this.awakeT = 0; this.alpha = 1;
+    this.homing = false; this.trailHalf = 10.5;   // on its way home from a walk with you; half its room in the line behind you
+    var s = this.spots[0];
+    this.x = s.tx * T + 8; this.y = s.ty * T + 11;
+  }
+  Cat.prototype.say = function (key, secs) { this.emote = key; this.emoteT = secs || 2; };
+  // beside the big dog: at his place, and he is there too (not out walking with the player)
+  Cat.prototype.withPal = function () { return this.mode !== "follow" && this.state !== "walk" && this.at === this.spots.length - 1 && !!this.pal && !this.pal.mode; };
+  Cat.prototype.asleep = function () { return this.state === "sleep"; };
+  Cat.prototype.pet = function () { this.petT = 4; this.say("bubble_heart", 2); if (this.state !== "sleep") this.stateT = Math.max(this.stateT, 5); };
+  Cat.prototype.greet = function () { this.pet(); };
+  // is it one of the hours this cat keeps for sleeping?
+  Cat.prototype.napping = function () {
+    if (!this.naps || !TB.time || this.awakeT > 0) return false;
+    var h = TB.time.hour(), a = this.naps[0], b = this.naps[1];
+    return a <= b ? h >= a && h < b : h >= a || h < b;
+  };
+  // stay exactly here (x, y in pixels; left out, where it is now), sitting or asleep, until unpin()
+  Cat.prototype.pin = function (x, y) {
+    this.pinned = true; this.mode = null; this.path = null; this.exact = null; this.onArrive = null; this.pace = 24; this.homing = false;
+    if (x !== undefined) { this.x = x; this.y = y; }
+    if (this.state === "walk") this.state = "sit";
+    return this;
+  };
+  Cat.prototype.unpin = function () { this.pinned = false; this.mirror = null; if (this.state !== "walk") { this.state = "sit"; this.stateT = 4 + Math.random() * 6; } return this; };
+  // walk a tile path and then to an exact pixel, at pace pixels a second; then() is called on arrival
+  // (without it the cat settles as it does after any walk of its own)
+  Cat.prototype.walk = function (path, exact, pace, then) {
+    this.pinned = false; this.mode = null; this.homing = false;
+    this.path = path || []; this.pathI = 0; this.exact = exact || null; this.goal = -1;
+    this.pace = pace || 24; this.onArrive = then || null; this.state = "walk";
+  };
+  Cat.prototype.walkTo = function (x, y, pace, then) {
+    var p = TB.world.findPath(Math.floor(this.x / T), Math.floor((this.y - 2) / T), Math.floor(x / T), Math.floor((y - 2) / T), { ignoreLock: true, limit: 9000 });
+    this.walk(p, { x: x, y: y }, pace, then);
+  };
+  // set off for one of its own spots. False (and a short wait) if there is no way there.
+  Cat.prototype.goToSpot = function (to) {
+    var last = this.spots.length - 1, s = this.spots[to];
+    var p = TB.world.findPath(Math.floor(this.x / T), Math.floor((this.y - 2) / T), s.tx, s.ty, { ignoreLock: true });
+    if (!p || !p.length) { this.stateT = 8; return false; }
+    this.path = p; this.pathI = 0; this.goal = to; this.state = "walk"; this.pace = 24; this.onArrive = null; this.homing = false;
+    this.exact = to === last && this.side ? this.side : null;
+    return true;
+  };
+  // where next: his side more often than anywhere else, and nearly always after dark
+  Cat.prototype.choose = function () {
+    var n = this.spots.length, last = n - 1, night = TB.time && TB.time.isNight(), to;
+    if (this.pal && !this.pal.mode && this.at !== last && Math.random() < (night ? 0.8 : 0.4)) to = last;   // (not while he is out on a walk)
+    else if (this.homeBias && this.at !== 0 && Math.random() < this.homeBias) to = 0;
+    else { do { to = Math.floor(Math.random() * (this.pal ? last : n)); } while (to === this.at && n > 2); }
+    if (to === this.at) { this.stateT = 6; return; }
+    this.goToSpot(to);
+  };
+  Cat.prototype.settle = function () {
+    var night = TB.time && TB.time.isNight(), by = this.goal === this.spots.length - 1 && !!this.pal && !this.pal.mode;
+    if (this.goal >= 0) this.at = this.goal;
+    this.path = null; this.exact = null; this.onArrive = null; this.pace = 24;
+    if (this.naps) {
+      // a cat that keeps hours sleeps by the clock, not by chance
+      this.state = "sit"; this.stateT = 12 + Math.random() * 22;
+      return;
+    }
+    // she sleeps at night, and beside him whenever he is asleep or she has had a long morning
+    this.state = night || (by && (this.pal.asleep() || Math.random() < 0.5)) || Math.random() < 0.2 ? "sleep" : "sit";
+    this.stateT = (by ? 40 : 14) + Math.random() * (by ? 50 : 22) + (night ? 60 : 0);
+    if (by) { this.flip = false; if (!this.pal.asleep()) this.pal.say("bubble_heart", 2.2); }
+  };
+  Cat.prototype.stepTo = function (tx, ty, dt, pace) {
+    var dx = tx - this.x, dy = ty - this.y, d = Math.sqrt(dx * dx + dy * dy), step = (pace || this.pace || 24) * dt;
+    if (Math.abs(dx) > 0.3) this.flip = dx < 0;   // straight up or down keeps the way it was facing
+    if (d <= Math.max(1, step)) { this.x = tx; this.y = ty; return true; }
+    this.x += (dx / d) * step; this.y += (dy / d) * step;
+    return false;
+  };
+  // walking with the player: the trail the pack uses, a little way back. Nothing is solid to a cat,
+  // so there is nothing to get stuck on; left far behind, it catches up out of sight.
+  Cat.prototype.followStep = function (dt) {
+    var pl = TB.player;
+    if (!pl) return;
+    var g = trailGoal(this);
+    if (g) {
+      this.pace = g.speed; this.state = "walk";   // above 40 a second the walk frames go at a trot: it runs when you run
+      this.stepTo(g.x, g.y, dt, g.speed);
+    } else if (this.state === "walk" && (g === false || !pl.moving)) { this.state = "sit"; this.pace = 24; }   // it was put back on the trail, or you stopped
+  };
+  // leave off whatever it was doing (its routine, its pinned place, a walk of its own) and walk with the
+  // player, followGap pixels back along the trail. A following cat does not nap and can still be petted.
+  Cat.prototype.follow = function () {
+    this.pinned = false; this.mirror = null; this.homing = false;
+    this.path = null; this.exact = null; this.onArrive = null; this.goal = -1; this.at = -1;
+    this.mode = "follow"; this.state = "sit"; this.pace = 24;
+    return this;
+  };
+  // trot to a place of its own (x, y in pixels) and call then() there; once out of the player's sight
+  // it is simply there. Whoever calls this puts it back into its routine, or pins it, in then().
+  Cat.prototype.goHome = function (x, y, then) {
+    this.walkTo(x, y, 52, then || function () { this.settle(); });
+    this.homing = true;
+    return this;
+  };
+  Cat.prototype.update = function (dt) {
+    this.t += dt;
+    if (this.petT > 0) this.petT -= dt;
+    if (this.awakeT > 0) this.awakeT -= dt;
+    if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+    if (this.mode === "follow") { this.followStep(dt); return; }
+    if (this.state === "walk") {
+      if (this.homing && this.exact && outOfSight(this, 16, 16)) { this.path = null; this.x = this.exact.x; this.y = this.exact.y; }   // nobody is looking: home
+      if (this.path && this.pathI < this.path.length) {
+        var n = this.path[this.pathI];
+        if (this.stepTo(n.tx * T + 8, n.ty * T + 11, dt)) this.pathI++;
+      } else if (!this.exact || this.stepTo(this.exact.x, this.exact.y, dt)) {
+        var cb = this.onArrive;
+        this.homing = false;
+        if (cb) { this.onArrive = null; this.path = null; this.exact = null; this.pace = 24; this.state = "sit"; cb.call(this); }
+        else this.settle();
+      }
+      return;
+    }
+    if (this.pinned) {
+      // asleep when its brother is, or by its own hours
+      this.state = (this.mirror ? this.mirror.state === "sleep" : this.napping()) ? "sleep" : "sit";
+      return;
+    }
+    if (this.petT > 0) return;
+    if (this.naps) {
+      if (this.napping()) {
+        // home first, then sleep
+        if (this.at !== 0 && !this.goToSpot(0)) { var h = this.spots[0]; this.x = h.tx * T + 8; this.y = h.ty * T + 11; this.at = 0; }
+        if (this.state !== "walk") this.state = "sleep";
+        return;
+      }
+      if (this.state === "sleep") { this.state = "sit"; this.stateT = 3 + Math.random() * 6; }
+    }
+    this.stateT -= dt;
+    if (this.stateT <= 0) this.choose();
+  };
+  Cat.prototype.frame = function () {
+    var who = this.id || "calpurnia";
+    if (this.state === "walk") return TB.friendSpr(who, "walk_" + (Math.floor(this.t * (this.pace > 40 ? 11 : 6)) % 4));
+    if (this.state === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(this.t * 0.7) % 2));
+    return TB.friendSpr(who, "sit_" + (Math.floor(this.t * 1.3) % 5 === 0 ? 1 : 0));
+  };
+  Cat.prototype.draw = function (ctx, cam) {
+    var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y), key = this.frame(), f = TB.frame(key);
+    var hw = f ? Math.floor(f.w / 2) - 2 : 7, al = this.alpha === undefined ? 1 : this.alpha;
+    if (al <= 0) return;
+    ctx.fillStyle = "rgba(28,20,32," + (0.25 * al) + ")";
+    ctx.fillRect(sx - hw, sy - 1, hw * 2, 2);
+    TB.spr(ctx, key, sx, sy, { flip: this.flip && this.state === "walk", alpha: al < 1 ? al : undefined });
+    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h : 14) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
+  };
+  TB.Cat = Cat;
+
   // ---------------------------------------------------------------- the trail the pack follows
-  var trail = [];
+  // A point for every pixel or so the player has walked, newest first. 280 of them: three friends the size
+  // of a mastiff, François on his walk and a cat at the back need about 190 pixels of it between them.
+  var trail = [], TRAIL_MAX = 280;
   TB.trailReset = function (x, y) { trail.length = 0; for (var i = 0; i < 80; i++) trail.push({ x: x, y: y }); };
   TB.trailPush = function (x, y) {
     var last = trail[0];
     if (!last || TB.dist(last.x, last.y, x, y) >= 1) {
       trail.unshift({ x: x, y: y });
-      if (trail.length > 120) trail.pop();
+      if (trail.length > TRAIL_MAX) trail.pop();
     }
   };
+  // Where somebody who is not a tibbie should be heading this frame when walking with the player (the
+  // friends and the cats; the tibbies' own MODES.follow keeps the same rules): the point a.followGap
+  // pixels back along the trail, and how fast, as { x, y, speed }. null: stay as you are (close enough,
+  // or the player has stopped and you are nearly there). false: it was left far behind and has just been
+  // put back on the trail, out of sight.
+  function trailGoal(a) {
+    var pl = TB.player, gap = a.followGap || 18;
+    if (!pl) return null;
+    var p = TB.trailPoint(gap);
+    if (TB.dist(a.x, a.y, pl.x, pl.y) > Math.max(150, gap + 60)) { a.x = p.x; a.y = p.y; return false; }
+    var td = TB.dist(a.x, a.y, p.x, p.y);
+    if (td <= 3 || !(pl.moving || td > 14)) return null;
+    // no trail to speak of yet (you have only just arrived, or turned on the spot): beside you is near enough,
+    // and somebody the size of a mastiff does not come and stand on top of you
+    var room = (a.trailHalf || 7.5) + 7.5;
+    if (!pl.moving && TB.dist(p.x, p.y, pl.x, pl.y) < room && TB.dist(a.x, a.y, pl.x, pl.y) <= room + 4) return null;
+    var sp = pl.speedNow ? Math.max(pl.speedNow, 30) : 40;   // your pace, and half as fast again to make up ground
+    return { x: p.x, y: p.y, speed: td > 30 ? sp * 1.5 : sp };
+  }
+  // has it left the screen (by more than mx to either side or above, my below)?
+  function outOfSight(a, mx, my) {
+    var p = TB.play, v = TB.view;
+    if (!p || !p.cam || !v) return false;
+    return a.x < p.cam.x - mx || a.x > p.cam.x + v.w + mx || a.y < p.cam.y - 4 || a.y > p.cam.y + v.h + my;
+  }
   TB.trailPoint = function (px) {
     // walk back along the trail by px pixels
     var acc = 0;
@@ -392,15 +749,19 @@
       portrait: function (ctx, x, y) { TB.drawPortrait(ctx, dog.coat, dog.markings, x, y, mood, dog.id === "francois" ? null : dog.age); },
     };
   };
+  TB.whoCat = function (c) {
+    return { name: c.name, voice: c.voice, portrait: function (ctx, x, y) { TB.spr(ctx, TB.friendSpr(c.id || "calpurnia", "portrait"), x, y, { tl: true }); } };
+  };
   TB.whoFriend = function (f) {
     return {
       name: f.name, voice: f.voice,
-      portrait: function (ctx, x, y) { TB.spr(ctx, "friends/" + f.key + "_portrait", x, y, { tl: true }); },
+      portrait: function (ctx, x, y) { TB.spr(ctx, TB.friendSpr(f.key || f.id, "portrait"), x, y, { tl: true }); },
     };
   };
   TB.whoPerson = function (p) {
     return {
-      name: p.name, voice: 0.6,
+      name: p.name, voice: p.voice || 0.6,
+      // standing people are 16x24; a seated one (the old monk, 24x25) fits the 32x32 box the same way
       portrait: function (ctx, x, y) { TB.spr(ctx, "chars/" + p.key + "_0", x + 16, y + 29); },
     };
   };

@@ -98,6 +98,8 @@
     if (o.frames) { ob.frames = o.frames; ob.fps = o.fps || 4; ob.phase = o.phase || 0; }
     if (o.act) { ob.act = o.act; ob.act.obj = ob; ob.act.tx = o.act.tx === undefined ? tx : o.act.tx; ob.act.ty = o.act.ty === undefined ? ty : o.act.ty; world.acts.push(ob.act); }
     if (o.id) ob.id = o.id;
+    // the cast shadow comes from the SHADOWS table by sprite key; `shadow: false` casts none, `shadow: [shapes]` its own
+    if (o.shadow !== undefined) ob.shadow = o.shadow;
     if (o.sy !== undefined) ob.sy = o.sy; else ob.sy = ob.y;
     if (o.light) world.lights.push({ x: ob.x, y: ob.y - (o.light.h || 20), r: o.light.r || 40, color: o.light.color || "#ffd27a", obj: ob });
     world.objects.push(ob);
@@ -270,11 +272,14 @@
     obj("structures/pingpong_table", 63, 44, { sw: 3, sh: 1, rw: 2, rh: 2, act: { type: "pingpong", tx: 63, ty: 45 } });
     obj("structures/signpost", 57, 41, { act: { type: "sign", id: "lake" } });
 
-    // garden: fence with gaps, scarecrow, baskets
-    for (x = 31; x <= 41; x++) {
-      if (x !== 36 && x !== 37) obj("structures/fence_h", x, 27, { reserve: false });
-      if (x < 34 || x > 39) obj("structures/fence_h", x, 31, { reserve: false });
-    }
+    // garden: a fence on all four sides, every run ending on a post. Ways in: the gaps in the north and south
+    // rows, and rows 28 and 29 of the east and west sides, where the path comes through (the gardener stands in
+    // the west one and Tsampa sits by the east one, so both are two tiles wide). Then scarecrow, baskets.
+    [[31, 35, 27], [38, 41, 27], [31, 33, 31], [40, 41, 31]].forEach(function (run) {
+      for (var fx = run[0]; fx <= run[1]; fx++) obj("structures/fence_h" + (fx === run[0] ? "_l" : fx === run[1] ? "_r" : ""), fx, run[2], { reserve: false });
+    });
+    obj("structures/fence_v_n", 31, 30, { reserve: false });
+    obj("structures/fence_v_n", 41, 30, { reserve: false });
     obj("structures/scarecrow", 40, 29, {});
     obj("structures/basket_beans", 32, 30, {});
     obj("structures/signpost", 42, 30, { act: { type: "sign", id: "garden" } });
@@ -321,6 +326,8 @@
       kid: { tx: 50, ty: 38 }, granny: { tx: 38, ty: 39 },
       // the big dogs sit across two tiles: tx is the left one
       gonpo: { tx: 45, ty: 26 }, braxton: { tx: 24, ty: 26 },
+      // the small friends take one tile each: Fluff in the courtyard, Hana by the café
+      fluff: { tx: 52, ty: 20 }, hana: { tx: 58, ty: 37 },
       courtyard: [{ tx: 39, ty: 18 }, { tx: 57, ty: 16 }],
       village: [{ tx: 45, ty: 38 }, { tx: 53, ty: 37 }, { tx: 65, ty: 38 }],
       garden: [{ tx: 42, ty: 28 }],
@@ -362,8 +369,173 @@
     placeForage();
     collectDigCandidates();
 
+    // last of all, and with no numbers from the generators above: props uncovered, signs dressed for their
+    // ground, flag strings tied to something, windows that light up, and where the small wild things live
+    finish();
+
     world.objects.sort(function (a, b) { return a.sy - b.sy; });
   };
+
+  // ---------------------------------------------------------------- finishing touches
+  // Runs at the very end of build(): after the seeded scatter, the forage and the dig candidates. It takes nothing
+  // from their random generators and leaves `reserved` alone, so whatever it removes, moves or adds, every other
+  // tree, flower, forage node and dig spot stays exactly where it was.
+  function isTree(o) { return /^nature\/(tree_|pine_|snow_pine)/.test(o.key); }
+  // where the lamplight falls from each building's windows and door: [dx, dy, radius] from the sprite's anchor
+  var WINDOWS = {
+    "structures/house_0": [[-17, -11, 22], [18, -11, 22]],
+    "structures/house_1": [[-16, -11, 20], [16, -11, 20], [0, -36, 24]],
+    "structures/house_2": [[-19, -9, 20], [19, -9, 20], [10, -32, 20]],
+    "structures/cafe": [[-22, -15, 30], [22, -15, 30], [0, -10, 22]],
+    "structures/temple": [[0, -14, 36], [-28, -22, 30], [28, -22, 30], [0, -62, 26]],
+  };
+  function finish() {
+    var objs = world.objects, i, o, t, k;
+    function at(key, tx, ty) {
+      for (var n = 0; n < objs.length; n++) if (objs[n].tx === tx && objs[n].ty === ty && objs[n].key.indexOf(key) === 0) return objs[n];
+      return null;
+    }
+    // take a scattered thing away. Its tile can be walked again, unless that would open a tile nobody can reach
+    // (a pocket sealPockets() closed) or one of the rows that are kept shut on purpose
+    function drop(ob) {
+      var n = objs.indexOf(ob), x = ob.tx, y = ob.ty;
+      if (n < 0) return;
+      objs.splice(n, 1);
+      if (ob.layer !== 1 || !solid[idx(x, y)] || x < 3 || y < 3 || x > W - 4 || y > H - 4) return;
+      if ((x === 22 || x === 74) && y <= 22) return;
+      if (!solid[idx(x - 1, y)] || !solid[idx(x + 1, y)] || !solid[idx(x, y - 1)] || !solid[idx(x, y + 1)]) solid[idx(x, y)] = 0;
+    }
+    // a tree planted one or two rows south of a prop stands in front of it: its crown is three tiles tall
+    function reveal(tx0, tx1, ty, rows) {
+      for (var n = objs.length - 1; n >= 0; n--) {
+        var q = objs[n];
+        if (isTree(q) && q.tx >= tx0 && q.tx <= tx1 && q.ty > ty && q.ty <= ty + (rows || 2)) drop(q);
+      }
+    }
+    reveal(39, 39, 41);            // the crate by the stall
+    reveal(21, 22, 50);            // the meadow boulder
+    reveal(7, 9, 15, 3);           // the hilltop bench and its view
+    reveal(17, 18, 46); reveal(6, 7, 53);   // the yaks
+    reveal(87, 88, 49);            // the tent
+    reveal(32, 64, 24, 3);         // nothing grows up in front of the monastery wall
+    // forage has to be seen to be found; and a rock or bush nobody can see is only something to bump into
+    for (i = objs.length - 1; i >= 0; i--) {
+      o = objs[i];
+      if (!isTree(o)) continue;
+      var behind = null;
+      for (k = 0; k < objs.length; k++) {
+        var q = objs[k];
+        if (q.tx === o.tx && q.ty === o.ty - 2 && q.layer === 1 && (q.forageId || /^nature\/(bush_|rock_|snow_rock|stump)/.test(q.key))) { behind = q; break; }
+      }
+      if (!behind) continue;
+      if (behind.forageId) drop(o); else drop(behind);
+      i = Math.min(i, objs.length);
+    }
+
+    // the courtyard signpost stood behind the gate lantern: one tile north, both can be read
+    o = at("structures/signpost", 50, 20);
+    if (o && !solid[idx(50, 19)] && getT(50, 19) === STONE) {
+      solid[idx(50, 20)] = 0; solid[idx(50, 19)] = 1;
+      o.ty = 19; o.y -= T; o.sy -= T;
+      if (o.act && o.act.ty === 20) o.act.ty = 19;
+    }
+
+    // feet: the tuft of grass at the foot of a signpost, the mailbox and the scarecrow belongs on grass only.
+    // On paving and dirt they stand bare; in the pass the signpost and the stupa carry snow.
+    for (i = 0; i < objs.length; i++) {
+      o = objs[i]; t = getT(o.tx, o.ty);
+      var soft = t === GRASS || t === MEADOW || t === PINE, nk = null;
+      if (o.key === "structures/signpost") nk = t === SNOW ? "structures/signpost_snow" : soft ? null : "structures/signpost_bare";
+      else if (o.key === "structures/mailbox" || o.key === "structures/scarecrow") nk = soft || t === SNOW ? null : o.key + "_bare";
+      else if (o.key === "structures/stupa" && t === SNOW) nk = "structures/stupa_snow";
+      if (nk && TB.has(nk)) o.key = nk;
+    }
+
+    // prayer flags: no string hangs in mid-air. Each stupa's runs from its spire to a post; the two by the temple
+    // run from the corners of the temple to posts in the grass behind the prayer wheels.
+    function tie(tx, ty, x, y, ptx, pty, pox) {
+      var f = at("structures/flags_", tx, ty);
+      if (!f || !TB.has("structures/flag_post")) return;
+      f.x = x; f.y = y; f.sy = y;
+      obj("structures/flag_post", ptx, pty, { ox: pox, solid: false, reserve: false });
+    }
+    tie(12, 8, 216, 179, 15, 12, 0);         // hilltop: spire (x 192) east to a post
+    tie(87, 10, 1416, 83, 87, 6, 0);         // pass: spire (x 1440) west to a post
+    tie(42, 14, 703, 179, 42, 12, 7);        // temple, west corner (its wall begins at x 726)
+    tie(54, 14, 849, 179, 54, 12, 9);        // temple, east corner (its wall ends at x 825)
+
+    // the tall flags on their poles stir
+    if (TB.has("structures/flagpole_2")) {
+      for (i = 0; i < objs.length; i++) {
+        o = objs[i];
+        if (o.key !== "structures/flagpole") continue;
+        o.frames = ["structures/flagpole", "structures/flagpole_1", "structures/flagpole_2"]; o.fps = 2.5; o.phase = o.tx % 3;
+      }
+    }
+
+    // windows: after dark each building shows its <key>_lit overlay (play.draw) and throws a soft light. `litAt` is
+    // how dark it has to be before this house lights its lamps, so the village does not come on like one switch.
+    for (i = 0; i < objs.length; i++) {
+      o = objs[i];
+      var wl = WINDOWS[o.key];
+      if (!wl || !TB.has(o.key + "_lit")) continue;
+      o.lit = o.key + "_lit";
+      o.litAt = 0.3 + ((TB.hash("lit" + o.tx + "," + o.ty) >>> 4) % 25) / 100;
+      for (k = 0; k < wl.length; k++) world.lights.push({ x: o.x + wl[k][0], y: o.y + wl[k][1], r: wl[k][2], color: "#ffcf7a", a: 0.6, steady: true, obj: o });
+    }
+
+    placeLife();
+  }
+
+  // The small wild things, for show only: never solid, never saved. Fixed lists, made once here; play.js moves
+  // and draws them (drawLife and friends) without making anything new while the game runs.
+  function placeLife() {
+    var life = (world.life = { butterflies: [], fireflies: [], birds: [], marmots: [], smoke: [] });
+    var x, y, t, h, z, i, o;
+    function nearWater(x0, y0) {
+      for (var oy = -3; oy <= 3; oy++) for (var ox = -3; ox <= 3; ox++) if (getT(x0 + ox, y0 + oy) === WATER) return true;
+      return false;
+    }
+    for (y = 4; y < H - 4; y++) for (x = 4; x < W - 4; x++) {
+      t = getT(x, y); h = TB.hash("life" + x + "," + y) >>> 3; z = zoneIdAt(x, y);
+      // butterflies: over the flower meadows, one to about forty tiles
+      if (t === MEADOW && h % 40 === 0 && life.butterflies.length < 20) {
+        life.butterflies.push({ x: x * T + 8, y: y * T + 8, ph: (h % 628) / 100, sp: 0.8 + (h % 5) * 0.1, kind: (h >>> 8) % 3, shy: ((h >>> 5) % 10) / 40, need: world.zoneAt(x, y).need });
+      }
+      // fireflies: the meadow, the forest floor, and the banks of the lake, the river and the pond
+      var ff = z === "meadow" ? (t === MEADOW ? 13 : t === GRASS ? 40 : 0) : z === "forest" ? (t === PINE || t === GRASS ? 20 : 0) : z === "lake" && (t === GRASS || t === SAND) && nearWater(x, y) ? 7 : 0;
+      if (ff && (h >>> 4) % ff === 0 && life.fireflies.length < 160) {
+        // a firefly drifts a tile to either side and a tile up from here: it shows only when all of that is clear of the mist
+        var fn = 0, fx, fy;
+        for (fy = y - 1; fy <= y; fy++) for (fx = x - 1; fx <= x + 1; fx++) fn = Math.max(fn, world.zoneAt(fx, fy).need);
+        life.fireflies.push({ x: x * T + 8, y: y * T + 8, ph: ((h >>> 2) % 628) / 100, sp: 0.7 + (h % 7) * 0.1, need: fn });
+      }
+    }
+    // two birds on the parapet, at the two ends of the wall where no lookout sits (the slots are x 33..63)
+    [32, 64].forEach(function (bx, n) {
+      if (getT(bx, 23) !== WALLFACE) return;
+      var b = { x: bx * T + 8, y: 23 * T - 3, hx: bx * T + 8, hy: 23 * T - 3, ph: n * 2.3, state: "sit", t: 1e9, dir: n ? 1 : -1 };
+      b.item = { y: 23 * T + 2, life: b, bird: true };
+      life.birds.push(b);
+    });
+    // marmots beside the rocks of the pass: up on their haunches until a dog comes close
+    for (i = 0; i < world.objects.length && life.marmots.length < 4; i++) {
+      o = world.objects[i];
+      if (o.key !== "nature/snow_rock" || zoneIdAt(o.tx, o.ty) !== "pass" || o.tx < 77 || o.ty > 21) continue;
+      if (o.ty < 8 && o.tx > 84 && o.tx < 93) continue;   // not under the stupa's string of flags
+      var side = (TB.hash("m" + o.tx + "," + o.ty) & 1) ? 1 : -1, mx = o.tx + side;
+      if (solid[idx(mx, o.ty)] || getT(mx, o.ty) !== SNOW) { mx = o.tx - side; if (solid[idx(mx, o.ty)] || getT(mx, o.ty) !== SNOW) continue; }
+      var m = { x: mx * T + 8 + (mx < o.tx ? 4 : -4), y: o.ty * T + 14, ph: (i * 1.7) % 6.28, hideT: 0, out: 0, need: world.zoneAt(mx, o.ty).need };
+      m.item = { y: m.y, life: m, marmot: true };
+      life.marmots.push(m);
+    }
+    // smoke: Granny's chimney (house_1), and a thin thread from the campfire
+    for (i = 0; i < world.objects.length; i++) {
+      o = world.objects[i];
+      if (o.key === "structures/house_1") life.smoke.push({ x: o.x + 13, y: o.y - 63, ph: 0, rise: 18 });
+      else if (o.key === "structures/campfire_0") life.smoke.push({ x: o.x, y: o.y - 19, ph: 0.4, rise: 13, thin: true });
+    }
+  }
 
   // Tiles that cannot be walked to from the courtyard (closed in by trees, fences, signs) become solid, so a
   // tap beside one never sends the path search across the whole map. Uses no random numbers.
@@ -639,25 +811,70 @@
   // ---------------------------------------------------------------- ground rendering
   var PRIO = {};
   PRIO[SNOW] = 6; PRIO[GRASS] = 5; PRIO[MEADOW] = 5; PRIO[PINE] = 4; PRIO[SAND] = 3; PRIO[ICE] = 2;
-  PRIO[DIRT] = 1; PRIO[COBBLE] = 1; PRIO[STONE] = 1; PRIO[SOIL] = 1; PRIO[WOOD] = 0; PRIO[WATER] = -1; PRIO[BRIDGE] = -1;
-  PRIO[CLIFF] = 9; PRIO[WALLFACE] = 9; PRIO[WALLTOP] = 9;
+  // dirt spills a little over paving (1.5 over 1); tilled soil sits level with the path beside it (no fringe)
+  PRIO[DIRT] = 1.5; PRIO[SOIL] = 1.5; PRIO[COBBLE] = 1; PRIO[STONE] = 1; PRIO[WATER] = -1; PRIO[BRIDGE] = -1;
+  // 9: nothing grows over these. The deck is raised off the ground and has an edge of its own.
+  PRIO[CLIFF] = 9; PRIO[WALLFACE] = 9; PRIO[WALLTOP] = 9; PRIO[WOOD] = 9;
   var FRINGE = {};
   FRINGE[SNOW] = "snowf"; FRINGE[GRASS] = "grassf"; FRINGE[MEADOW] = "grassf"; FRINGE[PINE] = "pinef"; FRINGE[SAND] = "sandf";
+  FRINGE[DIRT] = "dirtf";
 
   function variant(x, y, n) { return (TB.hash(x + "," + y) >>> 3) % n; }
+
+  // slow noise, 0..1: where the lawn is lush and where it is plain, and where the meadow flowers come in drifts
+  function drift(x, y) {
+    return 0.5 + (Math.sin(x * 0.31 + y * 0.17) + Math.sin(y * 0.29 - x * 0.11 + 2.1) + Math.sin((x + y) * 0.13 + 4.2)) / 6;
+  }
+  function grassy(x, y) { var t = getT(x, y); return inb(x, y) && (t === GRASS || t === MEADOW); }
+  // Grass. If every tile carried the same marks the lawn would show a 16 px lattice, so:
+  //   * here and there a big patch two tiles by two (terrain/grassb_<kind>_<i><j>), on a staggered grid
+  //   * otherwise one of eight tiles: 0..1 nearly plain, 2..3 sparse, 4..7 busy, the busy ones laid in drifts
+  function grassPatch(x, y) {
+    var by = y >> 1, sx = x + (by & 1), i = sx & 1, j = y & 1, x0 = x - i, y0 = y - j;
+    var h = (TB.hash("q" + (sx >> 1) + "," + by) >>> 5) % 100;
+    if (h >= 8 + 22 * drift(x0, y0) || !TB.has("terrain/grassb_0_00")) return null;
+    if (!grassy(x0, y0) || !grassy(x0 + 1, y0) || !grassy(x0, y0 + 1) || !grassy(x0 + 1, y0 + 1)) return null;
+    return "terrain/grassb_" + (h % 3) + "_" + i + j;
+  }
+  function grassKey(x, y, v) {
+    if (!TB.has("terrain/grass_7")) return "terrain/grass_" + (v % 4);
+    var quiet = 62 - 44 * drift(x, y);
+    return "terrain/grass_" + (v < quiet ? v & 1 : v < quiet + 28 ? 2 + (v & 1) : 4 + (v % 4));
+  }
+
+  // The courtyard. A border course of darker setts runs round its outer ring; a lane three tiles wide, worn
+  // pale, runs from the gate (x = 48) up to the temple door; moss and cracks keep to the edges; and some slabs
+  // are two courses high, which breaks up the long joint lines.
+  function stoneDepth(x, y) {
+    for (var k = 1; k <= 3; k++) {
+      for (var oy = -k; oy <= k; oy++) for (var ox = -k; ox <= k; ox++) if (getT(x + ox, y + oy) !== STONE) return k;
+    }
+    return 4;
+  }
+  function stoneKey(x, y, v) {
+    if (!TB.has("terrain/stone_edge_0")) return "terrain/stone_" + (v < 45 ? 0 : v < 88 ? 1 : 2);
+    if ((x >= 47 && x <= 49) || ((x === 46 || x === 50) && v % 10 < 3)) return "terrain/stone_worn_" + (v & 1);
+    var dep = stoneDepth(x, y);
+    if (dep === 1) return "terrain/stone_edge_" + (v < 80 ? 0 : 1);
+    if (v < (dep === 2 ? 26 : dep === 3 ? 10 : 2)) return "terrain/stone_2";
+    return "terrain/stone_" + (v < 30 ? 3 : v < 66 ? 0 : 1);
+  }
 
   function baseKey(t, x, y) {
     var v = variant(x, y, 100);
     switch (t) {
-      case GRASS: return "terrain/grass_" + (v < 55 ? 0 : v < 75 ? 1 : v < 90 ? 2 : 3);
-      case MEADOW: return v < 45 ? "terrain/grass_" + (v % 4) : "terrain/meadow_" + (v % 3);
-      case DIRT: return "terrain/dirt_" + (v % 2);
-      case STONE: return "terrain/stone_" + (v < 45 ? 0 : v < 88 ? 1 : 2);
+      case GRASS: return grassPatch(x, y) || grassKey(x, y, v);
+      case MEADOW:
+        // flowers in drifts: thick in some parts of a meadow, thin in others
+        return grassPatch(x, y) || (v < 25 + 60 * drift(x + 40, y + 17) ? "terrain/meadow_" + (v % 3) : grassKey(x, y, (v * 7) % 100));
+      case DIRT: return "terrain/dirt_" + (TB.has("terrain/dirt_2") ? v % 3 : v % 2);
+      case STONE: return stoneKey(x, y, v);
       case COBBLE: return "terrain/cobble_" + (v % 2);
       case SAND: return "terrain/sand_" + (v % 2);
       case SNOW: return "terrain/snow_" + (v % 2);
       case ICE: return "terrain/ice_0";
-      case WOOD: return "terrain/wood_" + (y % 2);
+      // long boards: each of the three boards in a tile row has a butt joint every fourth tile, staggered
+      case WOOD: return "terrain/wood_" + (TB.has("terrain/wood_3") ? [0, 2, 1, 3][(x + 3 * y) & 3] : y % 2);
       case SOIL: return "terrain/soil_dry";
       case PINE: return "terrain/pine_" + (v % 2);
       case CLIFF: return "terrain/cliff_face";
@@ -667,6 +884,114 @@
     }
     return "terrain/grass_0";
   }
+
+  // ---------------------------------------------------------------- cast shadows
+  // One shadow colour for the whole valley: the palette's "shadow" (#1c1420), the one that lies under the dogs.
+  // The light comes from the top-left, so a thing throws a short shadow straight down and a touch to the right.
+  // `a` is how dark it lies on ordinary ground, `snow` on snow and ice (bright ground: keep it gentle).
+  var SHADE = (world.shade = { rgb: "28,20,32", a: 0.28, snow: 0.16 });
+  // sprite key -> shapes, in pixels from the object's anchor (the middle of its foot line; +x east, +y south):
+  //   ["e", cx, top, w, h]  a flat ellipse w wide and h tall, centred on cx, its first row at `top`
+  //   ["r", x, y, w, h]     a rectangle
+  //   ["b", x0, x1, d, up]  a box standing on x0..x1: a strip d px deep under its foot, pushed d px east,
+  //                         and a wedge d px wide lying along the ground on its east side, `up` px long
+  // A key that is not listed casts nothing (flowers, grass, ferns, reeds, things painted flat on the ground).
+  var TREE = [["e", 2, -5, 26, 9]], CONIFER = [["e", 2, -5, 27, 8]], LOW = [["e", 2, -3, 16, 6]], FOOT = [["e", 2, -2, 10, 4]];
+  var POT = [["e", 2, -2, 12, 4]], HOUSE = [["b", -29, 28, 3, 30]];
+  // the fence: each rail throws its own line, with light between them, and each post a short slant
+  var FPOST = [["r", -1, 1, 4, 1], ["r", 0, 2, 4, 1], ["r", 1, 3, 4, 1], ["r", 2, 4, 4, 1], ["r", 3, 5, 4, 1]];
+  var SHADOWS = (world.shadows = {
+    "nature/tree_0": TREE, "nature/tree_1": TREE, "nature/tree_blossom": TREE,
+    "nature/pine_0": CONIFER, "nature/pine_1": CONIFER, "nature/snow_pine": CONIFER,
+    "nature/bush_0": LOW, "nature/bush_1": LOW, "nature/berry_bush": LOW, "nature/berry_bush_empty": LOW,
+    "nature/rock_0": LOW, "nature/rock_1": LOW, "nature/snow_rock": LOW, "nature/stump": [["e", 2, -3, 18, 6]],
+    "nature/boulder": [["e", 3, -5, 32, 9]], "nature/log": [["e", 3, -4, 32, 7]], "nature/yak_0": [["e", 4, -3, 26, 6]],
+    "nature/mushroom": [["e", 1, -1, 9, 3]], "nature/pinecone_ground": [["e", 1, -1, 9, 3]],
+    "items/stick": [["e", 0, -2, 13, 3]], "items/apple": [["e", 1, -1, 13, 3]], "items/river_stone": [["e", 1, -4, 10, 3]],
+    "structures/lantern_off": LOW, "structures/brazier_0": LOW, "structures/barrel": LOW, "structures/snow_tibbie": [["e", 2, -3, 18, 6]],
+    "structures/campfire_0": [["e", 0, -2, 16, 4]], "structures/radio": [["e", 2, -2, 18, 4]],
+    "structures/dog_bed": [["e", 2, -7, 29, 10]], "structures/cushion_red": [["e", 1, -3, 15, 5]],
+    "structures/cushion_blue": [["e", 1, -3, 15, 5]], "structures/cushion_gold": [["e", 1, -3, 15, 5]],
+    "structures/crate": [["b", -6, 5, 2, 6]], "structures/basket_beans": [["e", 2, -2, 15, 4]],
+    "structures/signpost": FOOT, "structures/mailbox": FOOT, "structures/scarecrow": [["e", 2, -2, 13, 4]],
+    "structures/signpost_bare": FOOT, "structures/signpost_snow": FOOT, "structures/mailbox_bare": FOOT,
+    "structures/scarecrow_bare": [["e", 2, -2, 13, 4]], "structures/flag_post": [["e", -1, -2, 11, 4], ["r", 4, 0, 5, 1]],
+    "structures/flowerpot_0": POT, "structures/flowerpot_1": POT, "structures/prayer_wheel_0": POT, "structures/stool": POT,
+    "structures/flagpole": [["e", -1, -2, 11, 4], ["r", 4, 0, 7, 1]],
+    "structures/bench": [["r", -11, -1, 26, 3]], "structures/noticeboard": [["r", -10, -1, 25, 3]],
+    "structures/pingpong_table": [["r", -18, -4, 41, 6]], "structures/table": POT, "structures/well": [["e", 3, -5, 28, 9]],
+    "structures/table_umbrella": [["e", 3, -6, 30, 10]],
+    "structures/house_0": HOUSE, "structures/house_1": [["b", -26, 25, 3, 30]], "structures/house_2": [["b", -30, 29, 3, 30]],
+    "structures/cafe": [["b", -39, 38, 3, 30]], "structures/temple": [["b", -54, 53, 4, 38]],
+    "structures/stall": [["b", -22, 21, 2, 12]], "structures/stupa": [["b", -15, 14, 2, 8]], "structures/stupa_snow": [["b", -15, 14, 2, 8]], "structures/tent": [["b", -15, 14, 2, 6]],
+    "structures/fence_h": [["r", -8, 1, 16, 2], ["r", -8, 4, 16, 2]].concat(FPOST),
+    "structures/fence_h_l": [["r", -2, 1, 10, 2], ["r", 1, 4, 7, 2]].concat(FPOST),
+    "structures/fence_h_r": [["r", -8, 1, 7, 2], ["r", -8, 4, 12, 2]].concat(FPOST),
+    "structures/fence_v": [["r", 2, -14, 2, 16]].concat(FPOST), "structures/fence_v_n": [["r", 2, 0, 2, 2]].concat(FPOST),
+    "structures/fence_post": FPOST,
+    "season/tree": [["e", 2, -5, 24, 8]],
+  });
+
+  // fill the shapes with whatever fillStyle the context has (fillRect only, so anything that can fill can take it)
+  function castShapes(ctx, shapes, ox, oy) {
+    var i, j, s, k, half, x0;
+    for (i = 0; i < shapes.length; i++) {
+      s = shapes[i];
+      if (s[0] === "e") {
+        for (j = 0; j < s[4]; j++) {
+          k = ((j + 0.5) / s[4]) * 2 - 1;
+          half = (s[3] / 2) * Math.sqrt(1 - k * k);
+          x0 = Math.round(ox + s[1] - half);
+          ctx.fillRect(x0, oy + s[2] + j, Math.max(1, Math.round(ox + s[1] + half) - x0), 1);
+        }
+      } else if (s[0] === "b") {
+        ctx.fillRect(ox + s[1] + s[3], oy + 1, s[2] - s[1] + 1, s[3]);
+        for (j = 0; j < s[3]; j++) ctx.fillRect(ox + s[2] + 1 + j, oy - s[4] + j + 1, 1, s[4] - j);
+      } else ctx.fillRect(ox + s[1], oy + s[2], s[3], s[4]);
+    }
+  }
+  function shadowOf(o) { return o.shadow === false ? null : o.shadow || SHADOWS[o.key] || null; }
+  // Things that stay put for good have their shadow baked into the ground. Things that come and go (forage that
+  // is picked up, decorations, the December tree) get theirs drawn each frame by world.drawShadows.
+  function bakesShadow(o) { return !o.dynamic && !(o.forageId && !(o.act && o.act.emptyKey)); }
+  // how dark a shadow lies on this tile: nothing on water (redrawn every frame) or up a rock face, less on snow
+  world.shadeAlpha = function (tx, ty) {
+    var t = getT(tx, ty);
+    if (t === WATER || t === CLIFF || t === WALLFACE) return 0;
+    return t === SNOW || t === ICE ? SHADE.snow : SHADE.a;
+  };
+  // Every baked shadow, filled solid. renderGround lays the result over the ground once, at one strength, so
+  // shadows that overlap (a stand of trees, a fence beside a house) do not add up to a dark blot.
+  world.shadowMask = function (ctx) {
+    var x, y, t, i, o, s;
+    ctx.fillStyle = "rgb(" + SHADE.rgb + ")";
+    for (y = 1; y < H; y++) for (x = 0; x < W; x++) {
+      t = getT(x, y);
+      // the raised deck, and the foot of a cliff or of the wall
+      if (t !== WOOD && getT(x, y - 1) === WOOD) ctx.fillRect(x * T, y * T, T, 3);
+      if ((t === CLIFF || t === WALLFACE) && getT(x, y + 1) !== CLIFF && getT(x, y + 1) !== WALLFACE) ctx.fillRect(x * T, (y + 1) * T, T, 3);
+    }
+    for (i = 0; i < world.objects.length; i++) {
+      o = world.objects[i]; s = shadowOf(o);
+      if (!s || !bakesShadow(o)) continue;
+      castShapes(ctx, s, o.x, o.y);
+      o.shaded = true;
+    }
+  };
+  // the shadows that are not baked: call before drawing the objects themselves. objs: world.visibleObjects(cam)
+  world.drawShadows = function (ctx, objs, cam) {
+    var i, o, s, a;
+    for (i = 0; i < objs.length; i++) {
+      o = objs[i];
+      if (o.shaded || o.layer === 2) continue;
+      s = shadowOf(o);
+      if (!s) continue;
+      a = world.shadeAlpha(o.tx, o.ty);
+      if (!a) continue;
+      ctx.fillStyle = "rgba(" + SHADE.rgb + "," + a + ")";
+      castShapes(ctx, s, o.x - cam.x, o.y - cam.y);
+    }
+  };
 
   world.renderGround = function () {
     var c = document.createElement("canvas");
@@ -679,11 +1004,11 @@
       var key = baseKey(t, x, y);
       if (t === WALLFACE) key = y === 23 ? "structures/wall_face_top" : y === 25 ? "structures/wall_face_base" : "structures/wall_face";
       if (t === CLIFF) {
-        // the rock pattern spans a 3x3 block of tiles: pick by column and by rows down from the lip, with a darker foot
-        var down = 0;
-        while (down < 2 && getT(x, y - down - 1) === CLIFF) down++;
-        var foot = getT(x, y + 1) !== CLIFF;
-        var ck = "terrain/cliff_" + (x % 3) + "_" + down + (foot && down ? "b" : "");
+        // the rock face is one strip 6 tiles wide and 3 high that darkens toward its foot: pick by column and by
+        // how far above the foot this tile is, so a lower cliff is the lower part of the same rock
+        var up = 0;
+        while (up < 2 && getT(x, y + up + 1) === CLIFF) up++;
+        var ck = "terrain/cliff_" + (x % 6) + "_" + (2 - up);
         if (TB.has(ck)) key = ck;
       }
       if (!TB.has(key)) { g.fillStyle = FALLBACK[t] || "#5fb04a"; g.fillRect(x * T, y * T, T, T); }
@@ -692,45 +1017,98 @@
     // fringes and banks
     var DIRS = [["n", 0, -1], ["e", 1, 0], ["s", 0, 1], ["w", -1, 0]];
     var DIAG = [["ne", 1, -1], ["nw", -1, -1], ["se", 1, 1], ["sw", -1, 1]];
+    var i, d, nt, fkey;
+    // One set of edge pieces on the tile x,y, wherever test(neighbour terrain, nx, ny) holds: the four sides, a
+    // nub where only the diagonal neighbour passes, and (if the sheet has it) a rounded inside corner where both
+    // sides at a corner pass. emit(key) keeps the piece for drawGround.
+    function edges(x, y, set, test, emit) {
+      var n = [], k;
+      for (k = 0; k < 4; k++) {
+        n[k] = test(getT(x + DIRS[k][1], y + DIRS[k][2]), x + DIRS[k][1], y + DIRS[k][2]);
+        if (n[k]) emit("terrain/" + set + "_" + DIRS[k][0]);
+      }
+      for (k = 0; k < 4; k++) {
+        var dg = DIAG[k], a = n[dg[2] < 0 ? 0 : 2], b = n[dg[1] > 0 ? 1 : 3];
+        if (a && b) { if (TB.has("terrain/" + set + "_in_" + dg[0])) emit("terrain/" + set + "_in_" + dg[0]); }
+        else if (!a && !b && test(getT(x + dg[1], y + dg[2]), x + dg[1], y + dg[2])) emit("terrain/" + set + "_" + dg[0]);
+      }
+    }
+    function wet(tt) { return tt === WATER || tt === BRIDGE; }
+    // deep water: two tiles or more from any shore. Shown a step darker, with a soft outline.
+    var deep = (world.waterDeep = new Uint8Array(W * H));
+    var phase = (world.waterPhase = new Uint8Array(W * H));
+    var hasDeep = TB.has("terrain/water_deep_0") && TB.has("terrain/shoalf_n");
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      if (getT(x, y) !== WATER) continue;
+      var far = hasDeep;
+      for (var oy = -2; oy <= 2 && far; oy++) for (var ox = -2; ox <= 2; ox++) if (ox * ox + oy * oy <= 5 && !wet(getT(x + ox, y + oy))) { far = false; break; }
+      deep[idx(x, y)] = far ? 1 : 0;
+      // each tile runs its four frames from its own starting point, in slow slanting bands with a little
+      // disorder, so the glints travel across a lake and it does not blink as one sheet
+      phase[idx(x, y)] = (Math.floor(x * 0.4 + y * 0.65 + 1.4 * Math.sin(x * 0.7 + y * 0.45)) + (variant(x, y, 4) === 0 ? 1 : 0)) & 3;
+    }
+    var SETS = ["sandf", "pinef", "grassf", "snowf"]; // low to high, so the higher ground lies over the lower
     world.waterDeco = {};
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       t = getT(x, y);
       var p = PRIO[t];
       if (p === 9) continue;
-      var deco = [];
-      var isWater = t === WATER || t === BRIDGE;
-      var i, d, nt;
-      if (isWater) {
-        for (i = 0; i < 4; i++) {
-          d = DIRS[i]; nt = getT(x + d[1], y + d[2]);
-          if (nt !== WATER && nt !== BRIDGE) deco.push("terrain/bank_" + d[0]);
-        }
-        for (i = 0; i < 4; i++) {
-          d = DIAG[i]; nt = getT(x + d[1], y + d[2]);
-          var a = getT(x + d[1], y), b = getT(x, y + d[2]);
-          if (nt !== WATER && nt !== BRIDGE && (a === WATER || a === BRIDGE) && (b === WATER || b === BRIDGE)) deco.push("terrain/bank_" + d[0]);
-        }
+      if (wet(t)) {
+        var deco = [];
+        var push = function (key) { deco.push(key); };
+        // the bridge's shadow on the river: a band of darker water, under the bank edges
+        if (t === WATER && getT(x, y - 1) === BRIDGE && TB.has("structures/bridge_shadow")) deco.push("structures/bridge_shadow");
+        if (deep[idx(x, y)]) edges(x, y, "shoalf", function (tt, nx, ny) { return tt === WATER && !deep[idx(nx, ny)]; }, push);
+        // an earth bank against everything but sand and ice, which slope straight into the water: there, a line of surf
+        edges(x, y, "bank", function (tt) { return !wet(tt) && tt !== SAND && tt !== ICE; }, push);
+        if (TB.has("terrain/surf_n")) edges(x, y, "surf", function (tt) { return tt === SAND; }, push);
+        // then the land itself runs a little way out over the bank
+        for (i = 0; i < SETS.length; i++) edges(x, y, SETS[i], function (tt) { return FRINGE[tt] === SETS[i]; }, push);
         if (deco.length) world.waterDeco[idx(x, y)] = deco;
         continue;
       }
       for (i = 0; i < 4; i++) {
         d = DIRS[i]; nt = getT(x + d[1], y + d[2]);
-        if (PRIO[nt] > p && FRINGE[nt] && PRIO[nt] !== 9) TB.spr(g, "terrain/" + FRINGE[nt] + "_" + d[0], x * T, y * T, { tl: true });
+        fkey = "terrain/" + FRINGE[nt] + "_" + d[0];
+        if (PRIO[nt] > p && FRINGE[nt] && PRIO[nt] !== 9 && TB.has(fkey)) TB.spr(g, fkey, x * T, y * T, { tl: true });
       }
       for (i = 0; i < 4; i++) {
         d = DIAG[i]; nt = getT(x + d[1], y + d[2]);
-        if (PRIO[nt] > p && FRINGE[nt] && PRIO[nt] !== 9 && !(PRIO[getT(x + d[1], y)] > p) && !(PRIO[getT(x, y + d[2])] > p)) {
-          TB.spr(g, "terrain/" + FRINGE[nt] + "_" + d[0], x * T, y * T, { tl: true });
+        fkey = "terrain/" + FRINGE[nt] + "_" + d[0];
+        if (PRIO[nt] > p && FRINGE[nt] && PRIO[nt] !== 9 && !(PRIO[getT(x + d[1], y)] > p) && !(PRIO[getT(x, y + d[2])] > p) && TB.has(fkey)) {
+          TB.spr(g, fkey, x * T, y * T, { tl: true });
         }
       }
     }
-    // lips above cliffs, parapet, deck edge shadow
+    // lips above cliffs, the cliff's foot, the deck's edge, parapet (the deck edge and cliff foot SHADOWS are part
+    // of the shadow pass below)
     for (y = 1; y < H; y++) for (x = 0; x < W; x++) {
       t = getT(x, y);
-      if (t === CLIFF && getT(x, y - 1) !== CLIFF && TB.has("terrain/cliff_top")) TB.spr(g, "terrain/cliff_top", x * T, (y - 1) * T, { tl: true });
+      if (t === CLIFF && getT(x, y - 1) !== CLIFF) {
+        // the lip: turf hanging over the rock's edge, or snow where there is snow above (it is an overlay, 20 px
+        // tall: the ground tile above shows through its upper part, and its last 4 rows shade the top of the face)
+        var lip = "terrain/cliff_lip_" + (getT(x, y - 1) === SNOW ? "s" : "g") + (x % 3);
+        if (!TB.has(lip)) lip = "terrain/cliff_top";
+        if (TB.has(lip)) TB.spr(g, lip, x * T, (y - 1) * T, { tl: true });
+      }
+      if (t === CLIFF && getT(x, y + 1) !== CLIFF) {
+        // the foot: the ground below climbs a few pixels up the rock, in the cliff's own shadow
+        var below = getT(x, y + 1);
+        var fk = below === GRASS || below === MEADOW ? "g" : below === PINE ? "p" : below === SNOW ? "s" : "";
+        if (fk && TB.has("terrain/cliff_foot_" + fk + (x % 3))) TB.spr(g, "terrain/cliff_foot_" + fk + (x % 3), x * T, y * T, { tl: true });
+      }
+      if (t === WOOD && TB.has("terrain/deck_s")) {
+        // the deck's own edge: a fascia board along the front, a shaded east side, a lit west end
+        for (i = 0; i < 4; i++) if (getT(x + DIRS[i][1], y + DIRS[i][2]) !== WOOD) TB.spr(g, "terrain/deck_" + DIRS[i][0], x * T, y * T, { tl: true });
+      }
       if (t === WALLFACE && getT(x, y - 1) === WALLTOP && x !== 48) TB.spr(g, "structures/wall_crenel", x * T, y * T - 4, { tl: true });
-      if (t !== WOOD && getT(x, y - 1) === WOOD) { g.fillStyle = "rgba(43,29,42,0.35)"; g.fillRect(x * T, y * T, T, 3); }
-      if ((t === CLIFF || t === WALLFACE) && getT(x, y + 1) !== CLIFF && getT(x, y + 1) !== WALLFACE) { g.fillStyle = "rgba(43,29,42,0.28)"; g.fillRect(x * T, (y + 1) * T, T, 3); }
+      // the lookout walk is the top of the wall, not more courtyard: a low plaster kerb runs along its back edge,
+      // open where the worn lane comes through to the gate stair, and the walk's two ends are closed off
+      if (t === WALLTOP && TB.has("structures/wall_rim_n")) {
+        if (x < 47 || x > 49) TB.spr(g, "structures/wall_rim_n", x * T, y * T, { tl: true });
+        if (getT(x - 1, y) !== WALLTOP && TB.has("structures/wall_rim_w")) TB.spr(g, "structures/wall_rim_w", x * T, y * T, { tl: true });
+        if (getT(x + 1, y) !== WALLTOP && TB.has("structures/wall_rim_e")) TB.spr(g, "structures/wall_rim_e", x * T, y * T, { tl: true });
+      }
       // the outer ends of a cliff get a dark edge, so a step in the rock reads as a corner
       if (t === CLIFF) {
         var lt = getT(x - 1, y), rt = getT(x + 1, y);
@@ -744,9 +1122,34 @@
     world.gateTop = TB.has("structures/gate");
     // bridge planks
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (getT(x, y) === BRIDGE) TB.spr(g, "structures/bridge_h", x * T, y * T, { tl: true });
-    // flat things never change: bake them in
+    // cast shadows: all of them filled solid into a mask, then the mask laid over the ground tile by tile
+    // (in runs of equal strength), before the flat things, which lie on top of any shadow
+    var mask = document.createElement("canvas");
+    mask.width = W * T; mask.height = H * T;
+    world.shadowMask(mask.getContext("2d"));
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        var sa = world.shadeAlpha(x, y), run = x;
+        while (x + 1 < W && world.shadeAlpha(x + 1, y) === sa) x++;
+        if (sa > 0) { g.globalAlpha = sa; g.drawImage(mask, run * T, y * T, (x - run + 1) * T, T, run * T, y * T, (x - run + 1) * T, T); }
+      }
+    }
+    g.globalAlpha = 1;
+    // one tile of the mask for each garden plot, in plot order: play.js lays it back over a watered plot, whose
+    // wet tile covers the baked shadow
+    var ps = (world.plotShade = document.createElement("canvas"));
+    ps.width = Math.max(1, world.plots.length) * T; ps.height = T;
+    var pg = ps.getContext("2d");
+    world.plots.forEach(function (p) { pg.drawImage(mask, p.tx * T, p.ty * T, T, T, p.i * T, 0, T, T); });
+    // flat things never change: bake them in. Those that lie on sand, snow or ice (the beach towel) are noted in
+    // world.flatBoxes, in world pixels, so that no paw print is left on top of them.
+    world.flatBoxes = [];
     world.objects.forEach(function (o) {
-      if (o.layer === 0 && !o.frames && !o.dynamic) { TB.spr(g, o.key, o.x, o.y); o.baked = true; }
+      if (o.layer === 0 && !o.frames && !o.dynamic) {
+        TB.spr(g, o.key, o.x, o.y); o.baked = true;
+        var ft = getT(o.tx, o.ty), ff = TB.frame(o.key);
+        if (ff && (ft === SAND || ft === SNOW || ft === ICE)) world.flatBoxes.push({ x: Math.round(o.x) - ff.ax, y: Math.round(o.y) - ff.ay, w: ff.w, h: ff.h });
+      }
     });
     world.ground = c;
   };
@@ -756,6 +1159,9 @@
   FALLBACK[COBBLE] = "#a8997f"; FALLBACK[SAND] = "#f0dca6"; FALLBACK[SNOW] = "#dde9f5"; FALLBACK[WATER] = "#4b9bd8";
   FALLBACK[WOOD] = "#b5804c"; FALLBACK[SOIL] = "#6e452f"; FALLBACK[PINE] = "#2b6f4c"; FALLBACK[CLIFF] = "#6b6876";
   FALLBACK[ICE] = "#b9cee6"; FALLBACK[WALLFACE] = "#e8decb"; FALLBACK[WALLTOP] = "#b6b2b8"; FALLBACK[BRIDGE] = "#8f5e3a";
+
+  var WATER_KEYS = ["terrain/water_0", "terrain/water_1", "terrain/water_2", "terrain/water_3"];
+  var WATER_DEEP = ["terrain/water_deep_0", "terrain/water_deep_1", "terrain/water_deep_2", "terrain/water_deep_3"];
 
   // draw the visible ground. cam: {x,y} top-left in px. time in seconds.
   world.drawGround = function (ctx, cam, time) {
@@ -768,26 +1174,30 @@
     var x0 = Math.max(0, Math.floor(cam.x / T)), x1 = Math.min(W - 1, Math.floor((cam.x + vw) / T));
     var y0 = Math.max(0, Math.floor(cam.y / T)), y1 = Math.min(H - 1, Math.floor((cam.y + vh) / T));
     var frame = Math.floor(time * 2.5) % 4;
-    var wkey = "terrain/water_" + frame;
+    var phase = world.waterPhase, deep = world.waterDeep;
     var cx = Math.floor(cam.x), cy = Math.floor(cam.y);
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
-      var t = ter[idx(x, y)];
-      if (t !== WATER) continue;
-      TB.spr(ctx, wkey, x * T - cx, y * T - cy, { tl: true });
-      var deco = world.waterDeco[idx(x, y)];
+      var k = idx(x, y);
+      if (ter[k] !== WATER) continue;
+      // every tile keeps its own time (world.waterPhase), and deep water is a step darker
+      TB.spr(ctx, (deep && deep[k] ? WATER_DEEP : WATER_KEYS)[phase ? (frame + phase[k]) & 3 : frame], x * T - cx, y * T - cy, { tl: true });
+      var deco = world.waterDeco[k];
       if (deco) for (var i = 0; i < deco.length; i++) TB.spr(ctx, deco[i], x * T - cx, y * T - cy, { tl: true });
     }
   };
 
   // mist over places you cannot go yet
   world.drawMist = function (ctx, cam, time) {
+    if (TB.debugUnlock) return;
+    // read the pack once a frame (not world.locked per tile: that counts the pack every call)
+    var pack = TB.packSize();
     var vw = TB.view.w, vh = TB.view.h;
     var x0 = Math.max(0, Math.floor(cam.x / T)), x1 = Math.min(W - 1, Math.floor((cam.x + vw) / T));
     var y0 = Math.max(0, Math.floor(cam.y / T)), y1 = Math.min(H - 1, Math.floor((cam.y + vh) / T));
     var cx = Math.floor(cam.x), cy = Math.floor(cam.y);
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
-      if (!world.locked(x, y)) continue;
-      var edge = !world.locked(x - 1, y) || !world.locked(x + 1, y) || !world.locked(x, y - 1) || !world.locked(x, y + 1);
+      if (!(world.zoneAt(x, y).need > pack)) continue;
+      var edge = !(world.zoneAt(x - 1, y).need > pack) || !(world.zoneAt(x + 1, y).need > pack) || !(world.zoneAt(x, y - 1).need > pack) || !(world.zoneAt(x, y + 1).need > pack);
       var n = Math.sin(x * 0.9 + time * 0.5) * Math.cos(y * 0.8 - time * 0.35);
       ctx.fillStyle = edge ? "rgba(214,226,240,0.55)" : (n > 0.2 ? "rgba(226,236,246,0.92)" : "rgba(206,220,236,0.9)");
       ctx.fillRect(x * T - cx, y * T - cy, T, T);

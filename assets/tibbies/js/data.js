@@ -188,7 +188,7 @@
     sunflower_seeds: it("Sunflower seeds", "Tall and cheerful.", "seed", 8, 2, { crop: "sunflower" }),
     biscuit: it("Biscuit", "The currency of the valley.", "food"),
     bone: it("Bone", "A classic. Somebody buried it for a reason.", "find", 0, 8),
-    tennis_ball: it("Tennis ball", "Slightly fuzzy. Extremely important.", "toy", 30, 10),
+    tennis_ball: it("Tennis ball", "Slightly fuzzy. Extremely important. A toy to share with a tibbie; the one for the caves is on the trader's Cave gear shelf.", "toy", 30, 10),
     pingpong_ball: it("Ping-pong ball", "Small, fast, hard to hold in the mouth.", "toy", 12, 4),
     stick: it("Stick", "A good stick.", "find", 0, 2),
     feather: it("Feather", "It tickles the nose.", "find", 0, 3),
@@ -214,7 +214,7 @@
     dog_bed: it("Shaggy bed", "The good bed. Place in the courtyard.", "decor", 80, 20, { decor: "dog_bed" }),
     rug: it("Rug", "A woven rug for the courtyard.", "decor", 70, 18, { decor: "rug" }),
     flowerpot: it("Flower pot", "A pot of mountain flowers.", "decor", 30, 8, { decor: "flowerpot" }),
-    squeaky_toy: it("Squeaky toy", "It squeaks. That is the whole point.", "toy", 25, 8),
+    squeaky_toy: it("Squeaky toy", "It squeaks. That is the whole point. A toy to share with a tibbie; the one for the caves is on the trader's Cave gear shelf.", "toy", 25, 8),
     sock: it("Sock", "Just the one. Stolen, probably.", "find", 0, 5),
     headphones: it("Headphones", "For an executive producer.", "gear", 0, 0),
     sunglasses: it("Sunglasses", "Very cool. Very dignified.", "gear", 45, 0),
@@ -260,6 +260,53 @@
     },
   };
   D.gearIds = Object.keys(D.gear);
+  // ---------------------------------------------------------------- friends
+  // Dogs who are not tibbies, and the cats. They keep their own posts in the valley; once befriended
+  // they can be asked down into the Dream Caves, each with a move of their own.
+  // want: what they ask for first ({item, qty} is given; {boss}, {returns}, {found} take nothing).
+  // Sizes: small (one tile, small shadow), mid (one tile, medium shadow), neither = big (two tiles).
+  // Order here is display order.
+  D.friends = {
+    gonpo: { id: "gonpo", name: "Gonpo", breed: "Tibetan mastiff", friend: true, voice: 0.42, naps: [11, 15],
+      power: "f_guard", powerName: "The Gate Bark", want: { item: "butter_tea", qty: 1, night: true }, wantText: "Butter tea, brought after dark" },
+    braxton: { id: "braxton", name: "Braxton", breed: "English mastiff", friend: true, voice: 0.38, naps: [21.5, 5.5],
+      power: "f_wall", powerName: "Stands Between", want: { boss: "boss_cone" }, wantText: "Shoo The Cone at the bottom of the Dream Caves" },
+    fluff: { id: "fluff", name: "Fluff", breed: "Pekingese", friend: true, small: true, voice: 1.25, naps: [13, 16],
+      power: "f_mane", powerName: "Mane Shake", want: { item: "squeaky_toy", qty: 1 }, wantText: "A squeaky toy" },
+    hana: { id: "hana", name: "Hana", breed: "Japanese Chin", friend: true, small: true, voice: 1.5, naps: [22, 6],
+      power: "f_pounce", powerName: "Feather Pounce", want: { item: "feather", qty: 3 }, wantText: "3 feathers to chase" },
+    sam: { id: "sam", name: "Sam", breed: "Rough collie", friend: true, mid: true, voice: 0.8, naps: [22, 6], spins: true,
+      power: "f_round", powerName: "Round and Round", want: { item: "stick", qty: 2 }, wantText: "2 good sticks to carry" },
+    mochi: { id: "mochi", name: "Mochi", breed: "Miniature poodle", friend: true, small: true, voice: 1.35, naps: [23, 6],
+      power: "f_check", powerName: "Checking In", want: { returns: 3 }, wantText: "Come back up from the caves and tell her, 3 times" },
+    kiko: { id: "kiko", name: "Kiko", breed: "Tortoiseshell cat", friend: true, cat: true, small: true, voice: 1.6, naps: [10, 14],
+      power: "f_blink", powerName: "Slow Blink", want: { item: "pingpong_ball", qty: 1 }, wantText: "A ping-pong ball to bat about" },
+    leo: { id: "leo", name: "Leo", breed: "Tabby cat", friend: true, cat: true, small: true, voice: 1.55, naps: [11, 15], twin: "sprinkles",
+      power: "f_twins", powerName: "Two of Them", want: { found: "sprinkles" }, wantText: "Find his brother Sprinkles and bring him home" },
+    sprinkles: { id: "sprinkles", name: "Sprinkles", breed: "Tabby cat", friend: true, cat: true, small: true, voice: 1.65, twinOf: "leo" },
+    calpurnia: { id: "calpurnia", name: "Calpurnia", breed: "Cat", friend: true, cat: true, small: true, voice: 1.5, naps: [12, 15], comesWith: "braxton",
+      power: "f_look", powerName: "The Look" },
+  };
+  // every id, and the ones that count and can be chosen (a twin comes with his brother)
+  D.friendIds = Object.keys(D.friends);
+  D.friendList = D.friendIds.filter(function (id) { return !D.friends[id].twinOf; });
+  // the four big dreams at the bottom of each band of the caves, top to bottom
+  D.bossKinds = ["boss_balloon", "boss_vacuum", "boss_storm", "boss_cone"];
+
+  // The sprite key of one frame of a friend: "cat/<id>_<frame>" for cats, "friends/<id>_<frame>" for dogs.
+  // idOrDef: an id, a D.friends entry, or anything with .id (a valley Friend, a cave companion's def).
+  // Calpurnia's frames are in the cat sheet under both names (prefixed and, as they first were, plain).
+  TB.friendSpr = function (idOrDef, frame) {
+    var id = typeof idOrDef === "string" ? idOrDef : (idOrDef && (idOrDef.id || idOrDef.key)) || "";
+    var def = D.friends[id], key;
+    if (def && def.cat) {
+      key = "cat/" + id + "_" + frame;
+      if (id === "calpurnia" && TB.sheets && TB.sheets.cat && !TB.sheets.cat.frames[id + "_" + frame] && TB.sheets.cat.frames[frame]) return "cat/" + frame;
+      return key;
+    }
+    key = "friends/" + id + "_" + frame;
+    return key;
+  };
   D.gearSlots = { toy: "Carried", wear: "Worn" };
   // what each make costs: biscuits and moonstones
   D.gearCost = [{ b: 50, m: 0 }, { b: 150, m: 2 }, { b: 400, m: 5 }];

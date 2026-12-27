@@ -66,12 +66,23 @@
   // the numbers that set how hard the caves are
   var TUNE = {
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
-    hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows per floor
-    spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows
-    capA: 18, capB: 12, capMax: 190,          // how many may be up at once
+    hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
+    hpD: 0.07, hpVet: 2.5, hpLoop: 0.35,      // past floor 5: growth per floor, the Waiting Room's step up, growth per floor past the bottom
+    spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5, and again past the bottom)
+    capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
     waveEvery: 7, waveA: 6, waveB: 3,         // the big waves
     chestHeal: 2,                             // half-hearts in every chest
+    // How kind a band of floors is, one number each for floors 1 to 5, 6 to 10, 11 to 15, 16 to 20 and past the
+    // bottom (see kindOf). Floors 1 to 5 are as they always were. Below them a pack that is still learning to
+    // dodge was losing three or four hearts a floor and finding one: these give it room to learn.
+    safe: [1.2, 2, 2, 1.4, 1.2],              // seconds nothing can bump the pup after a bump (it blinks all the while)
+    rest: [0, 2, 2, 2, 2],                    // half-hearts that come back when a floor goes quiet
+    heartP: [0.015, 0.03, 0.045, 0.015, 0.015], // odds that a shooed Jitter leaves a heart behind, when one is missing
+    // Jitters tire. From floor 6 down, a floor that has gone on this many seconds (a boss floor: tireBoss) starts
+    // to give: every shoo counts for a little more each second after, up to tireMax times. A pack with gentle
+    // moves always gets down in the end, and an ordinary floor is over long before any of this begins.
+    tireAt: 70, tireBoss: 170, tireK: 0.05, tireMax: 8,
   };
   delve.tune = TUNE;
 
@@ -82,8 +93,19 @@
   function themeFloor(f) { return ((f - 1) % 20) + 1; }
   function isVet(f) { return themeFloor(f) >= 16; }
   function isBoss(f) { return f % 5 === 0; }
+  function kindOf(f) { return f <= 5 ? 0 : f <= 10 ? 1 : f <= 15 ? 2 : f <= 20 ? 3 : 4; } // which of TUNE's five bands a floor is in (see safe, rest, heartP)
   function bossKind(f) { var t = themeFloor(f); return t === 5 ? "boss_balloon" : t === 10 ? "boss_vacuum" : t === 15 ? "boss_storm" : "boss_cone"; }
-  function hpMult(f) { var n = f - 1; return TUNE.hp * (1 + TUNE.hpA * n + TUNE.hpB * n * n); }
+  // Jitter toughness. Floors 1 to 5 climb as they always have. Past the first big dream the climb is a slow
+  // straight line carried on from floor 4, the last ordinary floor before it (hpD a floor, about as fast as a
+  // pack's moves grow): a deep floor is hard for who is on it, not for how long each of them takes. The Waiting
+  // Room is a step up (hpVet): its Jitters are easier to walk round, so they can stand more shooing. Past the
+  // bottom, in the dream that comes round again, every floor is hpLoop tougher than the one before, for ever.
+  // (Measured with bots over a few thousand runs: see CHECKPOINTS for what a pack has by then.)
+  function hpEarly(f) { var n = f - 1; return 1 + TUNE.hpA * n + TUNE.hpB * n * n; }
+  function hpMult(f) {
+    var t = Math.min(f, 20), m = t <= 5 ? hpEarly(t) : hpEarly(4) + TUNE.hpD * (t - 4) + (t >= 16 ? TUNE.hpVet : 0);
+    return TUNE.hp * (m + TUNE.hpLoop * Math.max(0, f - 20));
+  }
   function quotaFor(f) { return 18 + 7 * f; }
 
   // which Jitters walk a floor: [kind, weight, first cave floor]
@@ -91,12 +113,14 @@
     ["spark", 10, 1], ["cracker", 4, 1], ["mini_balloon", 4, 2], ["squirrel", 2, 2], ["fly", 3, 2], ["bathdrop", 4, 3],
     ["skate", 2.5, 3], ["doorbell", 1.5, 4], ["vacuum", 1.5, 6], ["umbrella", 2.5, 6], ["cloud", 2.2, 7], ["mailbag", 2, 8],
     ["hairdryer", 2, 9],
+    // Festival night, floors 11 to 14: somebody else's party has come too close. A sparkler brings its string with it.
+    ["sparkler", 1.2, 11], ["rocket", 2.2, 12], ["fountain", 1.6, 13],
   ];
   var VET_POOL = [["cone", 5, 16], ["pill", 4, 16], ["thermo", 4, 17], ["clipper", 4, 18], ["scale", 1.5, 19]];
   var BOSS_ADDS = {
     boss_balloon: [["spark", 5, 0], ["cracker", 1, 0], ["fly", 1.5, 0]],
     boss_vacuum: [["spark", 4, 0], ["bathdrop", 3, 0], ["doorbell", 1, 0], ["skate", 1, 0]],
-    boss_storm: [["spark", 4, 0], ["cracker", 3, 0], ["squirrel", 1, 0]],
+    boss_storm: [["spark", 4, 0], ["cracker", 3, 0], ["squirrel", 1, 0], ["rocket", 1.2, 0]],
     boss_cone: [["cone", 3, 0], ["pill", 3, 0]],
   };
 
@@ -267,7 +291,7 @@
   }
 
   // ---------------------------------------------------------------- effects, floating text
-  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7;
+  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7, FX_FW = 8;
 
   function addFx(type, x, y, life, a, b, c, key) {
     var fx = R.fx;
@@ -283,6 +307,16 @@
   }
   function shake(n) { if (R.shake < n) R.shake = n; }
   function popSfx() { if (R.time - R.popAt > 0.05) { R.popAt = R.time; sfx("pop", rr(0.9, 1.3), 0.5); } }
+  // A firework going up: a soft burst of coloured lights (delve2/fw_burst_0..3) and nothing else. No flash, no
+  // shake, no bang. look: 0 gold, pink and teal together, 1 pink and violet, 2 teal and blue.
+  var FW_BURST = [[], [], []], FW_SPARK = ["delve2/fw_spark_0", "delve2/fw_spark_1"], FW_FLY = [];
+  (function () {
+    var tags = ["", "_b", "_c"], i, j;
+    for (i = 0; i < 3; i++) for (j = 0; j < 4; j++) FW_BURST[i].push("delve2/fw_burst" + tags[i] + "_" + j);
+    for (i = 0; i < 8; i++) FW_FLY.push(["delve2/rocket_fly" + i + "_0", "delve2/rocket_fly" + i + "_1"]);
+  })();
+  function fwBurst(x, y, look, life) { addFx(FX_FW, x, y, life || 0.5, 0, 0, look || 0); }
+  function softPop() { if (R.time - R.popAt > 0.09) { R.popAt = R.time; sfx("pop", rr(1.3, 1.6), 0.26); } }
 
   // ---------------------------------------------------------------- hazards and shots (the only things besides touch that cost courage)
   function addHazard(x, y, r, wait, delay, track) {
@@ -294,8 +328,9 @@
   function addShot(x, y, ux, uy, speed) {
     if (R.shots.length > 50) return;
     var s = R.shotFree.pop() || {};
-    s.x = x; s.y = y; s.vx = ux * speed; s.vy = uy * speed; s.t = 0;
+    s.x = x; s.y = y; s.vx = ux * speed; s.vy = uy * speed; s.t = 0; s.life = 5; s.fw = false;
     R.shots.push(s);
+    return s;
   }
 
   function updateHazards(dt) {
@@ -327,7 +362,7 @@
       s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt;
       var dx = pl.x - s.x, dy = pl.y - 5 - s.y;
       if (dx * dx + dy * dy < 30) { R.hurtQ = true; gone = true; }
-      else if (s.t > 5 || s.x < X0 - 4 || s.x > X1 + 4 || s.y < Y0 - 12 || s.y > Y1 + 4) gone = true;
+      else if (s.t > s.life || s.x < X0 - 4 || s.x > X1 + 4 || s.y < Y0 - 12 || s.y > Y1 + 4) gone = true;
       if (gone) { addFx(FX_POP, s.x, s.y + 6, 0.2, 0, 0, 1); R.shotFree.push(s); sh[i] = sh[sh.length - 1]; sh.length--; }
     }
   }
@@ -511,6 +546,152 @@
     e.mx = e.dx; e.my = e.dy;
   }
 
+  // ---- Festival night (theme floors 11 to 14): fireworks. They are loud and they do not know it.
+  // The rule for all three: nothing strikes where you stand. What is coming is drawn on the floor for at
+  // least 0.6 s first (drawFwTells), its line is fixed from the first moment of the tell, and a walk takes
+  // you off it. A shooed firework goes up in lights (fwBurst), without a sound.
+  var FW = {
+    stringMin: 2, stringMax: 3,             // sparkler: how many follow the first
+    aim: 0.8, fly: 0.85, flySpd: 150,       // rocket: seconds of tell, seconds of flight, pixels a second
+    tell: 0.9, fan: 5, gap: 0.42,           // fountain: seconds of tell, sparks in a fan, radians between two sparks
+    sparkSpd: 40, sparkLife: 2.7,           // its sparks are slower than a walk and fizzle out after about 108 px
+    aimGap: 0.5, fanGap: 0.9,               // never a volley: at least this long between two rockets' tells, and two fountains'
+  };
+  var fwSerial = 0;
+  // is there room to fly? A rocket with rock in its face waddles round it first.
+  function fwClear(e, ux, uy) {
+    for (var q = 8; q <= 32; q += 8) {
+      var x = e.x + ux * q, y = e.y + uy * q;
+      if (x <= X0 || x >= X1 || y <= Y0 || y >= Y1 || solidAt(x, y)) return false;
+    }
+    return true;
+  }
+
+  // the sparkler is light and quick and never alone: the first one weaves in, the rest keep to its heels
+  function aiSparkler(e, dt, ux, uy, d) {
+    var L = e.lead;
+    if (e.c === 0) { // just lit: the rest of the string lights behind it
+      e.c = 1;
+      if (!L && !R.cleared) {
+        var n = FW.stringMin + ((rnd() * (FW.stringMax - FW.stringMin + 1)) | 0), prev = e;
+        for (var i = 1; i <= n; i++) {
+          var f = spawnEnemy("sparkler", e.x - ux * 11 * i, e.y - uy * 11 * i);
+          if (!f) break;
+          f.c = 1; f.lead = prev; f.b = prev.a; f.t = e.t - i * 0.22; f.ph = e.ph; f.spd = e.spd; f.spawnT = e.spawnT;
+          prev = f;
+        }
+      }
+    }
+    // the one in front was shooed (or its body has been handed to another Jitter): lead on alone
+    if (L && (L.dead || L.kind !== "sparkler" || L.a !== e.b)) L = e.lead = null;
+    var w = Math.sin(e.t * 5 + e.ph), s = e.spd;
+    if (L) {
+      var lx = L.x - e.x, ly = L.y - e.y, ld = Math.sqrt(lx * lx + ly * ly) || 1;
+      if (ld > 120) e.lead = null; // lost the string
+      else { ux = lx / ld; uy = ly / ld; s *= ld > 15 ? 1.3 : ld < 9 ? 0.5 : 1; w *= 0.35; }
+    } else w *= 1.15;
+    e.mx = (ux - uy * w) * s; e.my = (uy + ux * w) * s;
+    e.z = Math.abs(Math.sin(e.t * 8 + e.ph)) * 2;
+  }
+
+  // The rocket waddles in on its fins, then fizzes where it stands with its whole path dotted on the floor.
+  // It flies that line and no other, goes up in harmless lights where it stops, and has to sit a while.
+  function aiRocket(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 0) { // waddling closer
+      e.z = 0;
+      var ready = e.st <= 0 && d < 140 && e.spawnT <= 0 && onScreen(e, -6), room = ready && fwClear(e, ux, uy);
+      if (d > 64 || (ready && !room)) aiWalk(e, dt, ux, uy); else { e.mx = 0; e.my = 0; }
+      if (room && R.time - (R.fwAim || -9) > FW.aimGap) {
+        R.fwAim = R.time;
+        e.state = 1; e.st = FW.aim; e.dx = ux; e.dy = uy; e.face = ux < 0 ? -1 : 1;
+        e.a = ((Math.round(Math.atan2(uy, ux) / (Math.PI / 4)) % 8) + 8) % 8; // which of its eight pictures in flight
+        sfx("sniff", 1.5, 0.3);
+      }
+    } else if (e.state === 1) { // fizzing: the line does not move again
+      e.mx = 0; e.my = 0; e.haste = 0;
+      if (e.st <= 0) { e.state = 2; e.st = FW.fly; sfx("sniff", 0.75, 0.35); }
+    } else if (e.state === 2) { // away, as far as the dots said and no further (a doorbell cannot hurry it)
+      var nx = e.x + e.dx * 7, ny = e.y + e.dy * 7;
+      e.mx = e.dx * FW.flySpd; e.my = e.dy * FW.flySpd; e.z = 4; e.haste = 0;
+      if (((e.st * 16) | 0) !== (((e.st + dt) * 16) | 0)) addFx(FX_SPR, e.x - e.dx * 9, e.y - 4 - e.dy * 9, 0.3, 0, -e.dx * 24, -e.dy * 24 - 8, "delve/snow_puff_1");
+      if (e.st <= 0 || nx <= X0 || nx >= X1 || ny <= Y0 || ny >= Y1 || solidAt(nx, ny)) {
+        e.state = 3; e.st = rr(1.6, 2.2); e.mx = 0; e.my = 0; e.z = 0;
+        fwBurst(e.x + e.dx * 5, e.y - 10 + e.dy * 3, 1, 0.55);
+        softPop();
+      }
+    } else { // spent, for a moment
+      e.mx = 0; e.my = 0;
+      if (e.st <= 0) { e.state = 0; e.st = rr(0.5, 1.2); }
+    }
+  }
+
+  // The fountain finds a place to stand and stays there. Every few seconds the cone shakes, the lines of its
+  // fan grow on the floor, and then it throws: slow sparks, far enough apart to walk between. The fan is
+  // aimed where you stood when the shaking began. The Big Bark puts the sparks out.
+  function fwShot(x, y, ux, uy) {
+    var s = addShot(x, y, ux, uy, FW.sparkSpd);
+    if (s) { s.life = FW.sparkLife; s.fw = has2("fw_spark_0"); }
+  }
+  function fountainTell(e, ux, uy) { // one fountain at a time starts to shake
+    if (R.time - (R.fwFan || -9) < FW.fanGap) return;
+    R.fwFan = R.time;
+    e.state = 1; e.st = FW.tell; e.dx = ux; e.dy = uy;
+  }
+  function aiFountain(e, dt, ux, uy, d) {
+    e.st -= dt;
+    if (e.state === 0) { // walking in
+      if (d > 88 || !onScreen(e, -6)) aiWalk(e, dt, ux, uy); else { e.mx = 0; e.my = 0; } // on a narrow screen 88 px is at the very edge: it comes in until it can be seen to shake
+      if (e.st <= 0 && d < 112 && e.spawnT <= 0 && onScreen(e, -6)) fountainTell(e, ux, uy);
+      return;
+    }
+    e.mx = 0; e.my = 0; // planted
+    if (e.state === 1) { // the tell: the fan is fixed now
+      if (e.st <= 0) {
+        e.state = 2; e.st = rr(3.0, 3.8); e.flash = 0.12;
+        var a0 = Math.atan2(e.dy, e.dx), half = (FW.fan - 1) / 2;
+        for (var i = 0; i < FW.fan; i++) {
+          var a = a0 + (i - half) * FW.gap;
+          fwShot(e.x + Math.cos(a) * 6, e.y - 8 + Math.sin(a) * 5, Math.cos(a), Math.sin(a));
+        }
+        softPop();
+      }
+    } else if (e.st <= 0) { // rested
+      if (d > 130 || !onScreen(e, 10)) { e.state = 0; e.st = 0.4; } // the pack has moved on: pull up and follow
+      else fountainTell(e, ux, uy);
+    }
+  }
+
+  // what the fireworks are about to do, on the floor under everything: the rocket's whole flight dot by dot as
+  // far as the rock, and the fountain's fan, growing. Drawn from the first frame of the tell to the last.
+  function drawFwTells(ctx, cx, cy) {
+    var en = R.en, bl = (R.tick >> 2) & 1, i, q;
+    for (i = 0; i < en.length; i++) {
+      var e = en[i];
+      if (e.dead || e.state !== 1 || !e.k.fw || e.spawnT > 0) continue;
+      var x = e.x - cx, y = e.y - cy;
+      if (x < -160 || y < -160 || x > view.w + 160 || y > view.h + 160) continue;
+      if (e.k.fw === 2) {
+        var reach = FW.flySpd * FW.fly + 6, ex = x, ey = y;
+        ctx.fillStyle = bl ? "#fff4dc" : "#f2c040";
+        for (q = 10; q <= reach; q += 9) {
+          var px = e.x + e.dx * q, py = e.y + e.dy * q;
+          if (px <= X0 || px >= X1 || py <= Y0 || py >= Y1 || solidAt(px, py)) break;
+          ex = px - cx; ey = py - cy;
+          ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 3, 2, 2);
+        }
+        dots(ctx, ex, ey - 2, 5, 0.7, 8, R.time * 3, bl ? "#fff4dc" : "#f2c040"); // where it will stop
+      } else if (e.k.fw === 3) {
+        var a0 = Math.atan2(e.dy, e.dx), half = (FW.fan - 1) / 2, far = 12 + 38 * (0.3 + 0.7 * clamp(1 - e.st / FW.tell, 0, 1));
+        ctx.fillStyle = bl ? "#fff4dc" : "#f29ab0";
+        for (var j = 0; j < FW.fan; j++) {
+          var a = a0 + (j - half) * FW.gap, ca = Math.cos(a), sa = Math.sin(a);
+          for (q = 12; q <= far; q += 7) ctx.fillRect(Math.round(x + ca * q) - 1, Math.round(y - 2 + sa * q) - 1, 2, 2);
+        }
+      }
+    }
+  }
+
   function countKind(kind) {
     var en = R.en, n = 0;
     for (var i = 0; i < en.length; i++) if (en[i].kind === kind && !en[i].dead) n++;
@@ -574,16 +755,18 @@
     var low = e.hp < e.mhp / 2, pl = R.pl, i, a;
     e.st -= dt;
     if (e.st <= 0) {
-      e.st = low ? 2.7 : 3.5;
+      // a pattern every four and a half seconds (three and a half once it is half shooed), and room to walk out
+      // of each: four bolts that follow (six later on), a ring of six with one in the middle, a line of seven
+      e.st = low ? 3.5 : 4.5;
       var pat = e.c++ % 3;
       e.flash = 0.2; sfx("boss", 0.8, 0.6);
-      if (pat === 0) { for (i = 0; i < (low ? 7 : 5); i++) addHazard(pl.x, pl.y, 12, 0.42 * i, 0.8, true); }
+      if (pat === 0) { for (i = 0; i < (low ? 6 : 4); i++) addHazard(pl.x, pl.y, 12, 0.42 * i, 0.8, true); }
       else if (pat === 1) {
-        for (i = 0; i < 8; i++) { a = i * TAU / 8; addHazard(pl.x + Math.cos(a) * 44, pl.y + Math.sin(a) * 44, 11, 0, 1.0, false); }
+        for (i = 0; i < 6; i++) { a = i * TAU / 6; addHazard(pl.x + Math.cos(a) * 44, pl.y + Math.sin(a) * 44, 11, 0, 1.0, false); }
         addHazard(pl.x, pl.y, 12, 0.6, 0.9, false);
       } else {
         a = rnd() * Math.PI;
-        for (i = -4; i <= 4; i++) addHazard(pl.x + Math.cos(a) * i * 22, pl.y + Math.sin(a) * i * 22, 11, Math.abs(i) * 0.08, 1.0, false);
+        for (i = -3; i <= 3; i++) addHazard(pl.x + Math.cos(a) * i * 22, pl.y + Math.sin(a) * i * 22, 11, Math.abs(i) * 0.08, 1.0, false);
       }
     }
     e.b -= dt;
@@ -645,10 +828,15 @@
     thermo:       { hp: 28, spd: 30, r: 4, xp: 2, kb: 0.9, cy: 7, fps: 6, vet: "thermo", alt: "spark", ai: aiThermo, init: function (e) { e.st = rr(0.2, 0.9); } },
     pill:         { hp: 40, spd: 38, r: 4, xp: 2, kb: 1, cy: 5, fps: 8, split: true, vet: "pill", alt: "bathdrop", ai: aiWalk },
     scale:        { hp: 150, spd: 26, r: 9, xp: 6, kb: 0.25, cy: 7, fps: 3, big: true, vet: "scale", alt: "vacuum", ai: aiScale },
+    // Festival night. fw marks a firework: 1 sparkler, 2 rocket, 3 fountain (it also picks the colours it goes up in).
+    // Their pictures are on the second sheet (delve2/<kind>_0 and _1), with a cave Jitter's to fall back on.
+    sparkler:     { hp: 10, spd: 46, r: 4, xp: 2, kb: 1, cy: 8, fps: 8, fw: 1, vet: "sparkler", alt: "spark", ai: aiSparkler, init: function (e) { e.a = ++fwSerial; e.lead = null; } },
+    rocket:       { hp: 46, spd: 22, r: 5, xp: 3, kb: 0.7, cy: 9, fps: 6, fw: 2, vet: "rocket", alt: "cracker", ai: aiRocket, init: function (e) { e.st = rr(0.6, 1.6); } },
+    fountain:     { hp: 80, spd: 20, r: 6, xp: 5, kb: 0.4, cy: 9, fps: 5, fw: 3, vet: "fountain", alt: "doorbell", ai: aiFountain, init: function (e) { e.st = rr(0.4, 1.2); } },
     boss_balloon: { hp: 520, spd: 13, r: 14, xp: 40, kb: 0.04, cy: 30, fps: 2, boss: true, big: true, float: true, hover: 4, name: "The Grand Balloon", ai: aiBossBalloon, init: function (e) { e.st = 3; e.b = 5; } },
     boss_vacuum:  { hp: 1500, spd: 12, r: 15, xp: 70, kb: 0.03, cy: 20, fps: 5, boss: true, big: true, name: "The Hoover King", ai: aiBossVacuum, init: function (e) { e.st = 2; } },
-    boss_storm:   { hp: 2600, spd: 30, r: 16, xp: 100, kb: 0.03, cy: 16, fps: 3, boss: true, big: true, float: true, hover: 20, noTouch: true, name: "The Thunderhead", ai: aiBossStorm, init: function (e) { e.st = 2.5; e.b = 6; } },
-    boss_cone:    { hp: 4200, spd: 10, r: 18, xp: 150, kb: 0.02, cy: 26, fps: 3, boss: true, big: true, vet: "boss_cone", alt: "boss_vacuum", name: "The Cone", ai: aiBossCone, init: function (e) { e.st = 2; } },
+    boss_storm:   { hp: 1900, spd: 30, r: 16, xp: 100, kb: 0.03, cy: 16, fps: 3, boss: true, big: true, float: true, hover: 20, noTouch: true, name: "The Thunderhead", ai: aiBossStorm, init: function (e) { e.st = 2.5; e.b = 6; } },
+    boss_cone:    { hp: 2800, spd: 10, r: 18, xp: 150, kb: 0.02, cy: 26, fps: 3, boss: true, big: true, vet: "boss_cone", alt: "boss_vacuum", name: "The Cone", ai: aiBossCone, init: function (e) { e.st = 2; } },
   };
 
   function spawnEnemy(kind, x, y) {
@@ -660,7 +848,7 @@
     e.hp = e.mhp = Math.max(1, Math.round(k.hp * (k.boss ? R.bossMult : R.hpMult)));
     e.r = k.r; e.spd = k.spd * R.spdMult * (k.boss ? 1 : rr(0.9, 1.1));
     e.t = rnd() * 10; e.ph = rnd() * TAU;
-    e.flash = 0; e.stun = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0;
+    e.flash = 0; e.stun = 0; e.dizzy = 0; e.blinkT = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0;
     e.spawnT = 0.45; e.dead = false; e.state = 0; e.st = 0; e.a = 0; e.b = 0; e.c = 0; e.dx = 0; e.dy = 0;
     e.scale = 1; e.small = false; e.carry = 0; e.z = 0; e.counts = !k.boss; e.face = 1; e.xp = k.xp;
     e.sx = e.x; e.sy = e.y; // where it stood before the crowd shoved it (see separate)
@@ -675,6 +863,9 @@
     dmg *= R.s.dmg;
     if (R.boost.cheese > 0) dmg *= 1.6;
     if (e.lull > 0) dmg *= 1.2;
+    if (e.dizzy > R.time) dmg *= 1.3;
+    if (e.blinkT > R.time) dmg *= 1.25; // under Kiko's slow blink: easier still
+    if (R.tire > 1) dmg *= R.tire; // a long floor: the Jitters are tiring (TUNE.tireAt)
     if (e.state === 1 && e.k.open) { dmg *= 0.3; kb *= 0.3; } // an open umbrella
     e.hp -= dmg; e.flash = 0.1;
     if (kb) {
@@ -691,15 +882,15 @@
   function shoo(e) {
     var k = e.k, i;
     e.dead = true;
-    addFx(FX_POP, e.x, e.y - e.z - (k.hover || 0), 0.3, 0, 0, k.big ? 2 : 0);
-    popSfx();
+    if (k.fw) fwBurst(e.x, e.y - e.z - (k.h >> 1), k.fw - 1); // a firework goes up in lights, without a sound
+    else { addFx(FX_POP, e.x, e.y - e.z - (k.hover || 0), 0.3, 0, 0, k.big ? 2 : 0); popSfx(); }
     if (e.counts) R.kills++;
     R.shooed++;
     beanCount();
     dropPick(0, e.x, e.y, e.xp);
     var r = rnd();
     if (r < 0.09) dropPick(1, e.x, e.y, 1);
-    else if (r < 0.105 && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
+    else if (r < 0.09 + TUNE.heartP[kindOf(R.floor)] && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
     else if (r > 0.994) dropPick(3, e.x, e.y, 1);
     if (e.carry) dropPick(1, e.x, e.y, e.carry + 1);
     if (!k.boss && !R.cleared && R.goodCd <= 0 && rnd() < GOOD_CHANCE && dropGood(e.x, e.y)) R.goodCd = GOOD_GAP;
@@ -813,8 +1004,16 @@
       if (e.flash > 0) e.flash -= dt;
       if (e.spawnT > 0) e.spawnT -= dt;
       var dx = pl.x - e.x, dy = pl.y - e.y, d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-      if (e.stun > 0) { e.stun -= dt; e.mx = 0; e.my = 0; }
-      else {
+      if (e.stun > 0) {
+        e.stun -= dt; e.mx = 0; e.my = 0;
+        // a rocket stopped in the air has flown as far as it is going to: it goes up in lights where it is, and
+        // must fizz and show its line again before it flies (no flight without its dots: see drawFwTells)
+        if (k.fw === 2 && e.state === 2) {
+          e.state = 3; e.st = rr(1.6, 2.2); e.z = 0;
+          fwBurst(e.x + e.dx * 5, e.y - 10 + e.dy * 3, 1, 0.55);
+          if (e.stun < 50) softPop(); // (not as the player faints: startFall stills everybody at once)
+        }
+      } else {
         k.ai(e, dt, dx / d, dy / d, d);
         if (e.dead) continue;
         var sm = slowAll;
@@ -1070,15 +1269,34 @@
   }
 
   // ---------------------------------------------------------------- dogs
+  // Whose frames somebody is drawn with: a friend's or a cat's own id once that art is in the sheets,
+  // null for a tibbie. Until a new friend's art lands, a cat borrows Calpurnia's frames and a dog is
+  // drawn as a plain tibbie, so nobody ever shows up as a missing sprite.
+  function artOf(def) {
+    if (!def.friend) return null;
+    if (TB.has(TB.friendSpr(def.id, "sit_0"))) return def.id;
+    if (def.cat && TB.has(TB.friendSpr("calpurnia", "sit_0"))) return "calpurnia";
+    return null;
+  }
+  // friend: the id whose own frames are drawn (null = tibbie frames, recoloured by img). cat: walk/sit/sleep
+  // frames only. big: a mastiff (medium shadow, more room on the trail). mid: Sam (medium shadow, a little
+  // more room). spins: has a spin cycle of his own (Sam). faceL: which way a cat last went sideways.
+  // hopD, hopH: the length and height of a hop that is not the usual small one (see leap).
   function makeDog(def, x, y) {
+    var art = artOf(def);
     return {
       dk: 1, def: def, id: def.id, name: def.name, coat: def.coat, markings: def.markings, pup: def.age === "pup",
-      img: TB.coatImage(def.coat, def.markings),
+      friend: art, cat: !!(art && def.cat), big: !!art && !def.small && !def.mid, mid: !!(art && def.mid),
+      spins: !!(art && def.spins && TB.has(TB.friendSpr(art, "spin_0"))), spinIn: rr(7, 14), spinFps: 0,
+      img: def.friend ? null : TB.coatImage(def.coat, def.markings),
       voice: def.voice !== undefined ? def.voice : 0.8 + (TB.hash(def.id || "x") % 60) / 100,
-      x: x, y: y, dir: "down", state: "", t: rnd() * 5, moving: false, busy: null, hidden: false,
-      barkT: 0, spin: 0, hop: 0, poseT: 0, vx: 0, vy: 0, kx: 0, ky: 0, inv: 0, hurtT: 0,
+      x: x, y: y, dir: "down", state: "", t: rnd() * 5, moving: false, busy: null, hidden: false, faceL: false,
+      barkT: 0, spin: 0, hop: 0, hopD: 0, hopH: 0, poseT: 0, vx: 0, vy: 0, kx: 0, ky: 0, inv: 0, hurtT: 0,
+      power: null, twin: null, twinOf: null, hx: 0, hy: 0, walkT: 0, going: false,
     };
   }
+  // a higher, slower hop than the usual one. drawDog reads hopD and hopH; they clear when it lands
+  function leap(d, secs, high) { d.hop = secs; d.hopD = secs; d.hopH = high; }
   function faceAngle(d, a) {
     var c = Math.cos(a), s = Math.sin(a);
     if (Math.abs(c) >= Math.abs(s) * 0.8) d.dir = c < 0 ? "left" : "right"; else d.dir = s < 0 ? "up" : "down";
@@ -1087,36 +1305,88 @@
   var SPIN = ["down", "side", "up", "side"];
 
   // a pup has its own, smaller frames: it must not grow up for the length of a bark
-  function pupFrame(d, base, st) {
+  function pupFrame(base, st, t, moving, bark, spin) {
     var key;
-    if (d.spin > 0) { var q = Math.floor(d.spin * 22) % 4; O.flip = q === 3; key = "tibbie/pup_" + SPIN[q] + "_idle"; }
+    if (spin > 0) { var q = Math.floor(spin * 22) % 4; O.flip = q === 3; key = "tibbie/pup_" + SPIN[q] + "_idle"; }
     else if (st === "sleep") { O.flip = false; key = "tibbie/pup_sleep"; }
     else if (st === "sit" || st === "happy" || st === "dance" || st === "scared") { O.flip = false; key = "tibbie/pup_sit"; }
-    else if (d.barkT > 0) { O.flip = false; key = "tibbie/pup_bark"; }
-    else if (d.moving || st === "run") key = "tibbie/pup_" + base + "_walk_" + (Math.floor(d.t * (st === "run" ? 12 : 7)) % 2);
+    else if (bark) { O.flip = false; key = "tibbie/pup_bark"; }
+    else if (moving || st === "run") key = "tibbie/pup_" + base + "_walk_" + (Math.floor(t * (st === "run" ? 12 : 7)) % 2);
     else key = "tibbie/pup_" + base + "_idle";
     return TB.has(key) ? key : "tibbie/pup_down_idle";
   }
   function sitKey(d) { return d.pup && TB.has("tibbie/pup_sit") ? "tibbie/pup_sit" : "tibbie/sit_down"; }
   function danceKey(t) { var key = "tibbie/dance_" + (Math.floor(t * 4) % 4); return TB.has(key) ? key : "tibbie/dance_" + (Math.floor(t * 4) % 2); }
 
-  // sets O.flip and returns the frame key
-  function dogFrame(d) {
-    var base = d.dir === "left" || d.dir === "right" ? "side" : d.dir, t = d.t, key, st = d.state;
-    O.flip = d.dir === "left";
-    if (d.pup && TB.has("tibbie/pup_down_idle")) return pupFrame(d, base, st);
-    if (d.spin > 0) { var q = Math.floor(d.spin * 22) % 4; O.flip = q === 3; return "tibbie/" + SPIN[q] + "_idle"; }
+  // a friend (a dog who is not a tibbie) has a smaller set of frames of its own: trot, sit, wag, lie.
+  // Sam alone has a spin cycle (right, front, left, away); for anybody else "spin" is a shake of the coat.
+  function friendFrame(d, base, st, t, moving, bark, spin) {
+    var who = d.friend, key;
+    O.flip = false;
+    if (st === "sleep") return TB.friendSpr(who, "lie_0");
+    // (spin counts down, and the pictures are drawn for 0, 1, 2, 3: the same way round as in the valley)
+    if (spin > 0 && d.spins) return TB.friendSpr(who, "spin_" + (3 - (Math.floor(spin * (d.spinFps || 16)) % 4)));
+    if (st === "happy" || st === "dance" || bark || spin > 0) {
+      if (spin > 0) O.flip = (Math.floor(spin * 14) & 1) === 1;
+      return TB.friendSpr(who, "wag_" + (Math.floor(t * 7) % 2));
+    }
+    if (st === "sit" || st === "scared") return TB.friendSpr(who, "sit_0");
+    if (moving || st === "run") {
+      var f = Math.floor(t * (st === "run" ? 10 : 7)) % 2;
+      // sideways, and walking away up the screen too (there is no picture from behind: it keeps the side it
+      // last showed, as in the valley). Only coming toward the viewer is the front trot.
+      if (base !== "down" && TB.has(TB.friendSpr(who, "walkside_0"))) { O.flip = !!d.faceL; return TB.friendSpr(who, "walkside_" + f); }
+      key = TB.friendSpr(who, "walk_" + f);
+      if (TB.has(key)) return key;
+    }
+    return TB.friendSpr(who, "sit_" + (Math.floor(t * 1.1) % 2));
+  }
+
+  // a cat has walk, sit and sleep frames and no others. It walks for any kind of movement, facing the way
+  // it last went sideways (d.faceL: straight up or down keeps the last flip), and sits for everything else.
+  function catFrame(d, st, t, moving) {
+    var who = d.friend, key;
+    O.flip = false;
+    if (st === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(t * 0.7) % 2));
+    if (moving || st === "run") {
+      key = TB.friendSpr(who, "walk_" + (Math.floor(t * (st === "run" ? 13 : 8)) % 4));
+      if (TB.has(key)) { O.flip = !!d.faceL; return key; }
+    }
+    if (st === "happy" || st === "dance") return TB.friendSpr(who, "sit_" + (Math.floor(t * 3) % 2));
+    return TB.friendSpr(who, "sit_" + (Math.floor(t * 1.3) % 5 === 0 ? 1 : 0));
+  }
+
+  // THE frame helper. Everything that draws somebody from the pack asks here, so that tibbies, pups,
+  // friend dogs and cats all come out right everywhere: the world, the start card, level-up cards, the end card.
+  //   dogFrame(d)           the live frame in the world, from d.state, d.moving, d.dir, d.barkT, d.spin and d.t
+  //   dogFrame(d, pose, t)  a still for a card, whatever d happens to be doing: pose is "sit", "sleep", "happy",
+  //                         "dance" or "portrait"; t is the clock to animate by (d.t if left out)
+  // It sets O.flip and returns the sprite key; the caller sets O.img = d.img before drawing (a tibbie's
+  // recoloured sheet, null for friends and cats). "portrait" gives a friend's or a cat's 32x32 face, and null
+  // for a tibbie, whose face TB.drawPortrait puts together from its coat (see facePortrait).
+  function dogFrame(d, pose, t) {
+    var live = !pose, st = pose || d.state, moving = live && d.moving, bark = live && d.barkT > 0, spin = live ? d.spin : 0, key;
+    var base = d.dir === "left" || d.dir === "right" ? "side" : d.dir;
+    if (t === undefined) t = d.t;
+    O.flip = false;
+    if (pose === "portrait") { key = d.friend ? TB.friendSpr(d.friend, "portrait") : null; return key && TB.has(key) ? key : null; }
+    if (d.friend) { if (d.dir === "left") d.faceL = true; else if (d.dir === "right") d.faceL = false; }
+    if (d.cat) return catFrame(d, st, t, moving);
+    if (d.friend) return friendFrame(d, base, st, t, moving, bark, spin);
+    if (live) O.flip = d.dir === "left";
+    if (d.pup && TB.has("tibbie/pup_down_idle")) return pupFrame(base, st, t, moving, bark, spin);
+    if (spin > 0) { var q = Math.floor(spin * 22) % 4; O.flip = q === 3; return "tibbie/" + SPIN[q] + "_idle"; }
     if (st === "sit") { O.flip = false; return "tibbie/sit_down"; }
     if (st === "sleep") { O.flip = false; return "tibbie/sleep_0"; }
     if (st === "dance") { O.flip = false; key = danceKey(t); if (TB.has(key)) return key; st = "happy"; }
     if (st === "happy") { O.flip = false; key = "tibbie/happy_" + (Math.floor(t * 6) % 2); return TB.has(key) ? key : "tibbie/sit_down"; }
     if (st === "scared") { O.flip = false; return TB.has("tibbie/scared") ? "tibbie/scared" : "tibbie/sit_down"; }
-    if (d.barkT > 0) { key = "tibbie/bark_" + base; if (TB.has(key)) return key; }
+    if (bark) { key = "tibbie/bark_" + base; if (TB.has(key)) return key; }
     if (st === "run") {
       if (base === "side") { key = "tibbie/run_side_" + (Math.floor(t * 14) % 4); if (TB.has(key)) return key; }
       return "tibbie/" + base + "_walk_" + (Math.floor(t * 14) % 4);
     }
-    if (d.moving) return "tibbie/" + base + "_walk_" + (Math.floor(t * 10) % 4);
+    if (moving) return "tibbie/" + base + "_walk_" + (Math.floor(t * 10) % 4);
     return "tibbie/" + base + "_idle";
   }
 
@@ -1170,25 +1440,48 @@
     trailPush(pl.x, pl.y);
   }
 
+  // Each companion has a place on the trail, so far behind the player. The place is measured from where the
+  // player is now, not from the last point laid (frac: how far the player has come since), so it glides
+  // along the line and does not move in steps: a companion who has caught up keeps walking with it, and
+  // never stops for a frame. That matters most for the friends and the cats, whose standing-still picture
+  // is a sit. walkT keeps the walk going for a moment after the last step, and the facing is taken from a
+  // smoothed heading with a margin either side of the diagonal, so neither flickers.
   function updateComps(dt) {
     var cs = R.comps, pl = R.pl, sp = R.s.speed;
+    var fx = pl.x - trailX[trailH], fy = pl.y - trailY[trailH], frac = Math.min(1, Math.sqrt(fx * fx + fy * fy) / 2);
     for (var i = 0; i < cs.length; i++) {
       var c = cs[i];
       c.t += dt;
       if (c.barkT > 0) c.barkT -= dt;
       if (c.spin > 0) c.spin -= dt;
-      if (c.hop > 0) c.hop -= dt;
+      if (c.hop > 0) { c.hop -= dt; if (c.hop <= 0) { c.hopD = 0; c.hopH = 0; } }
       if (c.poseT > 0) { c.poseT -= dt; if (c.poseT <= 0) c.state = ""; }
       if (c.busy) continue;
-      var k = (trailH - (i + 1) * 8 + TN * 2) % TN;
-      var dx = trailX[k] - c.x, dy = trailY[k] - c.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 150) { c.x = trailX[k]; c.y = trailY[k]; c.moving = false; continue; }
-      if (d > 2.5 && (pl.moving || d > 9)) {
-        var step = Math.min(d, sp * (d > 24 ? 1.8 : 1.02) * dt);
-        c.x += (dx / d) * step; c.y += (dy / d) * step;
-        c.moving = true;
-        if (c.barkT <= 0) { if (Math.abs(dx) >= Math.abs(dy) * 0.9) c.dir = dx < 0 ? "left" : "right"; else c.dir = dy < 0 ? "up" : "down"; }
-      } else c.moving = false;
+      // Sam turns a few quick circles on the spot now and then, and carries on. It is simply what Sam does.
+      if (c.spins) {
+        if (c.spin > 0) { c.moving = false; continue; }
+        c.spinIn -= dt;
+        if (c.spinIn <= 0 && !c.state) { c.spinIn = rr(9, 18); c.spin = 0.7; c.spinFps = 17; c.moving = false; continue; }
+      }
+      var k = (trailH - (c.lag || (i + 1) * 8) + TN * 2) % TN, k1 = (k + 1) % TN;
+      var tx = trailX[k] + (trailX[k1] - trailX[k]) * frac, ty = trailY[k] + (trailY[k1] - trailY[k]) * frac;
+      var dx = tx - c.x, dy = ty - c.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 150) { c.x = tx; c.y = ty; c.moving = false; c.going = false; c.walkT = 0; continue; }
+      // walking with the player: no dead zone. The player has stopped: finish the step you are on, and
+      // otherwise stay put unless you have been left well behind.
+      if (pl.moving ? d > 0.4 : c.going ? d > 1.5 : d > 9) {
+        var ux = dx / d, uy = dy / d, far = clamp((d - 8) / 24, 0, 1);
+        var step = Math.min(d, sp * (1.02 + 0.8 * far) * dt);
+        c.x += ux * step; c.y += uy * step;
+        c.going = true; c.walkT = 0.2;
+        var hk = Math.min(1, dt * 12);
+        c.hx += (ux - c.hx) * hk; c.hy += (uy - c.hy) * hk;
+        if (c.barkT <= 0) {
+          var ax = Math.abs(c.hx), ay = Math.abs(c.hy), side = c.dir === "left" || c.dir === "right";
+          if (side ? ax >= ay * 0.7 : ax >= ay * 1.15) c.dir = c.hx < 0 ? "left" : "right"; else c.dir = c.hy < 0 ? "up" : "down";
+        }
+      } else { c.going = false; if (c.walkT > 0) c.walkT -= dt; }
+      c.moving = c.walkT > 0;
     }
   }
 
@@ -1358,14 +1651,14 @@
   };
 
   POW.whirl = {
-    desc: "A spin of the tail plume. A light shoo, but everything near this tibbie goes flying.",
+    desc: "A sweep of the tail plume. A light shoo, but everything near this tibbie goes flying.",
     best: "Good for making room.",
     cd: function (l) { return 2.7 - 0.2 * l; },
     fire: function (p) {
       var o = p.o, rad = 28 + 4 * p.lvl;
       if (o.busy || !nearest(o.x, o.y, rad + 8)) return false;
       burst(o.x, o.y, rad, (7 + 3 * p.lvl) * p.mult, 270);
-      o.spin = 0.4; p.rad = rad; p.show = 0.4;
+      o.hop = 0.25; o.barkT = 0.3; p.rad = rad; p.show = 0.4; // a flourish and a hop: only Sam turns circles
       return true;
     },
     tick: function (p, dt) { if (p.show > 0) p.show -= dt; },
@@ -1514,7 +1807,7 @@
       if (p.mult > 1) k -= 0.08;
       p.rad = rad;
       var n = queryCircle(o.x, o.y, rad);
-      for (var i = 0; i < n; i++) { var e = Q[i]; e.lull = 0.3; e.lullK = e.k.boss ? 1 - (1 - k) * 0.4 : k; }
+      for (var i = 0; i < n; i++) { var e = Q[i]; lullTo(e, e.k.boss ? 1 - (1 - k) * 0.4 : k); }
       p.note = (p.note || 0) - dt;
       if (p.note <= 0 && n) { p.note = 0.7; addFx(FX_SPR, o.x + rr(-rad, rad) * 0.6, o.y - 8 + rr(-rad, rad) * 0.4, 0.9, 0, 0, -12, "delve/howl_note_" + ((R.tick >> 4) & 1)); }
     },
@@ -1522,6 +1815,335 @@
       var o = p.o;
       if (o.hidden) return;
       dots(ctx, o.x - cx, o.y - 3 - cy, p.rad || 40, 0.82, 22, R.time * 0.5, "rgba(154,208,242,0.55)");
+    },
+  };
+
+  // ---- the friends' moves
+  POW.f_guard = {
+    desc: "One bark from the gate dog, low and enormous. Every Jitter near him is thrown right back and stands there stunned. Wider each level.",
+    best: "Good for when you are surrounded.",
+    cd: function (l) { return 5.4 - 0.35 * l; },
+    fire: function (p) {
+      var o = p.o, rad = 52 + 8 * p.lvl, i;
+      if (o.busy || !nearest(o.x, o.y, rad * 0.8)) return false;
+      burst(o.x, o.y, rad, (12 + 5 * p.lvl) * p.mult, 320);
+      var n = queryCircle(o.x, o.y, rad + 30), dur = 0.9 + 0.1 * p.lvl;
+      for (i = 0; i < n; i++) { var e = Q[i]; if (!e.dead) { var d = e.k.boss ? dur * 0.3 : dur; if (e.stun < d) e.stun = d; } }
+      addFx(FX_RING, o.x, o.y - 4, 0.42, 0, rad, 1);
+      addFx(FX_CIRC, o.x, o.y - 6, 0.5, 0, rad * 0.6, 0, "#f2c040");
+      o.barkT = 0.35; o.hop = 0.3;
+      R.shake = Math.max(R.shake || 0, 2.5);
+      sfx("bark", o.voice, 0.6);
+      return true;
+    },
+  };
+
+  POW.f_wall = {
+    desc: "He is a wall that walks behind you. Any Jitter that comes up against him is sent back the way it came. Wider each level.",
+    best: "Good for keeping your back covered.",
+    tick: function (p, dt) {
+      var o = p.o, rad = 24 + 3 * p.lvl, dmg = (6 + 3 * p.lvl) * p.mult, now = R.time;
+      p.rad = rad;
+      if (o.busy || o.hidden) return;
+      var n = queryCircle(o.x, o.y - 4, rad), any = false;
+      for (var i = 0; i < n; i++) {
+        var e = Q[i];
+        if (now < e.it[p.pid]) continue;
+        e.it[p.pid] = now + 0.55;
+        var dx = e.x - o.x, dy = e.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        hit(e, dmg, dx / d, dy / d, 240);
+        any = true;
+      }
+      if (any && !(p.show > 0)) { p.show = 0.3; addFx(FX_CIRC, o.x, o.y - 6, 0.3, 0, rad, 0, "#e9d9b0"); }
+      if (p.show > 0) p.show -= dt;
+    },
+    ground: function (p, ctx, cx, cy) {
+      var o = p.o;
+      if (o.hidden) return;
+      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad || 27, 0.8, 16, -R.time * 0.3, "rgba(233,217,176,0.5)");
+    },
+  };
+
+  POW.f_mane = {
+    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo everything they pass through. More tufts, flying further, each level.",
+    best: "Good for all directions at once.",
+    cd: function (l) { return 3.4 - 0.2 * l; },
+    init: function (p) { p.tufts = []; },
+    fire: function (p) {
+      var o = p.o, n = 6 + 2 * Math.min(p.lvl, 5), reach = 54 + 9 * p.lvl;
+      if (o.busy || !nearest(o.x, o.y, reach)) return false;
+      p.ang += 0.4;
+      for (var i = 0; i < n; i++) { var a = p.ang + i * TAU / n; p.tufts.push({ x: o.x, y: o.y - 5, ux: Math.cos(a), uy: Math.sin(a) * 0.82, left: reach, n: 0 }); }
+      o.spin = 0.35; o.hop = 0.2;
+      sfx("bark", o.voice, 0.3);
+      return true;
+    },
+    tick: function (p, dt) {
+      var ts = p.tufts, dmg = (8 + 3.5 * p.lvl) * p.mult, now = R.time, step = 120 * dt;
+      for (var i = ts.length - 1; i >= 0; i--) {
+        var t = ts[i];
+        t.x += t.ux * step; t.y += t.uy * step; t.left -= step;
+        var m = queryCircle(t.x, t.y + 4, 7);
+        for (var j = 0; j < m; j++) {
+          var e = Q[j];
+          if (now < e.it[p.pid]) continue;
+          e.it[p.pid] = now + 0.5;
+          hit(e, dmg, t.ux, t.uy, 120);
+        }
+        if (t.left <= 0) { ts[i] = ts[ts.length - 1]; ts.length--; }
+      }
+    },
+    draw: function (p, ctx, cx, cy) {
+      var ts = p.tufts;
+      O.flip = false; O.img = null;
+      for (var i = 0; i < ts.length; i++) {
+        var t = ts[i];
+        O.alpha = t.left < 16 ? Math.max(0.2, t.left / 16) : null;
+        TB.spr(ctx, "delve/snow_puff_" + ((i + (R.tick >> 3)) & 1 && TB.has("delve/snow_puff_1") ? 1 : 0), t.x - cx, t.y - cy + 7, O);
+      }
+      O.alpha = null;
+    },
+  };
+
+  // Hana's move: straight up, and down on the same spot. What it does to the Jitters happens as she lands.
+  POW.f_pounce = {
+    desc: "A high hop, straight up, and down on the same spot. Jitters nearby go dizzy: they stop where they are and are easier for everyone to shoo. Longer each level.",
+    best: "Good for setting up every other move.",
+    cd: function (l) { return 6.2 - 0.4 * l; },
+    fire: function (p) {
+      var o = p.o, rad = 46 + 6 * p.lvl;
+      if (o.busy || !nearest(o.x, o.y, rad * 0.85)) return false;
+      o.busy = "hop"; p.bt = 0.42; p.rad = rad;
+      leap(o, 0.42, 13); o.barkT = 0.42; o.moving = false;
+      return true;
+    },
+    tick: function (p, dt) {
+      var o = p.o, i;
+      if (o.busy !== "hop") return;
+      p.bt -= dt;
+      if (p.bt > 0) return;
+      o.busy = null; p.bt = 0;
+      var rad = p.rad, dur = 1.6 + 0.25 * p.lvl, n = queryCircle(o.x, o.y, rad);
+      for (i = 0; i < n; i++) {
+        var e = Q[i], d = e.k.boss ? dur * 0.35 : dur;
+        if (e.stun < d) e.stun = d;
+        e.dizzy = R.time + d + 1.5;
+        hit(e, 3 * p.lvl * p.mult, 0, 0, 0);
+      }
+      for (i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-9, 9), o.y + 1, 0.45 + i * 0.08, 0, rr(-22, 22), -10, "delve/snow_puff_" + (i & 1));
+      addFx(FX_CIRC, o.x, o.y - 6, 0.6, 0, rad, 0, "#f6c6d8");
+      sfx("heart", 1.6, 0.35);
+    },
+  };
+
+  // Sam's move. Sam turns on the spot, very fast, and whatever is close goes round with the turn.
+  POW.f_round = {
+    desc: "Sam turns on the spot, very fast, for about a second. Jitters close by are swept round with the turn, then sent outward, a little shooed and dizzy for a while. Wider each level.",
+    best: "Good for making room and softening a crowd.",
+    cd: function (l) { return 6.4 - 0.4 * l; },
+    fire: function (p) {
+      var o = p.o, rad = 40 + 5 * p.lvl;
+      if (o.busy || !nearest(o.x, o.y, rad * 0.8)) return false;
+      o.busy = "round"; p.bt = 1; p.rad = rad;
+      o.spin = 1; o.spinFps = 22; o.spinIn = Math.max(o.spinIn || 0, 2.5); o.moving = false; o.state = ""; o.poseT = 0;
+      addFx(FX_CIRC, o.x, o.y - 6, 0.5, 0, rad, 0, "#f0d8a0");
+      return true;
+    },
+    tick: function (p, dt) {
+      var o = p.o, i, n, e, dx, dy, d;
+      if (o.busy !== "round") return;
+      p.bt -= dt;
+      if (p.bt > 0) {
+        // swept round: whatever is close turns about Sam, and can think of nothing else meanwhile
+        n = queryCircle(o.x, o.y, p.rad);
+        for (i = 0; i < n; i++) {
+          e = Q[i];
+          if (e.k.boss) continue;
+          dx = e.x - o.x; dy = e.y - o.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+          var v = Math.min(150, 40 + d * 3.2) * Math.min(1, e.k.kb || 0), pull = d > p.rad * 0.6 ? 0.35 : 0;
+          e.vx = (-dy / d - (dx / d) * pull) * v; e.vy = (dx / d - (dy / d) * pull) * v;
+          if (e.stun < 0.12) e.stun = 0.12;
+        }
+        return;
+      }
+      // and out they go
+      o.busy = null; p.bt = 0;
+      burst(o.x, o.y, p.rad, (10 + 4.5 * p.lvl) * p.mult, 230);
+      n = queryCircle(o.x, o.y, p.rad + 4);
+      var until = R.time + 2 + 0.3 * p.lvl;
+      for (i = 0; i < n; i++) if (Q[i].dizzy < until) Q[i].dizzy = until;
+      addFx(FX_CIRC, o.x, o.y - 6, 0.45, 0, p.rad + 10, 0, "#f0d8a0");
+      barkSfx(o, 0.3);
+    },
+    ground: function (p, ctx, cx, cy) {
+      var o = p.o;
+      if (o.busy !== "round" || o.hidden) return;
+      var k = clamp(1 - p.bt, 0, 1);
+      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad * (0.6 + 0.4 * k), 0.8, 14, R.time * 7, "rgba(240,216,160,0.6)");
+      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad * 0.4, 0.8, 8, R.time * 9 + 1, "rgba(240,216,160,0.4)");
+    },
+  };
+
+  // Mochi's move shoos nothing. She comes over to see that you are all right.
+  // every(l): seconds between visits that gave half a heart. A visit that found you at full courage uses
+  // nothing up, and the next one comes after 35% of that.
+  POW.f_check = {
+    desc: "Now and then Mochi trots up to see that you are all right. If you are missing courage, half a heart comes back. If you are not, nothing is used up and the next visit comes sooner. More often each level.",
+    best: "Good for long dreams.",
+    every: function (l) { return 22 - 2.2 * l; },
+    init: function (p) { p.wait = 9; },
+    tick: function (p, dt) {
+      var o = p.o, pl = R.pl, every = POW.f_check.every(p.lvl);
+      if (o.busy === "check") {
+        // on her way over to you
+        var dx = pl.x - o.x, dy = pl.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        p.bt -= dt;
+        if (d > 13 && p.bt > 0) {
+          var step = Math.min(d - 12, R.s.speed * 1.9 * dt);
+          o.x += (dx / d) * step; o.y += (dy / d) * step; o.moving = true;
+          faceAngle(o, Math.atan2(dy, dx));
+          return;
+        }
+        o.busy = null; o.moving = false; p.bt = 0;
+        if (!R.falling && heal(1)) {
+          addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart");
+          sfx("heart", 1.3, 0.45);
+          o.hop = 0.3; pose(o, "happy", 0.8);
+          p.wait = every;
+        } else { pose(o, "sit", 0.5); p.wait = every * 0.35; }
+        return;
+      }
+      p.wait -= R.boost.bone > 0 ? dt * 2 : dt;
+      if (p.wait > 0) return;
+      if (o.busy || R.falling) { p.wait = 0.5; return; }
+      o.busy = "check"; p.bt = 1.6; o.state = ""; o.poseT = 0;
+    },
+  };
+
+  // Slow a Jitter for a moment: it also shrinks, and is easier to shoo. When two such moves reach the same
+  // Jitter in the same step, the stronger one counts, whichever order they ran in.
+  function lullTo(e, k) {
+    if (e.lullAt === R.tick && e.lullK <= k) return;
+    e.lullAt = R.tick; e.lull = 0.3; e.lullK = k;
+  }
+
+  // Kiko's move: a long, slow blink, a short rest with eyes open, and again
+  POW.f_blink = {
+    desc: "A long, slow blink at whatever is close. For as long as the blink lasts, Jitters near Kiko slow right down, shrink, and are easier for everyone to shoo. Wider, slower and longer each level.",
+    best: "Good for keeping a crowd off you.",
+    tick: function (p, dt) {
+      var o = p.o, rad = 40 + 6 * p.lvl, k = 0.42 - 0.05 * p.lvl, hold = 2.2 + 0.3 * p.lvl;
+      p.rad = rad; p.hold = hold;
+      p.ph = (p.ph || 0) + dt;
+      if (p.ph >= hold + 1.6) p.ph = 0;
+      p.on = p.ph < hold && !o.busy && !o.hidden;
+      if (!p.on) return;
+      var n = queryCircle(o.x, o.y, rad);
+      for (var i = 0; i < n; i++) { var e = Q[i]; lullTo(e, e.k.boss ? 1 - (1 - k) * 0.4 : k); e.blinkT = R.time + 0.3; }
+    },
+    ground: function (p, ctx, cx, cy) {
+      var o = p.o;
+      if (!p.on) return;
+      // the ring comes up as the eyes close and goes as they open
+      var a = clamp(Math.min(p.ph, p.hold - p.ph) / 0.35, 0.15, 1) * 0.55;
+      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad || 46, 0.82, 20, -R.time * 0.25, "rgba(214,186,240," + a.toFixed(2) + ")");
+    },
+    draw: function (p, ctx, cx, cy) {
+      var o = p.o;
+      if (!p.on) return;
+      // two closed eyes, over Kiko's head
+      var x = Math.round(o.x - cx), y = Math.round(o.y - cy) - 22;
+      ctx.fillStyle = "rgba(246,232,176,0.9)";
+      ctx.fillRect(x - 4, y, 3, 1); ctx.fillRect(x + 2, y, 3, 1);
+    },
+  };
+
+  // Leo's move, and his brother's. Each of the two pounces a Jitter near him: where he can, Sprinkles
+  // picks a different one from Leo's.
+  function nearestBut(x, y, maxR, not) {
+    var en = R.en, best = null, bd = maxR * maxR;
+    for (var i = 0; i < en.length; i++) {
+      var e = en[i];
+      if (e === not || e.dead || (e.kind === "squirrel" && e.state === 1 && !e.carry)) continue;
+      var dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  function spring(p, c, e) {
+    var dx = e.x - c.x, dy = e.y - c.y, d = Math.sqrt(dx * dx + dy * dy) || 1, T = clamp(d / 260, 0.16, 0.32);
+    c.busy = "pounce"; c.state = "run"; c.poseT = 0; c.moving = true;
+    faceAngle(c, Math.atan2(dy, dx));
+    leap(c, T, 7);
+    p.jumps.push({ c: c, sx: c.x, sy: c.y, tx: e.x, ty: e.y, ux: dx / d, uy: dy / d, t: 0, T: T });
+  }
+  POW.f_twins = {
+    desc: "Leo and Sprinkles each pounce the nearest Jitter. Two small shoos, from two places at once. Harder and more often each level.",
+    best: "Good for picking Jitters off one at a time.",
+    cd: function (l) { return 3 - 0.2 * l; },
+    init: function (p) { p.jumps = []; },
+    fire: function (p) {
+      var o = p.o, b = o.twin, reach = 60 + 6 * p.lvl;
+      var e1 = o.busy ? null : nearest(o.x, o.y, reach);
+      var e2 = !b || b.busy || b.hidden ? null : nearestBut(b.x, b.y, reach, e1) || nearest(b.x, b.y, reach);
+      if (!e1 && !e2) return false;
+      if (e1) spring(p, o, e1);
+      if (e2) spring(p, b, e2);
+      return true;
+    },
+    tick: function (p, dt) {
+      var js = p.jumps, dmg = (13 + 5.5 * p.lvl) * p.mult, rad = 16 + 2 * p.lvl;
+      for (var i = js.length - 1; i >= 0; i--) {
+        var j = js[i], c = j.c;
+        if (c.busy !== "pounce") { js.splice(i, 1); continue; } // the floor changed under him
+        j.t += dt;
+        var k = Math.min(1, j.t / j.T);
+        c.x = clamp(j.sx + (j.tx - j.sx) * k, X0, X1); c.y = clamp(j.sy + (j.ty - j.sy) * k, Y0, Y1); c.moving = true;
+        if (k < 1) continue;
+        js.splice(i, 1);
+        c.busy = null; c.state = ""; c.moving = false;
+        var n = queryCircle(c.x, c.y, rad);
+        for (var q = 0; q < n; q++) hit(Q[q], dmg, j.ux, j.uy, 150);
+        addFx(FX_SPR, c.x, c.y + 3, 0.3, 0, 0, 0, "delve/pawstrike");
+      }
+    },
+  };
+
+  // Calpurnia's move: she looks at the biggest Jitter near her, and it thinks better of moving
+  POW.f_look = {
+    desc: "Calpurnia looks at the biggest Jitter nearby. It stops where it is for a good while, much less if it is a boss, and is easier for everyone to shoo. Longer each level.",
+    best: "Good for big ones.",
+    cd: function (l) { return 7 - 0.5 * l; },
+    fire: function (p) {
+      var o = p.o, en = R.en, reach = 72 + 8 * p.lvl, r2 = reach * reach, best = null, bh = 0;
+      if (o.busy) return false;
+      for (var i = 0; i < en.length; i++) {
+        var e = en[i];
+        if (e.dead || e.spawnT > 0.2 || e.stun > 0.6) continue; // not one that is already standing still
+        var dx = e.x - o.x, dy = e.y - o.y;
+        if (dx * dx + dy * dy > r2) continue;
+        var h = e.mhp + (e.k.boss ? 1e6 : 0);
+        if (h > bh) { bh = h; best = e; }
+      }
+      if (!best) return false;
+      var dur = (2.6 + 0.4 * p.lvl) * (best.k.boss ? 0.2 : 1);
+      if (best.stun < dur) best.stun = dur;
+      if (best.dizzy < R.time + dur + 1) best.dizzy = R.time + dur + 1;
+      p.tx = best.x; p.ty = best.y - (best.k.cy || 6) - (best.k.hover || 0); p.show = 0.7;
+      addFx(FX_CIRC, best.x, best.y - 4, 0.5, 0, best.r + 9, 0, "#e8e4f0");
+      faceAngle(o, Math.atan2(best.y - o.y, best.x - o.x));
+      pose(o, "sit", 0.7);
+      sfx("heart", 0.9, 0.22);
+      return true;
+    },
+    tick: function (p, dt) { if (p.show > 0) p.show -= dt; },
+    draw: function (p, ctx, cx, cy) {
+      if (!(p.show > 0)) return;
+      // a thin dotted line from her eyes to what she is looking at
+      var o = p.o, x0 = o.x - cx, y0 = o.y - 11 - cy, x1 = p.tx - cx, y1 = p.ty - cy;
+      var n = Math.floor(Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 5);
+      ctx.fillStyle = "rgba(232,228,240," + (clamp(p.show / 0.3, 0, 1) * 0.75).toFixed(2) + ")";
+      for (var i = 1; i < n; i++) ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1);
     },
   };
 
@@ -1605,7 +2227,7 @@
       return;
     }
     R.hp -= 2; R.hits++;
-    pl.inv = 1.2; pl.hurtT = 0.35; R.redFlash = 0.25;
+    pl.inv = TUNE.safe[kindOf(R.floor)]; pl.hurtT = 0.35; R.redFlash = 0.25;
     shake(3.5);
     sfx("hurt", 1, 1);
     burst(pl.x, pl.y, 36, 0, 220);
@@ -1638,6 +2260,24 @@
     "They will say it does not hurt. Bark anyway.",
     "Nobody has ever needed a cone. I maintain this.",
   ];
+  // Festival night (theme floors 11 to 14). The script has these under francois.fireworks.
+  var FR_FIREWORKS = [
+    "Fireworks. I am not hiding. I am leading from behind you.",
+    "Somebody else's party. They have no idea how loud they are. We shall let them know.",
+  ];
+  function isFest(n) { var t = themeFloor(n); return t >= 11 && t <= 14; }
+  function frFireworks() {
+    var l = TB.game && TB.game.S ? TB.game.S("francois.fireworks", FR_FIREWORKS) : FR_FIREWORKS;
+    if (typeof l === "string") return l;
+    return TB.pick(l && l.length ? l : FR_FIREWORKS);
+  }
+  // what François says on an ordinary floor: the band's own lines where there is a band. Festival night has only
+  // two, so after its first floor he mixes them with his usual ones.
+  function frLine(n) {
+    if (isVet(n)) return TB.pick(FR_VET);
+    if (isFest(n) && (themeFloor(n) === 11 || rnd() < 0.5)) return frFireworks();
+    return TB.pick(FR_LINES);
+  }
   var FR_BOSS = {
     boss_balloon: "That one. That is the one I told you about. Loudly, now.",
     boss_vacuum: "It eats crumbs for a living. Do not let it tell you otherwise.",
@@ -1645,13 +2285,62 @@
     boss_cone: "The Cone. Chin up, mon ami. It cannot get us all.",
   };
 
+  // ---- the caves have a bottom (floor 20), and a way to start part of the way down
+  var BOTTOM = 20;
+  // Checkpoints: [start floor, the boss that opens it, level-up picks handed over before the first wave].
+  // The picks come from playing it: bots that walked down from floor 1 (a few hundred dreams, four different
+  // packs) stood on floor 6 at level 9, on floor 11 at level 14 and on floor 16 between level 17 and 18. That
+  // is 8, 13 and a little over 16 picks. A checkpoint gives 7, 12 and 16, about one fewer: the short cut should
+  // always cost a little. (Any change to quotas, to capMax or to what the Jitters are worth moves these.)
+  var CHECKPOINTS = [
+    [1, null, 0],
+    [6, "boss_balloon", 7],
+    [11, "boss_vacuum", 12],
+    [16, "boss_storm", 16],
+  ];
+  function scr(path, fallback) { return TB.game && TB.game.S ? TB.game.S(path, fallback) : fallback; }
+  function bossesQuiet() {
+    var b = TB.state.delve.bosses || {}, n = 0;
+    ["boss_balloon", "boss_vacuum", "boss_storm", "boss_cone"].forEach(function (k) { if (b[k] > 0) n++; });
+    return n;
+  }
+  function braveCount() { var b = TB.state.delve.brave || {}, n = 0; for (var k in b) if (b[k]) n++; return n; }
+  // The floors a dream may start from. Jampa waits on floor 5: until he is home there is no way past him.
+  function startFloors() {
+    var st = TB.state, b = st.delve.bosses || {}, out = [1];
+    if (!(st.pack && st.pack.jampa)) return out;
+    for (var i = 1; i < CHECKPOINTS.length; i++) { if (b[CHECKPOINTS[i][1]] > 0) out.push(CHECKPOINTS[i][0]); else break; }
+    return out;
+  }
+  function startFrom(list, want) { var f = 1; for (var i = 0; i < list.length; i++) if (list[i] <= (want || 1)) f = list[i]; return f; }
+  function startPicks(f) { for (var i = 0; i < CHECKPOINTS.length; i++) if (CHECKPOINTS[i][0] === f) return CHECKPOINTS[i][2]; return 0; }
+  function setFrom(dir) {
+    if (!R || R.phase !== "card" || ui.busy()) return;
+    var l = R.froms, i = l.indexOf(R.from), j = clamp((i < 0 ? 0 : i) + dir, 0, l.length - 1);
+    if (l[j] === R.from) return;
+    R.from = l[j];
+    TB.state.delve.from = R.from; // written to the save when the dream begins
+    sfx("move", 1, 1);
+  }
+
   function newRun(opts) {
     var st = TB.state, party = [], seen = {};
-    if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], charms: {}, banked: 0 };
+    if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], charms: {}, banked: 0, bosses: {}, brave: {}, from: 1 };
     if (!st.delve.charms) st.delve.charms = {};
+    if (!st.delve.bosses) st.delve.bosses = {};
+    if (!st.delve.brave) st.delve.brave = {};
     (opts.party || []).forEach(function (id) {
       var def = TB.game && TB.game.dogDef ? TB.game.dogDef(id) : null;
+      // a twin is not asked by himself: he comes with his brother (see joinPack) and takes no place of his own
+      if (def && def.twinOf && (opts.party || []).indexOf(def.twinOf) >= 0) return;
       if (def && !seen[id] && party.length < 3) { seen[id] = 1; party.push(def); }
+    });
+    // the small ones walk in front, then Sam, then the mastiffs (each kind in the order it was asked): the trail
+    // adds up (see joinPack), and a cat put behind two big dogs would walk off a phone's screen, and the cat's move would go too
+    var asked = party;
+    party = [];
+    [0, 1, 2].forEach(function (size) {
+      asked.forEach(function (def) { if ((!artOf(def) || def.small ? 0 : def.mid ? 1 : 2) === size) party.push(def); });
     });
     R = {
       phase: "card", onExit: opts.onExit, exited: false, committed: false, party: party,
@@ -1674,7 +2363,10 @@
       hpMult: 1, bossMult: 1, spdMult: 1, fleeDist: 220,
       cards: null, cardLock: 0, cardHeld: null, end: null, onStairs: false, hint: 0,
       gear: { toy: null, toyT: 0, wear: null, wearT: 0 }, coat: 0, khata: false, beans: 0,
+      from: 1, froms: [1], grant: 0, gearTold: false, bossesDown: [], firstCone: false,
     };
+    R.froms = startFloors();
+    R.from = startFrom(R.froms, st.delve.from);
     R.cardHeld = heldDirs();
     recalc();
     R.hp = R.maxHp;
@@ -1697,9 +2389,17 @@
 
   function joinPack(def) {
     var pl = R.pl, c = makeDog(def, pl.x - 10 - R.comps.length * 8, pl.y);
+    // how far back along the trail this one walks: a mastiff needs more room, in front of him and behind,
+    // and Sam a little more than the small ones
+    var prev = R.comps[R.comps.length - 1];
+    c.lag = (prev ? prev.lag : 0) + (c.big ? 19 : c.mid ? 12 : 8) + (c.big || !prev ? 0 : prev.big ? 7 : prev.mid && !c.mid ? 3 : 0);
     R.comps.push(c);
     if (def.id === "francois") c.power = addPower("ring", c, 2, "The Lookout's Bark");
-    else c.power = addPower(POW[def.power] ? def.power : "ring", c, 1, def.powerName || "Bark");
+    else if (!def.twinOf) c.power = addPower(POW[def.power] ? def.power : "ring", c, 1, def.powerName || "Bark");
+    // Leo never comes down without his brother: a second body one step behind him on the trail, with no
+    // move of his own (the one move, Two of Them, uses them both: see POW.f_twins)
+    var bro = def.twin && TB.game && TB.game.dogDef ? TB.game.dogDef(def.twin) : null;
+    if (bro) { var b = joinPack(bro); b.twinOf = c; c.twin = b; }
     return c;
   }
 
@@ -1707,10 +2407,11 @@
 
   function startFloor(n) {
     var st = TB.state, boss = isBoss(n), S = R.sp, pl = R.pl, i;
-    R.floor = n;
+    R.floor = n; R.floorT0 = R.time || 0; R.tire = 1;
     if (n > (st.delve.best || 0)) { st.delve.best = n; TB.store.write(); }
     R.hpMult = hpMult(n) * (boss ? 0.55 : 1); // a boss's hangers-on are flimsier
-    R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (n - 1));
+    // speed climbs over floors 1 to 5, holds from there to the bottom, and climbs again in the dream that comes round
+    R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (Math.min(n, 5) - 1 + Math.max(0, n - 20)));
     R.bossMult = hpMult(n) / hpMult(themeFloor(n));
     buildPool(n);
     resolveArt();
@@ -1726,7 +2427,7 @@
     trailReset(pl.x, pl.y);
     for (i = 0; i < R.comps.length; i++) {
       var c = R.comps[i];
-      c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - (i + 1) * 13; c.y = pl.y; c.dir = "right";
+      c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - (c.lag || (i + 1) * 8) * 1.6; c.y = pl.y; c.dir = "right";
     }
     for (i = 0; i < R.powers.length; i++) { var p = R.powers[i]; p.wave = 0; p.bt = 0; p.show = 0; }
     S.t = 0; S.next = 0.3;
@@ -1742,8 +2443,26 @@
       S.waveSize = Math.round(TUNE.waveA + TUNE.waveB * n);
     }
     snapCam();
+    // the first few dreams with a piece of gear say that it looks after itself
+    if (!R.gearTold && R.gear && TB.data && TB.data.gear) { // on the floor the dream starts from, whichever that is
+      R.gearTold = true;
+      var seenG = st.delve.seen || (st.delve.seen = {});
+      [R.gear.toy, R.gear.wear].forEach(function (gid) {
+        if (!gid || (seenG["gear_" + gid] || 0) >= 3) return;
+        seenG["gear_" + gid] = (seenG["gear_" + gid] || 0) + 1;
+        var gd = TB.data.gear[gid], tier = gid === R.gear.toy ? R.gear.toyT : R.gear.wearT;
+        TB.toast(TB.game.gearName(gid) + (gd.slot === "toy" ? ", carried. " : ", worn. ") + "Nothing to press: " + gd.tiers[tier - 1].charAt(0).toLowerCase() + gd.tiers[tier - 1].slice(1), gd.icon, 6);
+      });
+    }
     var t = themeFloor(n);
-    R.banner = { title: "Floor " + n, sub: boss ? KINDS[bossKind(n)].name : t === 16 ? "The Waiting Room" : n === 21 ? "The dream comes round again" : "Shoo " + R.quota + " Jitters" + (n <= 2 ? " to open the stairs" : ""), t: 0 };
+    // the banner: how far down this is, the name of a new band of the caves, and what there is to do
+    var usual = "Shoo " + R.quota + " Jitters" + (n <= 2 ? " to open the stairs" : "");
+    var band = t === 11 ? "Festival night" : t === 16 ? "The Waiting Room" : "";
+    R.banner = {
+      title: n > BOTTOM ? "Floor " + n : n === BOTTOM ? "Floor " + n + ", the bottom" : "Floor " + n + " of " + BOTTOM,
+      sub: boss ? KINDS[bossKind(n)].name : n > BOTTOM && t === 1 ? "The dream comes round again" : band ? band + ". " + usual : usual,
+      t: 0,
+    };
     R.quip = null;
     quipFor(n);
     music(boss ? "boss" : "cave");
@@ -1757,13 +2476,16 @@
     if (!cs.length) return;
     var fr = null, i;
     for (i = 0; i < cs.length; i++) if (cs[i].id === "francois") fr = cs[i];
-    if (fr && (boss || themeFloor(n) === 16 || rnd() < 0.3)) {
-      R.quip = { who: fr.name, text: boss ? FR_BOSS[bossKind(n)] : isVet(n) ? TB.pick(FR_VET) : TB.pick(FR_LINES), t: 0 };
+    if (fr && (boss || themeFloor(n) === 16 || themeFloor(n) === 11 || rnd() < 0.3)) {
+      R.quip = { who: fr.name, text: boss ? FR_BOSS[bossKind(n)] : frLine(n), t: 0 };
       return;
     }
     if (!boss && n > 1 && rnd() > 0.45) return;
     var c = TB.pick(cs), lines = c.def.lines && c.def.lines.cave;
-    if (c === fr) R.quip = { who: fr.name, text: isVet(n) ? TB.pick(FR_VET) : TB.pick(FR_LINES), t: 0 };
+    // a friend's lines are in the script (friends.<id>.cave). A cat's are told, not spoken, under the cat's name.
+    if (!lines && c.def.friend && TB.game && TB.game.S) lines = TB.game.S("friends." + c.id + ".cave", null);
+    if (typeof lines === "string") lines = [lines];
+    if (c === fr) R.quip = { who: fr.name, text: frLine(n), t: 0 };
     else if (lines && lines.length) R.quip = { who: c.name, text: TB.pick(lines), t: 0 };
   }
 
@@ -1789,7 +2511,8 @@
       var e = en[i];
       if (e.dead) continue;
       e.dead = true;
-      addFx(FX_POP, e.x, e.y - e.z - (e.k.hover || 0), 0.3 + rnd() * 0.2);
+      if (e.k.fw) fwBurst(e.x, e.y - e.z - (e.k.h >> 1), e.k.fw - 1, 0.45 + rnd() * 0.25);
+      else addFx(FX_POP, e.x, e.y - e.z - (e.k.hover || 0), 0.3 + rnd() * 0.2);
       if (!e.k.boss) dropPick(0, e.x, e.y, e.xp);
       if (e.carry) dropPick(1, e.x, e.y, e.carry);
     }
@@ -1806,6 +2529,9 @@
     R.chest = { dk: 4, x: tmpX, y: tmpY, open: false, t: 0 };
     R.banner = { title: isBoss(R.floor) ? "Shooed!" : "All quiet", sub: t === 20 ? "Somebody left a jar out." : "The stairs are open.", t: 0, small: true };
     pl.inv = Math.max(pl.inv, 1);
+    // a breath on the quiet floor: from floor 6 down a little courage comes back with it
+    var rest = TUNE.rest[kindOf(R.floor)];
+    if (rest && heal(rest)) { addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); sfx("heart", 1, 0.8); }
     if (isBoss(R.floor)) music("cave");
   }
 
@@ -1818,7 +2544,32 @@
     shake(6);
     sfx("boss", 1.4, 1);
     var x = e.x, y = e.y, kind = e.kind;
+    // An old dream is quiet, and stays quiet: this is kept at once, whatever becomes of the rest of the run.
+    var D = st.delve, tally = D.bosses || (D.bosses = {}), first = !(tally[kind] > 0);
+    tally[kind] = (tally[kind] || 0) + 1;
+    R.bossesDown.push(kind);
+    if (kind === "boss_cone") {
+      // a brave sticker for everybody who was there
+      var brave = D.brave || (D.brave = {});
+      brave.you = 1;
+      for (i = 0; i < R.comps.length; i++) if (R.comps[i].id) brave[R.comps[i].id] = 1;
+      if (first) R.firstCone = true;
+    }
+    TB.store.write();
     clearFloor();
+    if (first && R.banner) {
+      // the first time each one goes, the banner counts them off
+      var quiet = bossesQuiet(), jarLine = R.banner.sub;
+      var COUNT = ["One old dream quiet. Three to go.", "Two quiet. Two to go.", "Three quiet. One to go.", jarLine];
+      var told = scr("story.boss_quiet." + (quiet - 1), COUNT[quiet - 1]);
+      // the jar is the only way on from the bottom, so The Cone's line must go on pointing at it
+      R.banner.sub = kind === "boss_cone" && quiet < 4 ? jarLine : typeof told === "string" && told ? told : jarLine;
+      R.banner.small = false;
+      // and the way down is shorter from now on (once Jampa is home: see startFloors)
+      for (i = 1; i < CHECKPOINTS.length; i++) {
+        if (CHECKPOINTS[i][1] === kind) TB.toast((st.pack && st.pack.jampa ? "Next time, the dream can start from floor " : "Once Jampa is home, the dream can start from floor ") + CHECKPOINTS[i][0] + ".", "ui/i_paw", 5);
+      }
+    }
     for (i = 0; i < R.comps.length; i++) { R.comps[i].hop = 0.35; if (!R.comps[i].busy) pose(R.comps[i], "happy", 1.2); }
     // somebody has been sitting down here with the bad dreams
     if (kind === "boss_balloon" && !R.rescued && !st.pack.jampa && TB.game && TB.game.dogDef) {
@@ -1910,7 +2661,17 @@
     j.open = true;
     sfx("chest", 1.2, 1);
     for (var i = 0; i < R.comps.length; i++) if (!R.comps[i].busy) pose(R.comps[i], R.comps[i].id === "francois" ? "dance" : "happy", 60);
-    TB.say(["You were very brave. You get a treat."], {
+    // The first jar is the bottom of the caves: a word about the room, and the only way on is home.
+    var treatLine = "You were very brave. You get a treat.";
+    var bottom = R.firstCone || !((st.delve.treats || 0) + R.treats), lines = [treatLine];
+    if (bottom) {
+      var told = scr("story.bottom", null);
+      if (typeof told === "string") told = [told];
+      if (!Array.isArray(told) || !told.length) told = ["The Waiting Room is empty. It is only a room."];
+      // the script may hold the whole speech or only what follows the treat
+      lines = told.join(" ").indexOf("treat") >= 0 ? told.slice() : lines.concat(told);
+    }
+    TB.say(lines, {
       onDone: function () {
         if (!R) return;
         // first treat: sunglasses; second: headphones. Never a pair the dog already has.
@@ -1922,13 +2683,9 @@
         R.biscuits += 60; R.biscPulse = 0.5;
         addText("+60", R.pl.x, R.pl.y - 22, TB.COL.gold);
         sfx("levelup", 1, 1);
-        calmMenu({
-          title: "The Waiting Room is empty.", width: 196, noCancel: true,
-          items: [
-            { label: "Wake up", desc: "Home, with the treat and everything else.", onPick: function () { endRun("triumph"); } },
-            { label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, tougher. The treat is yours either way.", onPick: goDeeper },
-          ],
-        }, 0.35);
+        var rows = [{ label: "Wake up", desc: "Home, with the treat and everything else.", onPick: function () { endRun("triumph"); } }];
+        if (!bottom) rows.push({ label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, tougher. The treat is yours either way.", onPick: goDeeper });
+        calmMenu({ title: "The Waiting Room is empty.", width: 196, noCancel: true, items: rows }, 0.35);
       },
     });
   }
@@ -1978,7 +2735,7 @@
     calmMenu({
       title: "Paused", width: 190,
       items: [
-        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? "The way down is open." : left + (R.boss ? "" : " Then the stairs open.")) },
+        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? (R.jar ? "Somebody left a jar out." : "The way down is open.") : left + (R.boss ? "" : " Then the stairs open.")) },
         { label: "The pack's moves", keep: true, desc: "What each move does, and how far along it is.", onPick: movesMenu },
         { label: "Good things to find", keep: true, desc: "What the cheese, the bell and the rest do.", onPick: goodMenu },
         { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(half ? "bail" : "woke"); } },
@@ -2003,7 +2760,7 @@
     if (outcome !== "faint" && outcome !== "bail") { openChest(); jampaJoins(true); }
     if (R.triumph && outcome === "woke") outcome = "triumph";
     var got = R.biscuits, kept = outcome === "faint" || outcome === "bail" ? Math.ceil(got / 2) : got;
-    R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), charms: R.charmsGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed };
+    R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), charms: R.charmsGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed, from: R.from, bosses: R.bossesDown.slice(), firstCone: !!R.firstCone };
     R.phase = "end"; R.cardT = 0; R.cards = null;
     ui.toasts.length = 0; // the card says it all
     if (!R.committed) {
@@ -2024,7 +2781,7 @@
     if (!R || R.exited) return;
     R.exited = true;
     var e = R.end, cb = R.onExit;
-    var result = e ? { floor: e.floor, biscuits: e.kept, rescued: e.rescued || null, items: e.items, outcome: e.outcome, charms: e.charms } : null;
+    var result = e ? { floor: e.floor, biscuits: e.kept, rescued: e.rescued || null, items: e.items, outcome: e.outcome, charms: e.charms, from: e.from, bosses: e.bosses, firstCone: !!e.firstCone } : null;
     if (cb) cb(result);
   }
 
@@ -2204,10 +2961,15 @@
   function step(dt) {
     var pl = R.pl, i;
     R.time += dt; R.tick++;
+    if (R.floor > 5) {
+      var over = R.cleared ? 0 : R.time - R.floorT0 - (isBoss(R.floor) ? TUNE.tireBoss : TUNE.tireAt);
+      R.tire = over > 0 ? Math.min(TUNE.tireMax, 1 + over * TUNE.tireK) : 1;
+    }
     if (R.falling > 0) {
       R.falling -= dt;
       pl.t += dt;
       updateFx(dt);
+      updateSee(dt); // nothing is close any more: the pack comes back solid
       if (R.falling <= 0) { R.falling = 0; endRun("faint"); }
       return;
     }
@@ -2225,6 +2987,7 @@
     buildGrid();
     separate();
     if (!R.cleared) touchPlayer();
+    updateSee(dt); // how crowded it is round the player: the pack goes thin so the player shows (the grid is fresh here)
     updatePowers(dt);
     updateHazards(dt);
     updateShots(dt);
@@ -2334,10 +3097,13 @@
     if (e.kind === "cracker" && e.state === 1) white = white || ((e.st * (e.st < 0.5 ? 16 : 8)) | 0) % 2 === 0;
     if (e.state === 1 && (e.kind === "doorbell" || e.kind === "clipper")) sx += (R.tick & 2) ? 1 : -1;
     if (e.kind === "boss_vacuum" && e.state === 0 && e.st < 0.45) sx += (R.tick & 2) ? 1 : -1;
+    if (k.fw && e.state === 1 && e.spawnT <= 0) sx += (R.tick & 2) ? 1 : -1; // a rocket fizzing, a fountain about to throw (see drawFwTells)
+    var fly = k.fw === 2 && e.state === 2 && k.sheet === "delve2" && has2("rocket_fly0_0"); // the rocket has eight pictures of itself in flight
     var img = white ? whiteOf(k) : null;
     var sc = e.scale, flip = e.kind === "hairdryer" ? R.pl.x < e.x : e.face < 0;
     if (e.lull > 0 && !k.boss) sc *= 0.76;
-    if (sc !== 1 && !(e.small && e.kind === "pill" && k.h0 !== k.f0)) sprS(ctx, key, sx, sy - lift, sc, flip, img, alpha);
+    if (fly) { O.flip = false; O.img = img; O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, FW_FLY[e.a & 7][f1 ? 1 : 0], sx, sy - lift - 8, O); }
+    else if (sc !== 1 && !(e.small && e.kind === "pill" && k.h0 !== k.f0)) sprS(ctx, key, sx, sy - lift, sc, flip, img, alpha);
     else { O.flip = flip; O.img = img; O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, key, sx, sy - lift, O); }
     plain();
     if (e.carry) TB.spr(ctx, "delve/pick_biscuit", sx, sy - lift - k.h + 4, O);
@@ -2347,17 +3113,149 @@
     }
   }
 
+  // ---------------------------------------------------------------- seeing where you are
+  // Three things keep the player easy to find in a crowd, and all the numbers for them are here:
+  //   1. the pack goes thin: while Jitters are close to the player, a companion standing near or over the player
+  //      fades toward SEE.alpha. Each keeps an eased amount of its own (c.see, 0 solid .. 1 thinnest), worked out
+  //      once a step in updateSee and turned into an alpha in drawDog. Shadows and the moves' effects stay solid.
+  //   2. the player is drawn after everybody else who stands up (drawWorld), inside a thin pale rim (rimOf).
+  //   3. a small pool of pale light with three slow arcs lies under the player's feet (drawYou). Every other
+  //      ring in the caves is dotted and gold, amber or a companion's colour; this one is solid arcs, flat and cool.
+  var SEE = {
+    far: 60, near: 34,       // a Jitter's edge this many px from the player: the fade begins at far, is whole at near
+    compIn: 30, compOut: 52, // a companion this close to the player fades fully (compIn), or not at all (compOut)
+    big: 10,                 // a mastiff counts as this much nearer than his feet are: there is more of him
+    alpha: 0.45,             // how thin a companion gets
+    rateIn: 6, rateOut: 2.5, // per second: thin in about 0.17 s, solid again 0.4 s after it is calm
+    propAlpha: 0.4,          // a crystal or a plant standing in front of the player goes this thin
+  };
+  var YOU = {
+    rx: 13, ry: 6,           // the ring, a flat ellipse on the ground
+    turn: 0.7,               // radians a second: once round in nine seconds
+    arcs: 3, seg: 14, step: 0.085, // three arcs of fourteen 1px steps, 0.085 rad apart
+    arc: "rgba(190,232,255,0.86)", glow: "rgba(190,232,255,0.17)", glow2: "rgba(190,232,255,0.09)",
+    rim: "#fff4dc",          // the outline round the player's sprite
+    // The Waiting Room's floor is pale green, and pale on pale is not seen. Down there the rim is the dark plum
+    // every sprite is outlined in (TB.COL.plum: the player's outline is twice as thick as anybody's), and the
+    // ring and its pool are a deep blue: a shade on the floor where the caves have a light.
+    vArc: "rgba(36,62,150,0.92)", vGlow: "rgba(36,62,150,0.24)", vGlow2: "rgba(36,62,150,0.12)",
+    vRim: "#2b1d2a",
+  };
+
+  // how crowded it is round the player (R.crowd, 0..1), and from that how thin each companion should be
+  function updateSee(dt) {
+    var pl = R.pl, cs = R.comps, crowd = 0, i, d, dx, dy;
+    if (!R.cleared && !(R.falling > 0)) {
+      var best = SEE.far, n = queryCircle(pl.x, pl.y, SEE.far), sh = R.shots;
+      for (i = 0; i < n; i++) {
+        var e = Q[i];
+        dx = e.x - pl.x; dy = e.y - pl.y;
+        d = Math.sqrt(dx * dx + dy * dy) - e.r;
+        if (d < best) best = d;
+      }
+      // things in the air are to be dodged too
+      for (i = 0; i < sh.length; i++) {
+        dx = sh[i].x - pl.x; dy = sh[i].y - pl.y;
+        if (dx > -best && dx < best && dy > -best && dy < best) { d = Math.sqrt(dx * dx + dy * dy); if (d < best) best = d; }
+      }
+      crowd = clamp((SEE.far - best) / (SEE.far - SEE.near), 0, 1);
+    }
+    R.crowd = crowd;
+    var party = R.cleared && isBoss(R.floor); // a big one has just been shooed: everybody is plain to see at once
+    for (i = 0; i < cs.length; i++) {
+      var c = cs[i], s = c.see || 0, want = 0;
+      if (crowd > 0 && !c.hidden) {
+        dx = c.x - pl.x; dy = c.y - pl.y;
+        d = Math.sqrt(dx * dx + dy * dy) - (c.big ? SEE.big : 0);
+        want = crowd * clamp((SEE.compOut - d) / (SEE.compOut - SEE.compIn), 0, 1);
+      }
+      if (party) s = 0;
+      else if (s < want) s = Math.min(want, s + dt * SEE.rateIn);
+      else if (s > want) s = Math.max(want, s - dt * SEE.rateOut);
+      c.see = s;
+    }
+  }
+
+  // the pale rim round the player: the pixels just outside one frame's shape, made once for each frame (and once
+  // more mirrored) and kept. It follows the shape, not the colours, so it is the same for every coat, and it is
+  // a rim only, with nothing behind the body, so the body can blink or flash white inside it.
+  // (Pale in the caves, dark in the Waiting Room: each is kept under its colour as well as its frame.)
+  var rimN = {}, rimF = {}, RIM_DX = [-1, 1, 0, 0], RIM_DY = [0, 0, -1, 1];
+  function rimOf(key, flip) {
+    var col = isVet(R.floor) ? YOU.vRim : YOU.rim, ck = col + key, cache = flip ? rimF : rimN, c = cache[ck];
+    if (c !== undefined) return c;
+    c = null;
+    try {
+      var f = TB.frame(key), tint = f ? TB.tinted(key.slice(0, key.indexOf("/")), col) : null;
+      if (tint) {
+        c = document.createElement("canvas");
+        c.width = f.w + 2; c.height = f.h + 2;
+        var x = c.getContext("2d");
+        if (flip) { x.translate(f.w + 2, 0); x.scale(-1, 1); }
+        for (var i = 0; i < 4; i++) x.drawImage(tint, f.x, f.y, f.w, f.h, 1 + RIM_DX[i], 1 + RIM_DY[i], f.w, f.h);
+        x.globalCompositeOperation = "destination-out";
+        x.drawImage(tint, f.x, f.y, f.w, f.h, 1, 1, f.w, f.h);
+      }
+    } catch (err) { c = null; }
+    cache[ck] = c;
+    return c;
+  }
+  var whiteTibbie = null; // the hurt flash: the tibbie sheet, all white
+  function whiteDog() {
+    if (!whiteTibbie) { try { whiteTibbie = TB.tinted("tibbie", "#ffffff"); } catch (err) { whiteTibbie = null; } }
+    return whiteTibbie;
+  }
+
+  // the light under the player's feet, and the player's shadow in it. On the ground, under everybody.
+  function drawYou(ctx, cx, cy) {
+    var pl = R.pl;
+    if (pl.hidden) return;
+    var x = Math.round(pl.x - cx), y = Math.round(pl.y - cy) + 1, a0 = R.time * YOU.turn, lx = -999, ly = -999;
+    var vet = isVet(R.floor); // a pale floor: the ring and its pool go dark (see YOU)
+    oval(ctx, x, y, YOU.rx + 2, YOU.ry + 2, vet ? YOU.vGlow2 : YOU.glow2);
+    oval(ctx, x, y, YOU.rx - 1, YOU.ry - 1, vet ? YOU.vGlow : YOU.glow);
+    ctx.fillStyle = vet ? YOU.vArc : YOU.arc;
+    for (var i = 0; i < YOU.arcs; i++) {
+      for (var j = 0; j < YOU.seg; j++) {
+        var a = a0 + i * TAU / YOU.arcs + j * YOU.step;
+        var px = x + Math.round(Math.cos(a) * YOU.rx), py = y + Math.round(Math.sin(a) * YOU.ry);
+        if (px === lx && py === ly) continue; // the same pixel twice would be twice as bright
+        ctx.fillRect(px, py, 1, 1);
+        lx = px; ly = py;
+      }
+    }
+    plain();
+    TB.spr(ctx, "delve/shadow_s", x, y, O);
+  }
+
+  // a tall thing by the wall (a crystal, a plant) that stands in front of the player and over them: how much, 0..1.
+  // drawWorld draws such a thing after the player and thin, so the player is behind it and still plain to see.
+  function propOver(a, pl) {
+    var dy = a.y - pl.y;
+    if (dy <= 0) return 0;
+    var f = TB.frame(a.key), hw = f ? f.w / 2 : 8, h = f ? f.h : 24, dx = Math.abs(a.x - pl.x);
+    if (dy >= h + 2 || dx >= hw + 9) return 0;
+    return clamp((hw + 9 - dx) / 5, 0, 1) * clamp((h + 2 - dy) / 5, 0, 1);
+  }
+
   function drawDog(ctx, d, cx, cy) {
     if (d.hidden) return;
-    var sx = Math.round(d.x - cx), sy = Math.round(d.y - cy);
+    var sx = Math.round(d.x - cx), sy = Math.round(d.y - cy), me = d === R.pl;
     plain();
-    TB.spr(ctx, "delve/shadow_s", sx, sy + 1, O);
-    var key = dogFrame(d);
+    // (the player's own shadow is on the ground already, under everybody: see drawYou)
+    if (!me) TB.spr(ctx, d.big || d.mid ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O);
+    var key = dogFrame(d); // tibbie, pup, friend dog or cat: the one frame helper
     O.img = d.img;
-    var z = d.hop > 0 ? Math.round(Math.sin(clamp(d.hop / 0.3, 0, 1) * Math.PI) * 4) : 0;
-    if (d === R.pl) {
+    var z = d.hop > 0 ? Math.round(Math.sin(clamp(d.hop / (d.hopD || 0.3), 0, 1) * Math.PI) * (d.hopH || 4)) : 0;
+    if (me) {
+      var rim = rimOf(key, O.flip), f = rim ? TB.frame(key) : null;
+      if (f) ctx.drawImage(rim, sx - f.ax - 1, sy + 2 - z - f.ay - 1);
       if (d.inv > 0 && !R.falling && !R.cleared && ((R.tick >> 2) & 1)) O.alpha = 0.4;
-      if (d.hurtT > 0) { var w = null; try { w = TB.tinted("tibbie", "#ffffff"); } catch (e) { w = null; } if (w) { O.img = w; O.alpha = null; } }
+      if (d.hurtT > 0) { var w = whiteDog(); if (w) { O.img = w; O.alpha = null; } }
+    } else if (d.see > 0.004 && R.phase === "play") {
+      // Jitters are close and this one is in the way: thin, so the player and the Jitters show through.
+      // The shadow above stays whole, and so do the effects of the moves. Never on the cards (see updateSee too).
+      O.alpha = 1 - d.see * (1 - SEE.alpha);
     }
     TB.spr(ctx, key, sx, sy + 2 - z, O);
     plain();
@@ -2379,6 +3277,8 @@
       TB.spr(ctx, "delve/stairs_down", s.x - cx, s.y - cy, O);
       dots(ctx, s.x - cx, s.y - 7 - cy, 11 + Math.sin(R.time * 4) * 1.5, 0.8, 14, R.time, "rgba(242,192,64,0.8)");
     }
+    // where you are: over the stairs, under the warnings that follow
+    drawYou(ctx, cx, cy);
     // where the lightning will land
     for (i = 0; i < hz.length; i++) {
       var h = hz[i];
@@ -2389,6 +3289,7 @@
       ctx.fillStyle = "#fff4dc";
       ctx.fillRect(Math.round(x), Math.round(y) - 3, 1, 4); ctx.fillRect(Math.round(x), Math.round(y) + 2, 1, 1);
     }
+    drawFwTells(ctx, cx, cy);
     // boss tells
     var b = R.boss;
     if (b && !b.dead && b.spawnT <= 0) {
@@ -2467,6 +3368,11 @@
           O.alpha = null;
           oval(ctx, x, y, 10, 6, "rgba(255,255,255," + (0.6 * (1 - k)).toFixed(2) + ")");
           break;
+        case FX_FW: // a firework going up: coloured lights that open and drift. No flash.
+          if (has2("fw_burst_0")) { O.alpha = k > 0.8 ? 0.6 : null; TB.spr(ctx, FW_BURST[f.c > 2 ? 0 : f.c][Math.min(3, (k * 4) | 0)], x, y, O); }
+          else { O.alpha = 0.7; TB.spr(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y, O); }
+          O.alpha = null;
+          break;
         case FX_CIRC:
           r = f.b * (1 - (1 - k) * (1 - k));
           ctx.globalAlpha = clamp(1.2 - k, 0, 1);
@@ -2511,16 +3417,21 @@
       dl.push(e);
     }
     for (i = 0; i < R.comps.length; i++) dl.push(R.comps[i]);
-    dl.push(R.pl);
+    // (the player is not in this list: the player is drawn after it, so that nobody stands in front of them.
+    // A Jitter on top of the player is still drawn, whole, and the player over it.)
     if (R.chest) dl.push(R.chest);
     if (R.jar) dl.push(R.jar);
     if (R.jampa) dl.push(R.jampa);
     dl.sort(byY);
+    var me = R.pl, inFront = 0, over;
     for (i = 0; i < dl.length; i++) {
       var a = dl[i];
       if (a.dk === 0) drawEnemy(ctx, a, cx, cy);
       else if (a.dk === 1) drawDog(ctx, a, cx, cy);
-      else if (a.dk === 2) { plain(); TB.spr(ctx, a.key2 && ((R.tick >> 4) & 1) ? a.key2 : a.key, a.x - cx, a.y - cy, O); }
+      else if (a.dk === 2) {
+        if (propOver(a, me) > 0) { inFront++; continue; } // in front of the player: after the player, and thin
+        plain(); TB.spr(ctx, a.key2 && ((R.tick >> 4) & 1) ? a.key2 : a.key, a.x - cx, a.y - cy, O);
+      }
       else if (a.dk === 3) {
         plain();
         TB.spr(ctx, "delve/shadow_s", a.x - cx, a.y - cy + 1, O);
@@ -2540,6 +3451,19 @@
         if (!a.talking) TB.spr(ctx, "items/bubble_exclaim", a.x - cx, a.y - cy - 20 + Math.round(Math.sin(R.time * 5)), O);
       }
     }
+    // the player, after everybody: no Jitter, companion or boss is ever drawn over them
+    drawDog(ctx, me, cx, cy);
+    // and the few things by the walls that really are in front of the player, thin enough to see through
+    for (i = 0; inFront > 0 && i < dl.length; i++) {
+      var pr = dl[i];
+      if (pr.dk !== 2) continue;
+      over = propOver(pr, me);
+      if (!(over > 0)) continue;
+      inFront--;
+      plain(); O.alpha = 1 - over * (1 - SEE.propAlpha);
+      TB.spr(ctx, pr.key2 && ((R.tick >> 4) & 1) ? pr.key2 : pr.key, pr.x - cx, pr.y - cy, O);
+      plain();
+    }
     // powers and sparks on top
     for (i = 0; i < R.powers.length; i++) { var pw = R.powers[i], def = POW[pw.id]; if (def.draw) def.draw(pw, ctx, cx, cy); }
     var pl = R.pl, up = false;
@@ -2553,7 +3477,8 @@
       var s2 = sh2[i], wob = (R.tick >> 2) & 1;
       ctx.fillStyle = "rgba(28,20,32,0.3)";
       ctx.fillRect(Math.round(s2.x - cx) - 2, Math.round(s2.y - cy) + 7, 4, 1);
-      TB.spr(ctx, "delve/enemy_shot", s2.x - cx, s2.y - cy + 2 + wob, O);
+      if (s2.fw) TB.spr(ctx, FW_SPARK[(R.tick >> 3) & 1], s2.x - cx, s2.y - cy, O); // a fountain's spark: its own colour, centred where it counts
+      else TB.spr(ctx, "delve/enemy_shot", s2.x - cx, s2.y - cy + 2 + wob, O);
     }
     drawFx(ctx, cx, cy);
     var ts = R.texts;
@@ -2656,7 +3581,11 @@
     if (b && !R.cards && R.phase === "play") {
       var a = b.t < 0.25 ? b.t / 0.25 : clamp(((b.small ? 2.2 : 2.6) - b.t) / 0.5, 0, 1), yy = Math.round(view.h * 0.26);
       TB.text(ctx, b.title, cx, yy, { font: "b", align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: a });
-      if (b.sub) TB.text(ctx, b.sub, cx, yy + 14, { align: "center", color: TB.COL.gold, shadow: TB.COL.plum, alpha: a });
+      if (b.sub) {
+        // a long line (a band's name, an old dream counted off) takes a second row on a narrow screen
+        if (b.subFor !== b.sub || b.subW !== view.w) { b.subFor = b.sub; b.subW = view.w; b.subL = TB.wrap(b.sub, view.w - 12); }
+        for (var bsl = 0; bsl < b.subL.length && bsl < 2; bsl++) TB.text(ctx, b.subL[bsl], cx, yy + 14 + bsl * 10, { align: "center", color: TB.COL.gold, shadow: TB.COL.plum, alpha: a });
+      }
     }
     // somebody speaks up
     var q = R.quip;
@@ -2710,9 +3639,19 @@
 
   function begin() {
     if (R.phase !== "card") return;
+    var st = TB.state, from = startFrom(startFloors(), R.from), picks = startPicks(from);
+    R.from = from;
+    st.delve.from = from; // remembered for next time
+    TB.store.write();
     R.phase = "play";
     sfx("select", 1, 1);
-    startFloor(1);
+    if (from > R.bestBefore) R.bestBefore = from; // the floor a dream starts on is not a new best: one floor further is
+    startFloor(from);
+    if (picks > 0) {
+      // a dream that starts deeper starts a little grown: the cards come up one by one before the first wave
+      R.grant = picks;
+      TB.toast("Floor " + from + ". Choose " + picks + " courage cards first, to catch up.", "ui/i_paw", 6);
+    }
   }
   function back() {
     if (R.phase !== "card" || R.exited) return;
@@ -2725,15 +3664,60 @@
   function updateStartCard() {
     quietHeld(R.cardHeld); // an arrow still held from the walk to the cave door
     if (R.cardT < 0.3 || ui.busy()) return;
-    if (input.pressed("right") || input.pressed("down")) { R.sel = (R.sel + 1) % 3; sfx("move", 1, 1); }
-    if (input.pressed("left") || input.pressed("up")) { R.sel = (R.sel + 2) % 3; sfx("move", 1, 1); }
+    // with a floor to choose, Up and Down choose it (down is deeper) and Left and Right keep the buttons
+    var deep = R.froms.length > 1;
+    if (deep && input.pressed("down")) setFrom(1);
+    else if (deep && input.pressed("up")) setFrom(-1);
+    if (input.pressed("right") || (!deep && input.pressed("down"))) { R.sel = (R.sel + 1) % 3; sfx("move", 1, 1); }
+    if (input.pressed("left") || (!deep && input.pressed("up"))) { R.sel = (R.sel + 2) % 3; sfx("move", 1, 1); }
     if (input.pressed("confirm")) { input.consume("confirm"); if (R.sel === 0) begin(); else if (R.sel === 1) movesMenu(); else back(); }
     else if (input.pressed("cancel")) { input.consume("cancel"); back(); }
   }
 
+  // A face for a card slot (32 by 32, top-left at x,y), for d as makeDog made it: a friend's or a cat's own
+  // portrait, a tibbie's put together from its coat. Leo's brother is tucked in at the corner of Leo's.
+  function facePortrait(ctx, d, x, y) {
+    var def = d.def, key;
+    plain();
+    key = dogFrame(d, "portrait");
+    if (key) TB.spr(ctx, key, x, y, { tl: true });
+    else if (!def.friend) TB.drawPortrait(ctx, def.coat, def.markings, x, y, "happy");
+    else { key = dogFrame(d, "sit"); O.img = d.img; TB.spr(ctx, key, x + 16, y + 28, O); } // a friend whose art is still on its way
+    if (d.twin) { plain(); key = dogFrame(d.twin, "sit", R.cardT); O.img = d.twin.img; TB.spr(ctx, key, x + 29, y + 34, O); }
+    plain();
+  }
+
+  // one of the two arrows beside "Start from floor": a 20 by 20 button (the tap target is a little bigger)
+  function fromArrow(ctx, bx, by, dir, on) {
+    var down = on && ui.isPressed(bx, by, 20, 20);
+    var key = input.touch ? (dir < 0 ? "ui/i_arrow_l" : "ui/i_arrow_r") : dir < 0 ? "ui/i_arrow_u" : "ui/i_arrow_d"; // on a keyboard they are the keys to press
+    TB.box(ctx, down ? "ui/button_down" : "ui/button", bx, by, 20, 20);
+    TB.spr(ctx, key, bx + 6, by + 6 + (down ? 1 : 0), { tl: true, alpha: on ? 1 : 0.3 });
+    if (on) ui.hot(bx - 1, by - 2, 22, 24, function () { setFrom(dir); });
+  }
+  // "Brave stickers: n", right-aligned at rx, with the sticker itself where there is room for both
+  function drawStickers(ctx, rx, ty, n, room) {
+    var art = has2("sticker"), full = "Brave stickers: " + n;
+    var label = (art ? 19 : 0) + TB.measure(full) <= room ? full : art ? String(n) : "Stickers: " + n;
+    var tw = TB.text(ctx, label, rx, ty, { align: "right", color: TB.COL.goldDark });
+    if (typeof tw !== "number") tw = TB.measure(label);
+    if (art) TB.spr(ctx, "delve2/sticker", rx - tw - 19, ty - 4, { tl: true });
+  }
+
   function drawStartCard(ctx) {
-    var st = TB.state, i, members = [{ def: R.pl.def, power: "Bark", note: "you" }];
-    for (i = 0; i < R.comps.length; i++) members.push({ def: R.comps[i].def, power: R.comps[i].power ? R.comps[i].power.name : "" });
+    var st = TB.state, i, members = [{ def: R.pl.def, dog: R.pl, power: "Bark", note: "you" }];
+    for (i = 0; i < R.comps.length; i++) {
+      var mc = R.comps[i];
+      if (!mc.twinOf) members.push({ def: mc.def, dog: mc, power: mc.power ? mc.power.name : "" });
+    }
+    // Leo and his brother share a slot (see facePortrait) and a name line, as long a one as there is room for
+    for (i = 0; i < members.length; i++) {
+      var bro = members[i].dog.twin;
+      if (!bro) continue;
+      var room = view.w >= 270 ? Math.floor((Math.min(view.w - 8, 304) - 12) / members.length) - 2 : Math.min(view.w - 8, 214) - 60;
+      var both = members[i].def.name + " and " + bro.name;
+      members[i].def = { name: TB.measure(both) <= room ? both : members[i].def.name + ", " + bro.name };
+    }
     backdrop(ctx);
     var n = members.length, cols = view.w >= 270;
     var w = Math.min(view.w - 8, cols ? 304 : 214);
@@ -2747,19 +3731,33 @@
     if (GD && R.gear.wear) kit.push(R.gear.wear);
     var kitWide = w >= 250, kitH = kit.length ? (kitWide ? 18 : 18 * kit.length) : 0; // side by side, or one under the other on a phone
     var h = 22 + (cols ? 0 : 11) + bodyH + charmH + kitH + tip.length * 10 + 4 + 22 + 6;
+    // starting part of the way down (once a big dream has been quieted), and the stickers from the bottom
+    var froms = R.froms, stick = braveCount(), fromL = [], fromLab = 0, fromH = 0;
+    if (froms.length > 1) {
+      var fromPicks = startPicks(R.from), fromW = w - 18 - 74;
+      var fromHint = "Start from floor (Up or Down)"; // keyboards get the keys spelt out where the line has room (the arrows show them too)
+      fromL = TB.wrap(!input.touch && TB.measure(fromHint) <= fromW ? fromHint : "Start from floor", fromW);
+      fromLab = fromL.length;
+      fromL = fromL.concat(TB.wrap(fromPicks ? fromPicks + " cards to catch up." : "The whole way down.", fromW));
+      fromH = Math.max(24, fromL.length * 10 + 4);
+    }
+    if (h + fromH > view.h - 4) { h -= tip.length * 10; tip = []; } // a short screen: the choice and the buttons matter more than the reminder
+    h += fromH;
     var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
+    if (y + h > view.h) y = view.h - h; // whatever else does not fit, the buttons must: they are the only way on by touch
     TB.box(ctx, "ui/panel", x, y, w, h);
     TB.text(ctx, "The Dream Caves", x + 9, y + 5, { font: "b" });
     var best = st.delve.best ? "Best: floor " + st.delve.best : "First time down";
     if (cols) TB.text(ctx, best, x + w - 9, y + 7, { align: "right", color: TB.COL.inkSoft });
     else TB.text(ctx, best, x + 9, y + 19, { color: TB.COL.inkSoft });
+    if (stick > 0 && !cols) drawStickers(ctx, x + w - 9, y + 19, stick, w - 18 - TB.measure(best) - 8);
     var cy = y + 22 + (cols ? 0 : 11);
     if (cols) {
       var colW = Math.floor((w - 12) / n);
       for (i = 0; i < n; i++) {
         var m = members[i], mx = x + 6 + i * colW + Math.floor(colW / 2);
         TB.box(ctx, "ui/slot", mx - 18, cy, 36, 36, 4);
-        TB.drawPortrait(ctx, m.def.coat, m.def.markings, mx - 16, cy + 2, "happy");
+        facePortrait(ctx, m.dog, mx - 16, cy + 2);
         TB.text(ctx, m.def.name, mx, cy + 38, { align: "center", color: TB.COL.ink });
         var pl2 = TB.wrap(m.power, colW - 4);
         for (var q = 0; q < pl2.length && q < 2; q++) TB.text(ctx, pl2[q], mx, cy + 49 + q * 10, { align: "center", color: TB.COL.blue });
@@ -2769,7 +3767,7 @@
         var mm = members[i], ry = cy + i * rowH;
         if (big) {
           TB.box(ctx, "ui/slot", x + 8, ry, 36, 36, 4);
-          TB.drawPortrait(ctx, mm.def.coat, mm.def.markings, x + 10, ry + 2, "happy");
+          facePortrait(ctx, mm.dog, x + 10, ry + 2);
           TB.text(ctx, mm.def.name, x + 50, ry + 7, { color: TB.COL.ink });
           TB.text(ctx, mm.power, x + 50, ry + 19, { color: TB.COL.blue });
         } else {
@@ -2780,13 +3778,16 @@
       }
     }
     cy += bodyH + 2;
+    // on a wide card the stickers share the charms' row, at its right-hand end
+    var stickRoom = stick > 0 && cols ? Math.max(40, w - 18 - Math.max(1, owned.length) * 22 - 6) : 0;
     if (owned.length) {
-      var step = Math.min(24, Math.floor((w - 18) / owned.length));
+      var step = Math.min(24, Math.floor((w - 18 - (stickRoom ? Math.min(stickRoom, 19 + TB.measure("Brave stickers: " + stick)) + 4 : 0)) / owned.length));
       for (i = 0; i < owned.length; i++) {
         TB.spr(ctx, "items/" + owned[i], x + 9 + i * step, cy, { tl: true });
         TB.text(ctx, String(ch(owned[i])), x + 9 + i * step + 16, cy + 8, { color: TB.COL.inkSoft });
       }
-    } else TB.text(ctx, w < 236 ? "No charms yet." : "No charms yet. Chests sometimes hold one.", x + 9, cy + 1, { color: TB.COL.dim });
+    } else TB.text(ctx, w < 236 || stickRoom ? "No charms yet." : "No charms yet. Chests sometimes hold one.", x + 9, cy + 1, { color: TB.COL.dim });
+    if (stickRoom) drawStickers(ctx, x + w - 9, cy + (owned.length ? 4 : 1), stick, stickRoom);
     cy += charmH;
     if (kit.length) {
       // the gear going down with you
@@ -2800,6 +3801,16 @@
     }
     for (i = 0; i < tip.length; i++) TB.text(ctx, tip[i], x + 9, cy + i * 10, { color: TB.COL.inkSoft });
     cy += tip.length * 10 + 4;
+    if (froms.length > 1) {
+      // "Start from floor": the words on the left, [<] n [>] on the right
+      var fi = froms.indexOf(R.from), fax = x + w - 9 - 68, fay = cy + Math.floor((fromH - 4 - 20) / 2);
+      var fty = cy + Math.max(0, Math.floor((fromH - 4 - fromL.length * 10) / 2)) + 1;
+      for (i = 0; i < fromL.length; i++) TB.text(ctx, fromL[i], x + 9, fty + i * 10, { color: i < fromLab ? TB.COL.ink : TB.COL.inkSoft });
+      fromArrow(ctx, fax, fay, -1, fi > 0);
+      TB.text(ctx, String(R.from), fax + 34, fay + 6, { font: "b", align: "center" });
+      fromArrow(ctx, fax + 48, fay, 1, fi < froms.length - 1);
+      cy += fromH;
+    }
     var bw = Math.floor((w - 28) / 3);
     if (!input.touch && !ui.busy()) TB.box(ctx, "ui/selector", x + 8 + R.sel * (bw + 6) - 2, cy - 2, bw + 4, 20, 4);
     TB.button(ctx, "Begin", x + 8, cy, bw, begin);
@@ -2807,20 +3818,43 @@
     TB.button(ctx, "Back", x + 20 + 2 * bw, cy, bw, back);
   }
 
+  // how tall a level-up card is: side by side (horiz) the picture is above the words, stacked it is beside them
+  function cardH(c, horiz) {
+    var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.sub ? 10 : 0) + c.dn * 10 + 7;
+    return !horiz && h < 36 ? 36 : h;
+  }
   function drawCards(ctx) {
     var cards = R.cards, n = cards.length, i, j;
     ctx.fillStyle = "rgba(28,20,32,0.6)";
     ctx.fillRect(0, 0, view.w, view.h);
     var cw = Math.floor((view.w - 12 - (n - 1) * 4) / n), horiz = cw >= 86 && view.h < 300;
     if (horiz) cw = Math.min(cw, 108); else cw = Math.min(view.w - 10, 214);
-    var tw = horiz ? cw - 12 : cw - 42, hs = [], maxH = 0;
-    for (i = 0; i < n; i++) {
-      var c = cards[i];
-      if (!c.tl || c.tw !== tw) { c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); }
-      var hh = (horiz ? 32 : 6) + c.tl.length * 12 + (c.sub ? 10 : 0) + c.dl.length * 10 + 7;
-      if (!horiz && hh < 36) hh = 36;
-      hs.push(hh); if (hh > maxH) maxH = hh;
+    var tw = horiz ? cw - 12 : cw - 42, hs = R.cardHs || (R.cardHs = []), maxH = 0, c, hh;
+    // The text is laid out once for this size of screen (c.dn: how many lines of the description are shown).
+    // Three long descriptions, one above the other, are taller than a small phone: then the tallest cards lose
+    // their last lines and end in an ellipsis, until all three fit. Every move is told in full under "The pack's
+    // moves" in the pause menu.
+    var fitKey = (tw * 4096 + view.h) * (horiz ? -1 : 1);
+    if (cards.fit !== fitKey) {
+      cards.fit = fitKey;
+      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.dn = c.dl.length; c.dcut = null; }
+      for (var room = view.h - 28, tries = 0; tries < 40; tries++) {
+        var all = 0, tall = -1, tallH = 0;
+        for (i = 0; i < n; i++) {
+          hh = cardH(cards[i], horiz);
+          all = horiz ? Math.max(all, hh) : all + hh + (i ? 4 : 0);
+          if (cards[i].dn > 2 && hh > tallH) { tall = i; tallH = hh; }
+        }
+        if (all <= room || tall < 0) break;
+        cards[tall].dn--;
+      }
+      for (i = 0; i < n; i++) {
+        c = cards[i];
+        if (c.dn < c.dl.length) c.dcut = TB.fit ? TB.fit(c.dl[c.dn - 1], tw, undefined, true) : c.dl[c.dn - 1] + "\u2026";
+      }
     }
+    hs.length = 0;
+    for (i = 0; i < n; i++) { hh = cardH(cards[i], horiz); hs.push(hh); if (hh > maxH) maxH = hh; }
     var totalH = horiz ? maxH : 0;
     if (!horiz) for (i = 0; i < n; i++) totalH += hs[i] + 4;
     var top = Math.max(22, Math.round((view.h - totalH) / 2) + 6);
@@ -2832,12 +3866,19 @@
       TB.box(ctx, sel ? "ui/panel_light" : "ui/panel", x, y, cw, ch2);
       if (sel) frame1(ctx, x - 1, y - 1, cw + 2, ch2 + 2, TB.COL.gold);
       var ix = horiz ? x + Math.floor(cw / 2) : x + 20, iy = horiz ? y + 29 : y + Math.floor(ch2 / 2) + 12;
-      if (cd.dog) { plain(); O.img = cd.dog.img; TB.spr(ctx, sitKey(cd.dog), ix, iy, O); plain(); }
+      if (cd.dog) {
+        // whoever's move it is, sitting: a tibbie, a friend or a cat. One too big for the card shows a face instead.
+        plain();
+        var dkey = dogFrame(cd.dog, "sit"), dfr = TB.frame(dkey), dface = dfr && (dfr.w > 30 || dfr.h > 26) ? dogFrame(cd.dog, "portrait") : null;
+        if (dface) TB.spr(ctx, dface, ix - 16, horiz ? y + 1 : y + Math.floor((ch2 - 32) / 2), { tl: true });
+        else { O.img = cd.dog.img; TB.spr(ctx, dkey, ix, iy, O); }
+        plain();
+      }
       else { var fr = TB.frame(cd.icon); plain(); if (fr) TB.spr(ctx, cd.icon, ix, iy - 4 - Math.floor((16 - fr.h) / 2), O); }
       var tx = horiz ? x + 6 : x + 38, ty = horiz ? y + 32 : y + 5;
       for (j = 0; j < cd.tl.length; j++) { TB.text(ctx, cd.tl[j], tx, ty, { font: "b" }); ty += 12; }
       if (cd.sub) { TB.text(ctx, cd.sub, tx, ty, { color: TB.COL.goldDark }); ty += 10; }
-      for (j = 0; j < cd.dl.length; j++) { TB.text(ctx, cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }
+      for (j = 0; j < cd.dn; j++) { TB.text(ctx, cd.dcut && j === cd.dn - 1 ? cd.dcut : cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }
       if (ready) (function (idx) { ui.hot(x, y, cw, ch2, function () { if (R && R.cards && R.cardLock <= 0) { R.sel = idx; pickCard(idx); } }); })(i);
       if (horiz) x += cw + 4; else y += ch2 + 4;
     }
@@ -2869,16 +3910,19 @@
     var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
     if (y + h > view.h) y = view.h - h; // whatever else does not fit, the button must: it is the only way out by touch
     TB.box(ctx, "ui/panel", x, y, w, h);
-    // the pack, asleep or pleased with itself
-    var dogs = [R.pl].concat(R.comps), gap = Math.min(26, Math.floor((w - 20) / dogs.length)), dx0 = x + Math.round(w / 2) - Math.round(((dogs.length - 1) * gap) / 2);
+    // the pack, asleep or pleased with itself: everybody through the one frame helper, each with the room its size asks for
+    var dogs = [R.pl].concat(R.comps), sleepy = e.outcome === "faint" || e.outcome === "bail", keys = [], slot = [], total = 0;
     for (i = 0; i < dogs.length; i++) {
-      var d = dogs[i], key;
-      plain(); O.img = d.img;
-      if (e.outcome === "faint" || e.outcome === "bail") key = d.pup && TB.has("tibbie/pup_sleep") ? "tibbie/pup_sleep" : "tibbie/sleep_0";
-      else if (d.pup) key = sitKey(d);
-      else if (e.outcome === "triumph" && d.id === "francois" && TB.has("tibbie/dance_0")) key = danceKey(R.cardT);
-      else key = TB.has("tibbie/happy_0") ? "tibbie/happy_" + (Math.floor(R.cardT * 6 + i) % 2) : "tibbie/sit_down";
-      TB.spr(ctx, key, dx0 + i * gap, y + 31, O);
+      var d = dogs[i];
+      keys[i] = dogFrame(d, sleepy ? "sleep" : e.outcome === "triumph" && d.id === "francois" ? "dance" : "happy", R.cardT + i / 6);
+      var ef = TB.frame(keys[i]);
+      slot[i] = clamp((ef ? ef.w : 24) + 2, 22, 50); total += slot[i];
+    }
+    var squeeze = Math.min(1, (w - 16) / total), px = x + Math.round(w / 2) - (total * squeeze) / 2; // a big party on a phone stands closer together
+    for (i = 0; i < dogs.length; i++) {
+      plain(); O.img = dogs[i].img;
+      TB.spr(ctx, keys[i], Math.round(px + (slot[i] * squeeze) / 2), y + 31, O);
+      px += slot[i] * squeeze;
     }
     plain();
     if (e.outcome === "triumph" && has2("sticker_brave")) TB.spr(ctx, "delve2/sticker_brave", x + w - 14, y + 22, O);
@@ -2896,12 +3940,15 @@
     }
     if (e.items.length) {
       TB.text(ctx, "In your bag", x + 10, cy + 5, { color: TB.COL.ink });
-      for (i = 0; i < e.items.length && i < 8; i++) TB.spr(ctx, TB.has("items/" + e.items[i]) ? "items/" + e.items[i] : "items/star", x + w - 26 - i * 18, cy + 1, { tl: true });
+      // (on a narrow card eight of them stand closer together, so that none is drawn over the words)
+      var bagN = Math.min(e.items.length, 8), bagStep = bagN > 1 ? Math.min(18, Math.floor((w - 36 - TB.measure("In your bag") - 6) / (bagN - 1))) : 18;
+      for (i = 0; i < bagN; i++) TB.spr(ctx, TB.has("items/" + e.items[i]) ? "items/" + e.items[i] : "items/star", x + w - 26 - i * bagStep, cy + 1, { tl: true });
       cy += 20;
     }
     if (e.charms.length) {
       TB.text(ctx, "Charms kept", x + 10, cy + 5, { color: TB.COL.ink });
-      for (i = 0; i < e.charms.length && i < 8; i++) TB.spr(ctx, "items/" + e.charms[i], x + w - 26 - i * 18, cy + 1, { tl: true });
+      var chN = Math.min(e.charms.length, 8), chStep = chN > 1 ? Math.min(18, Math.floor((w - 36 - TB.measure("Charms kept") - 6) / (chN - 1))) : 18;
+      for (i = 0; i < chN; i++) TB.spr(ctx, "items/" + e.charms[i], x + w - 26 - i * chStep, cy + 1, { tl: true });
       cy += 20;
     }
     for (i = 0; i < resL.length; i++) TB.text(ctx, resL[i], x + w / 2, cy + i * 10, { align: "center", color: TB.COL.green });
@@ -2989,6 +4036,8 @@
       if (R.fadeOut > 0) { R.fadeOut -= dt; if (R.fadeOut <= 0) startFloor(R.floor + 1); return; }
       if (R.fade > 0) R.fade -= dt * 2.5;
       if (R.cards) { updateCards(dt); return; }
+      // a run begun from a checkpoint is handed its level-ups one at a time, before anything moves
+      if (R.grant > 0 && !R.pendingLevels) { R.grant--; R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; }
       if (R.pendingLevels > 0 && !R.falling) { openLevelCards(); if (R.cards) return; }
       if (!R.falling) {
         if (input.pressed("cancel") || input.pressed("menu")) { pauseMenu(); return; }
@@ -3020,6 +4069,9 @@
   // for tests
   delve.run = function () { return R; };
   delve.goto = function (n) { if (R && R.phase === "play") startFloor(n); };
+  // shoo whichever big dream is up, as the last bark would
+  delve.bossNow = function () { if (!R || R.phase !== "play" || !R.boss || R.boss.dead) return false; shoo(R.boss); return true; };
+  delve.checkpoints = CHECKPOINTS;
   delve.spawn = function (kind, dx, dy) { return R && KINDS[kind] ? spawnEnemy(kind, R.pl.x + (dx || 0), R.pl.y + (dy || 0)) : null; };
   delve.kinds = KINDS; delve.powers = POW; delve.charms = CHARMS; delve.good = GOOD;
   delve.dropGood = function (id, dx, dy) { return R && dropGood(R.pl.x + (dx || 0), R.pl.y + (dy || 0), id); };

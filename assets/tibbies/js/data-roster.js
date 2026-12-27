@@ -1101,7 +1101,8 @@
    "Walks are good. Walks that end at a table are better.",
    "From here you can see every road home. That's why we sit here.",
    "Gonpo has the gate and the night. I have the wall and the day. It is a sound arrangement.",
-   "Braxton keeps the mouth of the caves. Nothing has come up past him yet. I sleep better for it, and I do not say that about many."
+   "Braxton keeps the mouth of the caves. Nothing has come up past him yet. I sleep better for it, and I do not say that about many.",
+   "The collie in the meadow knows where everybody is. I respect that. It is most of my job."
   ],
   "idle_cafe": [
    "Outdoor dining. The only civilised kind. One eats, one watches the street.",
@@ -1144,6 +1145,10 @@
    "We won't speak of it. Well done."
   ],
   "fireworks": [
+   "Fireworks. I am not hiding. I am leading from behind you.",
+   "Somebody else's party. They have no idea how loud they are. We shall let them know."
+  ],
+  "fireworks_valley": [
    "I'm not hiding. I'm inspecting the underside of this table.",
    "It's a sound table. Good legs. I may be some time.",
    "Whoever invented fireworks did not consult a dog.",
@@ -1210,6 +1215,9 @@
    "The sun goes down. It does that. Tomorrow it comes back, and we watch that too.",
    "Wherever you walk, look up at the wall. I'll be on it. I'm always on it.",
    "Now. Hush, all of you. This is the good part."
+  ],
+  "cone_done": [
+   "The valley sleeps well these nights. That was you, down in the dark. I noticed. A lookout notices."
   ],
   "after": [
    "Still here, mon ami. Where else would I be?",
@@ -1284,6 +1292,57 @@
   "He loved green beans, cheese, turkey, a good walk and outdoor dining.",
   "He was photographed an unusual number of times. Not one too many."
  ],
+ "story": {
+  "acts": [
+   {
+    "title": "The Empty Wall",
+    "goal": "Bring four little lions home to the wall. {n} / 4"
+   },
+   {
+    "title": "Under the Monastery",
+    "goal": "Go down to floor 5 of the Dream Caves. Bring Jampa home.",
+    "goal_up": "Jampa is by the cave door. Bring him home."
+   },
+   {
+    "title": "The Old Dreams",
+    "goal": "Fill the wall: {n} / 20. Quiet the old dreams: {k} / 4.",
+    "goal_done": "The caves are quiet. Fill the wall: {n} / 20."
+   },
+   {
+    "title": "Sunset",
+    "goal": "Everyone is home. Find François on the wall."
+   },
+   {
+    "title": "Keeping Watch",
+    "goal": "Keep watch. Old dreams quiet: {k} / 4. Friends: {f} / 9.",
+    "goal_done": "All is well. Keep watch."
+   }
+  ],
+  "boss_quiet": [
+   "One old dream quiet. Three to go.",
+   "Two quiet. Two to go.",
+   "Three quiet. One to go.",
+   "Somebody left a jar out."
+  ],
+  "bottom": [
+   "You were very brave. You get a treat.",
+   "The Waiting Room is empty. It is only a room."
+  ],
+  "morning": [
+   "Nobody in the valley had a bad dream last night.",
+   "On the wall, François kept watch anyway.",
+   "It is morning. Somebody has left a biscuit by the bed."
+  ],
+  "morning_quiet": "The night was quiet.",
+  "morning_braxton": "Braxton is looking your way from the cave door. He would like a word.",
+  "caves_stop": "François stops you at the cave door. He has something to say first.",
+  "caves_call": "François has seen where you are going. He calls after you. A lookout's voice carries a long way.",
+  "sunset_again": [
+   "Again? Good. It is different every time. I checked.",
+   "Same wall. Same stone. Sit close, mon ami.",
+   "Hush, now. This is the good part."
+  ]
+ },
  "signs": {
   "courtyard": "Monastery courtyard. Lookouts on duty. Please wipe your paws.",
   "village": "Little Lion Village. Café, trader, ping pong. No balloons.",
@@ -1338,6 +1397,37 @@
    "The old fox-coloured one comes by at lunch and looks at my soup. Just looks. It works every time.",
    "A dog that sits beside you and says nothing. That's worth ten that fetch.",
    "Mind the thunder, if it comes. The brave ones need company most."
+  ],
+  "granny_tabbies": [
+   "Two tabbies sleep on my step. Brothers. Leo and Sprinkles. You rarely see one without the other.",
+   "Sprinkles is the one who wanders. Leo is the one who waits. I put supper out for two, always."
+  ],
+  "oldmonk_cold": [
+   "Sit, sit. Do not mind the feet. They are cold, that is all. They have been cold since the autumn.",
+   "My feet are cold. I mention it to the wall, to the wheels, to anybody small and warm who is passing.",
+   "When I was a boy, every old monk here had a little lion asleep on his feet. I am old now. I am ready."
+  ],
+  "oldmonk": [
+   "Ah. Warm feet. Now I can think. That is all an old man needs: one small dog, well placed.",
+   "The little lions slept on our feet and warmed our beds. Winters here are long. Nobody had to ask them.",
+   "By day the little ones sat up on the wall and watched the roads. They see far, and they say so.",
+   "If something came, they barked. Then the big dog at the gate got up and came to see. It still works.",
+   "They sleep on our feet so we dream well. Somebody must do the same for the valley."
+  ],
+  "oldmonk_lhamo": [
+   "This is Lhamo. Twelve winters she kept my feet warm. Then she retired, and I wore two pairs of socks.",
+   "She is back at work, and she has opinions. The cushion is wrong. My socks are wrong. I have missed it.",
+   "Do not wake her. She says she is not asleep, she is on duty. It looks very like sleep. I do not argue."
+  ],
+  "oldmonk_asleep": [
+   "The old monk is asleep, sitting up. {dog} is asleep on his feet. Nobody here is cold.",
+   "The old monk dozes with his hands in his sleeves. {dog} dozes on his feet. Each is keeping the other warm.",
+   "Two soft snores, one low and one small. The old monk and {dog} are asleep. It is going very well."
+  ],
+  "oldmonk_nuzzle": [
+   "{dog} opens one eye, sees that it is you, and closes it again.",
+   "{dog} does not get up. A tail thumps once against the old monk's ankle.",
+   "{dog} sighs, long and warm. The old monk's toes are doing well."
   ]
  },
  "thoughts": {
@@ -1366,6 +1456,14 @@
   "François takes lunch on the café terrace at noon. A green bean is always welcome.",
   "Tibbies kept watch from the monastery walls and barked to alert the mastiffs below."
  ],
+ "help": {
+  "friends": "Some of the valley are not tibbies: six dogs and four cats. Each would like something. See to it, and they will walk with you, and come down into the caves when you ask.",
+  "menus_touch": [
+   "In a menu, tap a row to choose it. A row with something to read shows it first: tap again to choose.",
+   "Drag a long list up or down. The red cross in the corner closes a menu. So does a tap beside it."
+  ],
+  "menus_keys": "In a menu: arrows to move, Enter to choose, Esc to go back. With a mouse, click a row, and click again if it has something to read. The red cross closes the menu."
+ },
  "friends": {
   "gonpo": {
    "meet": [
@@ -1395,7 +1493,25 @@
    "asleep": [
     "Gonpo is asleep in the sun with one ear up. He was awake all night so that nobody else had to be.",
     "Gonpo is dozing at his post. The ear nearest you turns, decides you are family, and turns back."
-   ]
+   ],
+   "ask": [
+    "You go down into the cave, I hear. I would come. But the night watch is long, and a dog does not leave a gate on an empty stomach.",
+    "Bring butter tea after dark. Then we will talk."
+   ],
+   "waiting": [
+    "The cook makes butter tea. I can smell it from here. I can smell most things from here.",
+    "After dark, little one. In the day I am asleep, or I am pretending to be."
+   ],
+   "thanks": [
+    "Warm. Salty. Good.",
+    "The monk can mind the gate for an hour. He has done it before, badly.",
+    "When you go down, ask for me. I bark once. Down there I may bark twice."
+   ],
+   "cave": [
+    "One bark. That is all you get.",
+    "This is a gate now. You are on the wrong side of it."
+   ],
+   "where": "Somebody very big keeps the monastery gate."
   },
   "braxton": {
    "meet": [
@@ -1416,7 +1532,8 @@
     "Sit by me if you like. There is room. There is always room.",
     "Nothing has come up today. I would have noticed.",
     "The lookout on the wall and I have an understanding. He watches the sky. I watch the stairs.",
-    "It is a good spot, this. Sun in the morning, and everybody I look after goes past it."
+    "It is a good spot, this. Sun in the morning, and everybody I look after goes past it.",
+    "There is a cat about. White, grey stripes, ears folded down like a little cap. Calpurnia. If she is not here, she will be."
    ],
    "jampa": [
     "The one you brought up sat with me for a while afterwards. He is all right. So are you."
@@ -1427,8 +1544,384 @@
    "asleep": [
     "Braxton is asleep with his chin on his paws, between the cave and everybody else. One eye opens, sees that it is you, and closes again.",
     "Braxton is asleep beside the way down. Even asleep he is in exactly the right place."
+   ],
+   "ask": [
+    "You would like company down there. I would like to give it. But I do not leave this door.",
+    "The Cone is still at the bottom of the caves. When it has been shooed, I can go. Not before."
+   ],
+   "waiting": [
+    "The Cone is still down there. So I am still up here. It is a fair arrangement.",
+    "There is no hurry. A thing done slowly is still done.",
+    "I will keep the door until the bottom is quiet. I have kept it this long. I do not mind."
+   ],
+   "waiting_after": [
+    "Go as far as you can and come back. Each time is a little further. I have noticed.",
+    "You came back up again. Good. That matters more than how far down you went."
+   ],
+   "thanks": [
+    "It is quiet at the bottom. I heard it go quiet. I have not heard that before.",
+    "The door can mind itself for a while. I can leave it now.",
+    "I will go down with you. I will walk where the dark is thickest, so that you do not have to.",
+    "Ask for me. I will not be far."
+   ],
+   "cat": [
+    "That is Calpurnia. She comes and she goes. When she comes, she sits here, and I do not move until she is finished.",
+    "Lower your voice a little. She has only just got comfortable.",
+    "She thinks she is guarding me. I have not told her otherwise.",
+    "We do not talk much, she and I. It is the best kind of company."
+   ],
+   "cave": [
+    "Stay behind me if you like. There is room.",
+    "I am here. Nobody has to raise their voice."
+   ],
+   "where": "Somebody very big minds the door of the Dream Caves, under the wall."
+  },
+  "fluff": {
+   "meet": [
+    "Hello! Hello! I am Fluff. You are new. I like new.",
+    "This is my courtyard. It has sun in it. Now it has you in it. Good day so far."
+   ],
+   "ask": [
+    "Do you know the best thing there is? A squeaky toy. You bite it and it says something.",
+    "The trader has one. I look at it every day. I think it looks back."
+   ],
+   "waiting": [
+    "The squeaky toy is still on the trader's stall. I went to see. I go to see quite often.",
+    "I have been practising the bite. On nothing. It is not the same.",
+    "No toy yet? That is all right. You came to see me. That is good too."
+   ],
+   "thanks": [
+    "Is that... It is! It squeaks! Listen. Listen. It did it again!",
+    "This is the best day. Yesterday was the best day too. This one is better.",
+    "Ask for me when you go down into the caves. I shake my mane and things go away. It is great fun."
+   ],
+   "day": [
+    "Sun on the stones. Tongue out. Nothing to add.",
+    "The cook told me I am a good dog. I knew. I like to be told.",
+    "I squeaked the toy forty times before breakfast. The monk counted. Out loud, near the end.",
+    "My legs are short and the courtyard is long. I get there. I am always pleased when I do.",
+    "The big dog at the gate lets me sit under his chin when it rains. He is a good roof."
+   ],
+   "night": [
+    "The lanterns are lit. Everything is orange. I am orange. I like it.",
+    "At night I squeak the toy quietly. One squeak. Then bed.",
+    "So many stars. I looked at all of them. Tomorrow I will look again."
+   ],
+   "asleep": [
+    "Fluff is asleep in the sun, a small cream heap with the tip of a pink tongue showing.",
+    "Fluff is asleep. The tail wags twice. It is a good dream, by the look of it."
+   ],
+   "cave": [
+    "Squeak! That means go away. Nicely.",
+    "Mane shake! Did you see? Tell me you saw."
+   ],
+   "where": "Somebody small and cream sits out in the courtyard."
+  },
+  "hana": {
+   "meet": [
+    "Oh! Hello, hello. I am Hana. I was washing my face.",
+    "With my paws, yes. Like a cat. Everybody says so. I am a Japanese Chin, and we do as we please."
+   ],
+   "ask": [
+    "Do you know what I like best? Feathers. They float, and then you jump, and then they float again.",
+    "Bring me three and I will show you my pounce. Nobody pounces like a Chin."
+   ],
+   "waiting": [
+    "Feathers turn up in the grass, by the trees. Three of them! I can wait. I am waiting very fast.",
+    "I practised my pounce on a leaf this morning. I missed. It was wonderful.",
+    "Three feathers. Not two. With two there is nothing left to look forward to."
+   ],
+   "thanks": [
+    "One, two, three! Oh, they are perfect. Watch, watch.",
+    "Did you see? Up, over, and down on top of it. That is the Chin pounce. Things nearby go quite dizzy.",
+    "Take me down into your cave some time. I will pounce for the Jitters. They will not know which way is up."
+   ],
+   "day": [
+    "I sat on the back of the bench all morning. It is the highest place here. I checked them all.",
+    "The café has a table in the sun. I am not allowed on it. I have been on it twice.",
+    "Your friend on the wall barks at balloons. I only tilt my head at them. It works just as well.",
+    "I do not walk, exactly. I prance. There is a difference, and it is in the toes.",
+    "Have you ever jumped so high that the valley had to wait for you to come down? You should.",
+    "I sneeze when I am happy. I have sneezed four times since you came.",
+    "There is a cat by the ping-pong table. We wash our faces the same way. We do not discuss it."
+   ],
+   "night": [
+    "The lanterns have moths. I am not allowed to chase the moths. I am chasing them with my eyes.",
+    "It is late, and I am going to curl up very small. Smaller than you would think."
+   ],
+   "asleep": [
+    "Hana is asleep, curled up as small as a teacup, with her tail over her nose.",
+    "Hana is asleep. One paw twitches. In her dream there is a feather, and she has nearly got it."
+   ],
+   "cave": [
+    "Up! And down. On top of you. Hello!",
+    "Is it a feather? It is not a feather. I shall pounce anyway."
+   ],
+   "where": "Somebody small waits by the café in the village."
+  },
+  "sam": {
+   "meet": [
+    "Sam turns three quick circles before anything that matters. It is how he gets ready. Then he is ready.",
+    "Hello! I am Sam. I saw you come down the path. I see most people come down the path.",
+    "This is the meadow. I know where everybody in it is. You are here. Good. That is everybody."
+   ],
+   "ask": [
+    "I like to carry a stick. A good one. Long enough to stick out both sides.",
+    "Two would be best. One to carry and one to know about. Could you find me two?"
+   ],
+   "waiting": [
+    "Sticks lie at the foot of the wall and the cliffs. The good ones are a bit heavy. You will know.",
+    "No sticks yet? That is fine. I am keeping a place for them. Here, and here.",
+    "Everybody is where they were. You are a bit closer. Hello."
+   ],
+   "thanks": [
+    "Two! Those are good sticks. This one is for carrying. That one is for later.",
+    "Thank you. I mean it. I will keep them where I can see them.",
+    "I will come down into the caves with you. I will know where everybody is. That helps, down there."
+   ],
+   "day": [
+    "Everybody in the meadow is where I left them. That is my favourite thing about today.",
+    "I carried a stick to the stream and back this morning. It was a good trip.",
+    "I can see the wall from here. There are more little lions on it than there were. Well done.",
+    "If you lose somebody, ask me. I probably saw which way they went.",
+    "The wind has gone round to the east. That is the kitchen side. Good news."
+   ],
+   "night": [
+    "Everybody is in. You are the last one up. Now I know where you are too. Good night.",
+    "It is dark, but I know where things are. The rock. The stream. You. All fine.",
+    "I keep one stick by me at night. In case of morning."
+   ],
+   "asleep": [
+    "Sam is asleep in the long grass with one ear up, in case anybody goes anywhere.",
+    "Sam is asleep, long nose on his paws. His feet are moving. He is bringing somebody home."
+   ],
+   "cave": [
+    "Everybody here? Good. Stay where I can see you.",
+    "I know where they all are. There, and there. Go on!"
+   ],
+   "where": "Somebody is out in the middle of the meadow, keeping an eye on everybody."
+  },
+  "mochi": {
+   "meet": [
+    "Oh. Hello. I am Mochi. I sit here, by the good bed. It is a nice place to wait.",
+    "People go down into the caves, you know. Then I do not know where they are. I find that hard."
+   ],
+   "ask": [
+    "Could you do something for me? When you come back up, come and tell me. Every time. Just for a while.",
+    "You need not stay long. Only say that you are back. Then I can stop listening for you."
+   ],
+   "waiting": [
+    "You have not been down since we spoke. That is all right. I am in no hurry for you to go.",
+    "When you do go down, I will be here. By the bed. It is where you come back to.",
+    "I am listening to the stairs. It is quiet. I am getting better at quiet."
+   ],
+   "back_1": [
+    "You are back. Oh, good. I counted the whole time. I got quite a long way.",
+    "Thank you for telling me. I know it is a small thing. It is not small to me."
+   ],
+   "back_2": [
+    "Back again. Good. I only counted for a little while this time. Then I had a drink of water.",
+    "You look well. A bit dusty. Thank you for coming to find me."
+   ],
+   "thanks": [
+    "There you are. That is three times. I did not count at all today. I only noticed afterwards.",
+    "You always come back. I think I knew. I wanted to be sure.",
+    "I have been thinking. I could come down with you. Then I would not have to wonder. I could look.",
+    "I will keep an eye on you. If you seem a little low, I will come and see. Ask for me."
+   ],
+   "day": [
+    "I like this spot. The bed is here, and you wake up in it. So I always know where you will be.",
+    "I had my curls brushed. They went flat, and then they came back. They always come back.",
+    "The old lookout can see the cave door from where he sits. He told me so. It helps.",
+    "Fluff came and sat with me this morning. Fluff did not say anything. Just sat, tongue out.",
+    "It is a good day. Everybody I know is up here in the sun. I like those days best."
+   ],
+   "night": [
+    "The lanterns are lit, and Gonpo has the gate. I heard him say so. I find that I believe him.",
+    "It is late. If you sleep in the good bed, I will be just here. I do not snore. I have been told.",
+    "At night I listen for the stairs. Tonight there is nothing on them. That is the right amount."
+   ],
+   "asleep": [
+    "Mochi is asleep beside the good bed, curled up small and white, with one ear turned to the door.",
+    "Mochi is asleep. She sighs once, all the way out. In her dream, everybody has come home."
+   ],
+   "cave": [
+    "Are you all right? You look all right. I will keep looking.",
+    "I am here. I am just behind you. Carry on."
+   ],
+   "where": "Somebody small and white waits beside the good bed in the courtyard."
+  },
+  "kiko": {
+   "meet": [
+    "A tortoiseshell cat sits by the ping-pong table: black, flecked orange and cream, with pale green eyes.",
+    "This is Kiko. Kiko is watching the ball as if it owes Kiko money."
+   ],
+   "ask": [
+    "The green eyes go from the ball, to you, to the ball. It is quite clear what is wanted.",
+    "Not this ball. This one is busy. Another one, to bat about under things, would do very well."
+   ],
+   "waiting": [
+    "Kiko looks at your paws. No ball. Kiko looks at the table again. The table, at least, has one.",
+    "Kiko's tail goes left, then right, keeping time with a ball that is not there yet.",
+    "Kiko blinks at you, slowly. It is friendly. It is also a reminder."
+   ],
+   "thanks": [
+    "Kiko pats the ball once. It rolls. Kiko watches it go, very seriously, and then is on it.",
+    "Under the bench, round the table leg and back again. The ball does not get a moment's peace.",
+    "Then Kiko sits down beside you and blinks, slowly. In cat, that is a great deal."
+   ],
+   "day": [
+    "Kiko has the ball between two paws and is looking the other way. The ball is not fooled.",
+    "Kiko is sitting in the one patch of sun on the deck. The sun moved. Kiko moved with it.",
+    "Kiko blinks at you, slowly. You blink back. Something has been agreed.",
+    "Kiko is under a café chair, watching the plates go by. Nothing has fallen yet. Kiko has time.",
+    "Kiko turns a little, so that the cream patch on Kiko's chest is in the sun. There. Just so."
+   ],
+   "night": [
+    "Two pale green eyes under the ping-pong table. That is Kiko. The ball is in there somewhere too.",
+    "Kiko is out late, sitting on the deck rail, watching the moths. The moths are watching back.",
+    "Kiko rolls the ball off the deck in the dark, listens to it land, and goes down after it. Again."
+   ],
+   "asleep": [
+    "Kiko is asleep in a patchwork heap, black and orange and cream, nose under tail.",
+    "Kiko is asleep. One green eye opens, finds you, finds you acceptable, and shuts."
+   ],
+   "cave": [
+    "A slow blink. Everything nearby slows down to watch.",
+    "One paw, lifted. Something small and loud thinks again."
+   ],
+   "where": "Somebody is watching the ping-pong table in the village."
+  },
+  "leo": {
+   "meet": [
+    "A brown tabby with a white chin sits by the path, looking down the road. He does not look round.",
+    "This is Leo. There is room beside him for exactly one more cat. He has left it there on purpose."
+   ],
+   "ask": [
+    "There were two of them. Leo and his brother Sprinkles: same stripes, same white chin. One has wandered.",
+    "Leo looks at you, then down the road, then at you. He would go himself, but somebody has to be here."
+   ],
+   "waiting": [
+    "Leo is still looking down the road. One ear turns to you. The other stays on the road.",
+    "Leo sniffs your coat, slowly and carefully, for news of his brother.",
+    "Leo has kept the place beside him clear. A leaf landed in it. He moved the leaf."
+   ],
+   "thanks": [
+    "Leo looks at you for a long moment and blinks, slowly.",
+    "Then he goes back to washing his brother's ear. There is a good deal of catching up to do."
+   ],
+   "reunion": [
+    "Leo stands up before he can possibly have seen anything. Then Sprinkles comes round the corner.",
+    "The brothers touch noses. Nobody says a word. Leo washes the top of Sprinkles's head, quite hard.",
+    "Sprinkles sits down in the place beside him. It fits. It was the right size all along.",
+    "From now on, where one of them is, the other is."
+   ],
+   "together": [
+    "Leo and Sprinkles sit side by side, looking down the road together. Nobody is missing from it.",
+    "Leo is washing Sprinkles's ear. Sprinkles is washing Leo's ear. It is not clear who started.",
+    "Two brown tabbies, two white chins, four green eyes. They blink at you one after the other.",
+    "Sprinkles gets up to look at something. Leo gets up too. They look at it together. It is a leaf.",
+    "Leo leans on Sprinkles. Sprinkles leans on Leo. Neither falls over. It is all in the angle."
+   ],
+   "together_asleep": [
+    "Leo and Sprinkles are asleep, leaning on each other. If one moved, both would fall over. Neither moves.",
+    "The brothers are asleep in one striped heap. It is hard to say whose tail is whose. They do not mind."
+   ],
+   "walk": [
+    "Leo is walking with you, and Sprinkles is walking with Leo. Two striped tails, straight up.",
+    "Sprinkles stops to look at something. Leo waits for him. Then the brothers catch you up at a trot.",
+    "Leo looks back over his shoulder. Sprinkles is there. He was there the last time, too."
+   ],
+   "day": [
+    "Leo sits with his paws tucked under and his white chin up, watching the road. He likes to know who is on it.",
+    "Leo lets your nose near his ear. He smells of warm stone and of Granny's kitchen.",
+    "Leo blinks his green eyes at you, slowly. You are known here now."
+   ],
+   "night": [
+    "Leo's eyes shine green in the lantern light. He has the road, the step and you all in view.",
+    "Leo is on Granny's step, where the stone keeps the warmth of the day. He makes a little room for you."
+   ],
+   "asleep": [
+    "Leo is asleep in a neat striped loaf, white chin on his paws. One ear is still turned to the road.",
+    "Leo is asleep. The tip of his tail moves now and then, keeping time with something."
+   ],
+   "cave": [
+    "A look back over one shoulder. Sprinkles is there. Good. On, then.",
+    "Two tabbies, one pounce each. Nobody saw which was which."
+   ],
+   "hint_1": "Sprinkles was seen between the village and the bean garden.",
+   "hint_2": "Sprinkles was seen in the meadow, in the long grass.",
+   "hint_3": "Sprinkles was seen further off, on the west shore of the lake.",
+   "hint_home": "Sprinkles is walking with you. Take him home to Leo.",
+   "where": "Somebody sits by Granny's house in the village, looking down the road."
+  },
+  "sprinkles": {
+   "seen_1": [
+    "A brown tabby with a white chin and green eyes, very like Leo. This must be Sprinkles.",
+    "Sprinkles looks at you. He considers it. Then he is under the hedge and gone.",
+    "He was not afraid. He is just not ready."
+   ],
+   "seen_2": [
+    "Sprinkles again, sitting as if he had been expecting you. He lets you come a little closer.",
+    "He looks at you for longer this time. Then he is over a log and away, tail up.",
+    "Not yet, then. But he looked back, once."
+   ],
+   "found": [
+    "Sprinkles is sitting in the open. He watches you come all the way up. This time he stays.",
+    "He sniffs your nose. You smell of the courtyard, and of Granny's step, and a little of Leo.",
+    "Sprinkles stands, stretches, and falls in beside you. He is ready to go home."
+   ],
+   "follow": [
+    "Sprinkles bumps his head against your shoulder and keeps walking. He is coming. He has decided.",
+    "Sprinkles is close behind you, tail up like a small flag.",
+    "Sprinkles stops to look at a beetle. Then he catches you up at a trot, as if nothing had happened."
+   ],
+   "cave": [
+    "One step behind Leo. Always exactly one.",
+    "Whiskers forward. If Leo is going, so is he."
    ]
+  },
+  "calpurnia": {
+   "joined": [
+    "Calpurnia gets up, stretches front and back, and goes to sit beside Braxton. It seems she is coming too.",
+    "Nobody asked Calpurnia. Nobody needed to. She goes where Braxton goes."
+   ],
+   "cave": [
+    "The Look. Something large stops where it is.",
+    "A white tail, straight up, walking through the dark as if she owns it."
+   ],
+   "where": "Somebody comes and goes about the cave door and the bean garden, as she pleases."
   }
+ },
+ "cat": {
+  "pet": [
+   "Calpurnia allows one pat. Then, after some thought, a second.",
+   "Calpurnia leans into your nose, purring like a small engine. Her ears are folded flat like a little cap.",
+   "Calpurnia looks at you with round amber eyes, blinks once, slowly, and decides that you may stay.",
+   "Calpurnia rolls over to show the grey stripes on her side. It is not an invitation. You find that out.",
+   "Calpurnia sniffs you all over, very seriously. You smell of dog. She forgives you."
+  ],
+  "walking": [
+   "Calpurnia is on her way somewhere, low to the ground, tail out behind. She does not say where.",
+   "Calpurnia slinks past as if she has never seen you before in her life. Her tail touches you on the way."
+  ],
+  "asleep": [
+   "Calpurnia is asleep in a neat white loaf, paws tucked under, tail over her nose.",
+   "Calpurnia is asleep. One folded ear twitches. Best not."
+  ],
+  "with": [
+   "Calpurnia is sitting between Braxton's front paws as if he were furniture. Braxton is holding very still.",
+   "Calpurnia is washing Braxton's ear. He looks straight ahead, with great dignity, and lets her.",
+   "Calpurnia sits against Braxton's side, the two of them watching the cave together. Neither of them blinks first."
+  ],
+  "with_asleep": [
+   "Braxton is asleep and Calpurnia is keeping watch for him, sitting very upright beside his nose.",
+   "Calpurnia is sitting on the sleeping Braxton's paw. She looks at you: do not wake him."
+  ],
+  "asleep_with": [
+   "Calpurnia is asleep, tucked in against Braxton's chest. He is breathing as shallowly as a dog that size can.",
+   "Calpurnia is curled up asleep in the crook of Braxton's front leg. She is purring in her sleep. You can feel it through the ground."
+  ]
  }
 };
   D.rosterById = {};

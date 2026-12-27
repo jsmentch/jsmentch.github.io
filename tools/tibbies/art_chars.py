@@ -1,7 +1,8 @@
 """Little Lions: the `chars` sheet (people and sky things).
 
-People (16x24, 2-frame idle), hot-air balloons (48x72), clouds, sun, moon,
-stars, the two mountain backdrops, and the firework burst.
+People (16x24, 2-frame idle), the seated old monk (24x24, 2-frame nod),
+hot-air balloons (48x72), clouds, sun, moon, stars, the two mountain
+backdrops, and the firework burst.
 
 Run:  python3 tools/tibbies/art_chars.py
 """
@@ -102,6 +103,74 @@ monk = person("""
 """, MONK_PAL)
 sh.add_img("monk_0", monk)
 sh.add_img("monk_1", bob(monk, 16))
+
+# --- old monk: the same robe, seated on a low cushion with a bowl of butter
+# tea, legs out in front and two bare feet at the bottom centre. The game lays
+# a sleeping tibbie over those feet (see OLDMONK_DOG below). 24x24, anchor
+# bottom-centre (12, 23): the same head, robe colours and outline as `monk`.
+OLDMONK_PAL = dict(MONK_PAL)
+OLDMONK_PAL.update({
+    "W": C["s5"],                                  # white eyebrows
+    "w": C["pl3"], "t": C["sa1"], "D": C["wd3"], "x": C["wd2"],   # bowl rim, tea, wood
+    "B": C["b2"], "H": C["b3"], "c": C["b1"], "n": C["b0"], "G": C["y3"],   # cushion
+})
+OLDMONK_W, OLDMONK_H = 24, 24
+# Where the game should draw tibbie/sleep_N relative to the monk's anchor
+# (anchor to anchor, both bottom-centre) so the dog lies over his feet: the
+# dog's back then starts on the hem row, both feet are hidden in both sleep
+# frames, and five rows of lap still show going under the dog.
+OLDMONK_DOG = (0, 9)
+
+
+def figure(text, pal, w, h):
+    """Strict grid for a person who is not 16x24."""
+    p = dict(BASE)
+    p.update(pal)
+    rows = [r.strip() for r in text.strip("\n").split("\n")]
+    assert len(rows) == h, "figure has %d rows, wanted %d" % (len(rows), h)
+    for i, r in enumerate(rows):
+        assert len(r) == w, "row %d is %d wide: %r" % (i, len(r), r)
+    return grid(text, p, w, h)
+
+
+def nod(img, rows):
+    """A slow nod: the top `rows` rows (the head) sink 1px into the shoulders.
+    Everything below stays exactly where it is."""
+    out = img.copy()
+    head = img.crop((0, 0, img.width, rows))
+    rect_clear(out, 0, 0, img.width - 1, rows - 1)
+    out.alpha_composite(head, (0, 1))
+    return out
+
+
+oldmonk = figure("""
+.........oooooo.........
+........osSSSSso........
+.......osSSSSSSso.......
+.......oSSSSSSSSo.......
+......osWWSSSSWWso......
+......osSeeSSeeSso......
+.......oSbSSSSbSo.......
+.......oSSSmmSSSo.......
+........osSSSSso........
+.......oZYYsRRRRo.......
+......oZYYRRRRRRro......
+.....oZYYRTRRRRRRro.....
+.....oYYyRqqqqRRrRo.....
+.....oyYYSwttwSRRro.....
+.....oyysSDDDxSsrRo.....
+.ooooRTTRRqqqqRRTTroooo.
+oHHBoRRRRRRRRRRRRrroBBco
+oHBBoRTTRRRrrRRTTRroBBco
+oGccnoRTRRRrrRRTRronccGo
+.oooooRRRRRrrRRRrqooooo.
+.....oqSSSSqqSSSSqo.....
+......oSSSsooSSSso......
+.......osSsoosSso.......
+........oooooooo........
+""", OLDMONK_PAL, OLDMONK_W, OLDMONK_H)
+sh.add_img("oldmonk_0", oldmonk)
+sh.add_img("oldmonk_1", nod(oldmonk, 9))
 
 # --- cook: white toque, apron over a blue shirt, ladle ----------------------
 COOK_PAL = {
@@ -805,6 +874,8 @@ REQUIRED = {}
 for p_ in PEOPLE:
     REQUIRED[p_ + "_0"] = (16, 24)
     REQUIRED[p_ + "_1"] = (16, 24)
+REQUIRED["oldmonk_0"] = (OLDMONK_W, OLDMONK_H)
+REQUIRED["oldmonk_1"] = (OLDMONK_W, OLDMONK_H)
 for n_ in ("balloon_red", "balloon_blue", "balloon_stripe"):
     REQUIRED[n_] = (48, 72)
 REQUIRED.update({
@@ -826,10 +897,52 @@ def check():
         for (_, (r, g, b, a)) in im.getcolors(1 << 16):
             assert a in (0, 255), "%s has a semi-transparent pixel" % n
             assert not (a == 255 and (r, g, b) == (0, 0, 0)), "%s uses pure black" % n
-    for n in [k for k, v in REQUIRED.items() if v == (16, 24)] + ["balloon_red", "balloon_blue", "balloon_stripe"]:
+    for n in [k for k, v in REQUIRED.items() if v == (16, 24)] + ["balloon_red", "balloon_blue", "balloon_stripe",
+                                                                 "oldmonk_0", "oldmonk_1"]:
         im = sh.get(n)
         assert any(im.getpixel((x, im.height - 1))[3] for x in range(im.width)), "%s floats above its base" % n
+    check_oldmonk()
     print("check ok: %d sprites (%d required)" % (len(names), len(REQUIRED)))
+
+
+def check_oldmonk():
+    """The spec's limits for the seated monk, and the foot-warmer contract."""
+    skin = (rgba(C["sk3"]), rgba(C["sk2"]))
+    a, b = sh.get("oldmonk_0"), sh.get("oldmonk_1")
+    assert a.width <= 24 and a.height <= 26, "oldmonk is %s, the limit is 24x26" % (a.size,)
+    for n, im in (("oldmonk_0", a), ("oldmonk_1", b)):
+        # every coloured pixel is closed in by the drawn outline
+        for y in range(im.height):
+            for x in range(im.width):
+                p = im.getpixel((x, y))
+                if not p[3] or p == rgba(C["outline"]):
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx_, ny_ = x + dx, y + dy
+                    inside = 0 <= nx_ < im.width and 0 <= ny_ < im.height
+                    assert inside and im.getpixel((nx_, ny_))[3], "%s has no outline at %d,%d" % (n, x, y)
+        # the talk box draws chars/<key>_0 with its anchor at (16, 29) of a 32x32 box
+        x0, y0 = 16 - im.width // 2, 29 - (im.height - 1)
+        assert x0 >= 2 and y0 >= 2 and x0 + im.width <= 30, "%s does not sit inside the portrait box" % n
+    # only the head moves between the two frames
+    top = OLDMONK_H - 14
+    assert a.crop((0, top, a.width, a.height)).tobytes() == b.crop((0, top, b.width, b.height)).tobytes()
+    # two bare feet, side by side, on the last three rows either side of the centre line
+    feet = [(x, y) for y in range(a.height - 4, a.height) for x in range(a.width) if a.getpixel((x, y)) in skin]
+    left = [p for p in feet if p[0] < a.width // 2]
+    right = [p for p in feet if p[0] >= a.width // 2]
+    assert len(left) >= 8 and len(left) == len(right), "oldmonk's feet are lopsided"
+    # a sleeping tibbie drawn at OLDMONK_DOG hides both feet in both sleep frames
+    tib = load_sheet("tibbie")
+    for dn in ("sleep_0", "sleep_1"):
+        if dn not in tib:
+            continue
+        d = tib[dn]
+        for (x, y) in feet:
+            dx = x - a.width // 2 - OLDMONK_DOG[0] + d.width // 2
+            dy = y - (a.height - 1) - OLDMONK_DOG[1] + (d.height - 1)
+            assert 0 <= dx < d.width and 0 <= dy < d.height and d.getpixel((dx, dy))[3], \
+                "tibbie/%s at %s leaves a toe showing at %d,%d" % (dn, OLDMONK_DOG, x, y)
 
 
 def strip(names, path, scale, bg="#5fb04a", gap=3, tile=None):
@@ -849,6 +962,39 @@ def strip(names, path, scale, bg="#5fb04a", gap=3, tile=None):
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     out.convert("RGB").save(path)
     return path
+
+
+def oldmonk_preview(grass):
+    """chars_oldmonk.png (8x) and chars_oldmonk_2x.png: the standing monk for
+    scale, both frames with cold feet, both frames with a tibbie asleep on his
+    feet at OLDMONK_DOG, and the two talk-box portraits."""
+    tib = load_sheet("tibbie")
+    W, H = 232, 52
+    out = blank(W, H, "#5fb04a")
+    if grass is not None:
+        for ty in range(0, H, 16):
+            for tx in range(0, W, 16):
+                out.paste(grass, (tx, ty))
+
+    def at(im, x, y):                      # bottom-centre anchor, as the game draws
+        out.alpha_composite(im, (x - im.width // 2, y - (im.height - 1)))
+
+    base = 34
+    at(sh.get("monk_0"), 12, base)
+    at(sh.get("oldmonk_0"), 40, base)
+    at(sh.get("oldmonk_1"), 70, base)
+    for i, x in enumerate((102, 134)):
+        at(sh.get("oldmonk_%d" % i), x, base)
+        if "sleep_%d" % i in tib:
+            at(tib["sleep_%d" % i], x + OLDMONK_DOG[0], base + OLDMONK_DOG[1])
+    for i, key in enumerate(("monk_0", "oldmonk_0")):
+        bx, by = 158 + i * 36, 8
+        rect(out, bx - 1, by - 1, bx + 32, by + 32, C["outline"])
+        rect(out, bx, by, bx + 31, by + 31, C["pl2"])
+        at(sh.get(key), bx + 16, by + 29)
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    out.resize((W * 8, H * 8), Image.NEAREST).convert("RGB").save(PV % "oldmonk")
+    out.resize((W * 2, H * 2), Image.NEAREST).convert("RGB").save(PV % "oldmonk_2x")
 
 
 def previews():
@@ -873,6 +1019,8 @@ def previews():
         far2.alpha_composite(sh.get("mountain_far"), (x, 2))
         far2.alpha_composite(sh.get("mountain_near"), (x, 68))
     far2.resize((960, 472), Image.NEAREST).convert("RGB").save(PV % "mtn")
+
+    oldmonk_preview(grass)
 
     z = blank(32, 28, "#7cc4ea")
     z.alpha_composite(sh.get("balloon_red").crop((8, 44, 40, 72)))

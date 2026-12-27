@@ -360,7 +360,19 @@ def pine(tiers, seed, snow=False, trunk_top=40, cx=16, ol=None):
                     if top == depth - 1:
                         col = C["sn1"] if u < 0.4 else C["sn0"]
                     put(img, x, y, col)
-    return outline(img, ol or C["outline"])
+    # The needles are edged in the darkest pine green, as the broadleaf canopies are edged in green: a plum line
+    # round every pine made the forest look inked beside the other trees. The trunk keeps the plum outline.
+    out = outline(img, ol or C["p0"])
+    wood = [rgba(C[k]) for k in ("wd0", "wd1", "wd2", "wd3")]
+    for y in range(h):
+        for x in range(w):
+            if img.getpixel((x, y))[3] or not out.getpixel((x, y))[3]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if 0 <= x + dx < w and 0 <= y + dy < h and img.getpixel((x + dx, y + dy)) in wood:
+                    put(out, x, y, C["outline"])
+                    break
+    return out
 
 
 sh.add_img("pine_0", pine([(2, 12, 5.5), (8, 21, 8.5), (15, 31, 11.5), (24, 41, 14)], seed=1))
@@ -1136,6 +1148,25 @@ paws = blank(16, 16)
 paws.alpha_composite(G(PAW), (9, 1))
 paws.alpha_composite(G(PAW), (2, 9))
 sh.add_img("pawprints", paws)
+# One small print, for the trail a dog leaves behind: pressed into sand (a shade darker than the sand) and into
+# snow (the blue of a snow shadow). up: toes to the north; side: toes to the east (the game flips it for west).
+PAW_UP = """
+.k.k.
+k...k
+.kkk.
+.kkk.
+"""
+PAW_SIDE = """
+.k.k
+kk..
+kk.k
+.k..
+"""
+for _n, _c in (("sand", C["sa0"]), ("snow", C["sn0"])):
+    up = G(PAW_UP, pal={"k": _c})
+    sh.add_img("paw_%s_up" % _n, up, anchor=(2, 2))
+    sh.add_img("paw_%s_down" % _n, up.transpose(Image.FLIP_TOP_BOTTOM), anchor=(2, 1))
+    sh.add_img("paw_%s_side" % _n, flip_h(G(PAW_SIDE, pal={"k": _c})), anchor=(2, 2))
 
 sh.add_img("dust_0", G("""
 ................
@@ -1239,6 +1270,49 @@ sh.add_img("firefly", G("""
 .I.
 IJI
 .I.
+"""))
+# butterflies in two more colours (same wings): a cabbage white and a little blue
+for _n, _pal in (("w", {"Q": C["s3"], "S": C["white"], "X": C["s5"]}), ("b", {"Q": C["b1"], "S": C["b3"], "X": C["b2"]})):
+    sh.add_img("butterfly_%s_0" % _n, G("""
+    ........
+    .QQ..QQ.
+    QSXooXSQ
+    QSSooSSQ
+    .QXooXQ.
+    .QQ..QQ.
+    ........
+    ........
+    """, pal=_pal))
+    sh.add_img("butterfly_%s_1" % _n, G("""
+    ........
+    ..Q..Q..
+    .QXooXQ.
+    .QSooSQ.
+    ..QooQ..
+    ..Q..Q..
+    ........
+    ........
+    """, pal=_pal))
+# the bird at rest (facing right; bird_0/1 are its two wing beats): perched, and dipping to peck
+sh.add_img("bird_sit_0", G("""
+........
+........
+....22..
+...1232o
+..12233H
+.122333.
+1.1331..
+...G.G..
+"""))
+sh.add_img("bird_sit_1", G("""
+........
+........
+........
+...12...
+..1222..
+.122322o
+1.1333H.
+...G.G..
 """))
 
 MARMOT_HEAD = """
@@ -1386,6 +1460,9 @@ need("carrot_0 carrot_1 carrot_2 carrot_3 pumpkin_0 pumpkin_1 pumpkin_2 pumpkin_
 need("sunflower_0 sunflower_1 sunflower_2 sunflower_3", 16, 32)
 need("dig_spot hole sparkle_0 sparkle_1 sparkle_2 sparkle_3 pawprints dust_0 dust_1 dust_2", 16, 16)
 need("butterfly_0 butterfly_1 bird_0 bird_1", 8, 8)
+need("butterfly_w_0 butterfly_w_1 butterfly_b_0 butterfly_b_1 bird_sit_0 bird_sit_1", 8, 8)
+need("paw_sand_up paw_sand_down paw_snow_up paw_snow_down", 5, 4)
+need("paw_sand_side paw_snow_side", 4, 4)
 need("firefly", 3, 3)
 need("yak_0 yak_1", 32, 24)
 need("marmot_0 marmot_1", 16, 16)
@@ -1415,7 +1492,9 @@ GROUPS = {
     "small": ["flower_red", "flower_blue", "flower_yellow", "flower_white", "flower_pink", "tallgrass_0",
               "tallgrass_1", "reeds_0", "reeds_1", "lilypad", "lilypad_flower", "mushroom", "pinecone_ground", "fern",
               "marmot_0", "marmot_1", "dig_spot", "hole", "pawprints", "dust_0", "dust_1", "dust_2", "sparkle_0",
-              "sparkle_1", "sparkle_2", "sparkle_3", "butterfly_0", "butterfly_1", "bird_0", "bird_1", "firefly"],
+              "sparkle_1", "sparkle_2", "sparkle_3", "butterfly_0", "butterfly_1", "bird_0", "bird_1", "firefly",
+              "butterfly_w_0", "butterfly_w_1", "butterfly_b_0", "butterfly_b_1", "bird_sit_0", "bird_sit_1",
+              "paw_sand_up", "paw_sand_down", "paw_sand_side", "paw_snow_up", "paw_snow_down", "paw_snow_side"],
     "crops": ["bean_0", "bean_1", "bean_2", "bean_3", "bean_4", "sunflower_0", "sunflower_1", "sunflower_2",
               "sunflower_3", "carrot_0", "carrot_1", "carrot_2", "carrot_3", "pumpkin_0", "pumpkin_1", "pumpkin_2",
               "pumpkin_3"],

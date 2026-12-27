@@ -53,10 +53,28 @@
     TB.resize();
     window.addEventListener("resize", TB.resize);
     window.addEventListener("orientationchange", TB.resize);
+    // a phone reports its new notch and home-bar insets a beat after it has turned: measure once more
+    window.addEventListener("orientationchange", function () { setTimeout(TB.resize, 350); });
   };
 
+  // The room the canvas may fill, in CSS px: the window, less whatever the page has set aside around the
+  // canvas. tibbies.css pads the stage by the notch and home-bar insets (env(safe-area-inset-*)), so the
+  // game and its buttons are never under them. On a desktop the padding is nothing and this is the window.
+  function room() {
+    var W = window.innerWidth, H = window.innerHeight;
+    try {
+      var stage = view.canvas && view.canvas.parentNode;
+      var cs = stage && window.getComputedStyle ? window.getComputedStyle(stage) : null;
+      if (cs) {
+        W -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        H -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      }
+    } catch (e) {}
+    return { w: Math.max(200, W), h: Math.max(200, H) };
+  }
+
   TB.resize = function () {
-    var W = Math.max(200, window.innerWidth), H = Math.max(200, window.innerHeight);
+    var rm = room(), W = rm.w, H = rm.h;
     var fit = Math.min(W / 280, H / 190);
     var s = Math.max(2, Math.floor(fit));
     if (W < 520 && H > W) s = 2; // phones held upright: keep the room wide enough for text
@@ -214,7 +232,8 @@
   // ---------------------------------------------------------------- input
   var input = (TB.input = {
     down: {}, pressedNow: {}, taps: [], touch: false,
-    joy: { active: false, x: 0, y: 0, sx: 0, sy: 0, id: -1 },
+    // run: the stick is pushed past its rim (valley sprint). d: how far the finger is from the base, game px.
+    joy: { active: false, x: 0, y: 0, sx: 0, sy: 0, id: -1, run: false, d: 0 },
     pointer: { x: -1, y: -1, down: false },
     locked: false,
   });
@@ -292,7 +311,13 @@
     try { if (window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches) input.touch = true; } catch (e0) {}
     // Two fingers at once: one may steer (start) while another presses a button or a dialog (uiId).
     var start = null, uiId = null;
-    function joyOff() { input.joy.active = false; input.joy.x = 0; input.joy.y = 0; }
+    function joyOff() { var j = input.joy; j.active = false; j.x = 0; j.y = 0; j.run = false; j.d = 0; }
+    // Running with the stick: full walking speed is at JOY_MAX game px from where the finger came down.
+    // Push on past RUN_ON and the dog runs; it keeps running until the finger comes back inside RUN_OFF,
+    // so a thumb resting on the line does not flicker between the two.
+    var JOY_MAX = 22, RUN_ON = 34, RUN_OFF = 28;
+    // Double-tap: a second tap this soon after the last one, this close to it (game px), is marked dbl.
+    var DOUBLE_MS = 380, DOUBLE_PX = 16, lastTap = null;
     canvas.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       if (e.pointerType === "touch") input.touch = true;
@@ -321,11 +346,19 @@
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d > 5) start.moved = true;
       if (start.moved) {
-        var j = input.joy, max = 22;
+        var j = input.joy, max = JOY_MAX;
         j.active = true; j.sx = start.x; j.sy = start.y;
         var m = Math.min(1, d / max);
         j.x = d > 0 ? (dx / d) * m : 0; j.y = d > 0 ? (dy / d) * m : 0;
         if (m < 0.25) { j.x = 0; j.y = 0; }
+        j.d = d;
+        // A stick that began close to the edge of the screen has no room to be pushed past its rim that
+        // way: a finger at full tilt and hard against that edge counts as past it.
+        // (only when the push is mainly toward that edge: steering along an edge is not running)
+        var adx = Math.abs(dx), ady = Math.abs(dy);
+        var pinned = m >= 1 && ((dx < 0 && adx >= ady && p.x < 4) || (dx > 0 && adx >= ady && p.x > view.w - 4) || (dy < 0 && ady >= adx && p.y < 4) || (dy > 0 && ady >= adx && p.y > view.h - 4));
+        if (j.run) { if (d < RUN_OFF && !pinned) j.run = false; }
+        else if (d > RUN_ON || pinned) j.run = true;
       }
     });
     // cancelled: the browser took the touch away (edge gesture, palm, a call). Nothing is pressed, nobody walks.
@@ -335,7 +368,13 @@
         if (TB.ui && cancelled) { if (TB.ui.cancelPress) TB.ui.cancelPress(); }
         else if (TB.ui && TB.ui.hitTest) { var q = pos(e); TB.ui.hitTest(q.x, q.y, false); }
       } else if (start && e.pointerId === start.id) {
-        if (!cancelled && !start.moved && performance.now() - start.t < 600) { var p = pos(e); input.taps.push({ x: p.x, y: p.y }); }
+        var now = performance.now();
+        if (!cancelled && !start.moved && now - start.t < 600) {
+          var p = pos(e), tap = { x: p.x, y: p.y, t: now, dbl: false };
+          if (lastTap && now - lastTap.t < DOUBLE_MS && Math.abs(p.x - lastTap.x) < DOUBLE_PX && Math.abs(p.y - lastTap.y) < DOUBLE_PX) tap.dbl = true;
+          lastTap = tap;
+          input.taps.push(tap);
+        } else lastTap = null;   // a drag in between: the next tap starts afresh
         joyOff();
         start = null;
       }
@@ -344,7 +383,7 @@
     canvas.addEventListener("pointerup", function (e) { end(e, false); });
     canvas.addEventListener("pointercancel", function (e) { end(e, true); });
     window.addEventListener("blur", function () {
-      start = null;
+      start = null; lastTap = null; joyOff();
       if (uiId !== null) { uiId = null; if (TB.ui && TB.ui.cancelPress) TB.ui.cancelPress(); }
       input.pointer.down = false;
     });
@@ -386,7 +425,9 @@
       forage: {},        // node id -> day picked
       dug: {},           // spot id -> day dug
       wheels: {},        // wheel id -> day spun
-      delve: { best: 0, runs: 0, gear: [], charms: {}, banked: 0 },
+      // bosses: kind -> times shooed. brave: id (or "you") -> 1, there when The Cone was shooed.
+      // runs: cave runs come back from. from: the start floor last chosen (1, 6, 11 or 16).
+      delve: { best: 0, runs: 0, gear: [], charms: {}, banked: 0, bosses: {}, brave: {}, from: 1 },
       settings: { sound: true, music: true },
       facts: [],
       seenEnding: false,
@@ -397,6 +438,55 @@
   // The valley then lives in memory only: never swap it for whatever older save is on disk.
   store.failed = false;
   function unsaved() { return !!(store.failed && TB.state && TB.state.started); }
+
+  // Bring an older save up to date. Safe to run on every load: each step only moves what is still
+  // under an old name, or fills in what is still missing.
+  var RENAMED = { bao: "fluff", kiku: "hana" };   // placeholder friend ids -> the real ones
+  function renameKeys(o) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return;
+    Object.keys(o).forEach(function (k) {
+      // "fq_bao", "friend_bao", "bao_something", or the bare id
+      var k2 = k.split("_").map(function (p) { return RENAMED.hasOwnProperty(p) ? RENAMED[p] : p; }).join("_");
+      if (k2 === k) return;
+      if (o[k2] === undefined || o[k2] === null || (typeof o[k] === "number" && typeof o[k2] === "number" && o[k] > o[k2])) o[k2] = o[k];
+      delete o[k];
+    });
+  }
+  function renameIds(list) {
+    if (!Array.isArray(list)) return list;
+    var out = [];
+    list.forEach(function (id) {
+      if (typeof id === "string" && RENAMED.hasOwnProperty(id)) id = RENAMED[id];
+      if (out.indexOf(id) < 0) out.push(id);
+    });
+    return out;
+  }
+  store.migrate = function (s) {
+    if (!s || typeof s !== "object") return s;
+    if (!s.flags || typeof s.flags !== "object") s.flags = {};
+    if (!s.delve || typeof s.delve !== "object") s.delve = store.fresh().delve;
+    var d = s.delve, fl = s.flags;
+    // Bao became Fluff and Kiku became Hana
+    renameKeys(fl); renameKeys(d.seen); renameKeys(d.brave); renameKeys(s.met);
+    if (Array.isArray(s.followers)) s.followers = renameIds(s.followers);
+    if (Array.isArray(d.team)) d.team = renameIds(d.team);
+    if (Array.isArray(s.facts)) s.facts = renameIds(s.facts);
+    // the big dreams already quieted, worked out from how deep this save has been
+    if (!d.bosses || typeof d.bosses !== "object" || Array.isArray(d.bosses)) d.bosses = {};
+    if (!d.brave || typeof d.brave !== "object" || Array.isArray(d.brave)) d.brave = {};
+    var best = d.best || 0, b = d.bosses;
+    if (best >= 6 && !b.boss_balloon) b.boss_balloon = 1;
+    if (best >= 11 && !b.boss_vacuum) b.boss_vacuum = 1;
+    if (best >= 16 && !b.boss_storm) b.boss_storm = 1;
+    if ((best >= 21 || d.treats > 0) && !b.boss_cone) b.boss_cone = 1;
+    // whoever shooed The Cone was there: the player's own brave sticker (who came along is not known)
+    if (b.boss_cone > 0 && !d.brave.you) d.brave.you = 1;
+    if (typeof d.runs !== "number") d.runs = 0;
+    if (d.from !== 6 && d.from !== 11 && d.from !== 16) d.from = 1;
+    // Calpurnia goes where Braxton goes
+    if (fl.fq_braxton >= 2 && !(fl.fq_calpurnia >= 2)) fl.fq_calpurnia = 2;
+    return s;
+  };
 
   store.load = function () {
     if (unsaved()) return true;
@@ -411,6 +501,7 @@
           Object.keys(f[k]).forEach(function (k2) { if (s[k][k2] === undefined) s[k][k2] = f[k][k2]; });
         }
       });
+      try { store.migrate(s); } catch (e) { if (window.console) console.error("[tibbies] save migration", e); }
       TB.state = s;
       return true;
     }

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var TB = window.TB;
-  var SHEETS = ["tibbie", "terrain", "nature", "structures", "items", "ui", "font", "chars", "friends", "delve", "delve2"];
+  var SHEETS = ["tibbie", "terrain", "nature", "structures", "items", "ui", "font", "chars", "friends", "cat", "delve", "delve2"];
 
   var canvas = document.getElementById("tb-canvas");
   var loading = document.getElementById("tb-loading");
@@ -44,11 +44,36 @@
     give: function (id, n) { TB.inv.add(id, n || 1); },
     warp: function (tx, ty) { TB.player.x = tx * 16 + 8; TB.player.y = ty * 16 + 11; TB.trailReset(TB.player.x, TB.player.y); TB.play.cam.x = TB.player.x - TB.view.w / 2; TB.play.cam.y = TB.player.y - TB.view.h / 2; },
     join: function (id) { var d = TB.play.dogs[id]; if (d && d.wild) { d.wild = false; d.hidden = false; TB.game.befriend(d); } },
+    // befriend the dogs who are not tibbies (all of them, or one by id), skipping their quests
+    // (every id in TB.data.friends works: "sprinkles" joins Leo, Calpurnia comes with Braxton)
+    friends: function (id) {
+      var D = TB.data, st = TB.state;
+      (id ? [id] : D.friendIds || []).forEach(function (f) {
+        var def = (D.friends || {})[f];
+        if (!def) return;
+        st.flags["friend_" + f] = st.flags["friend_" + f] || 1;
+        if (def.want && def.want.returns) { st.flags[f + "_n"] = def.want.returns; st.flags[f + "_runs"] = st.delve.runs || 0; }
+        TB.game.friendJoin(f, true);
+      });
+      return TB.game.cavers();
+    },
+    // mark a big dream as shooed: "boss_balloon" | "boss_vacuum" | "boss_storm" | "boss_cone" (or without
+    // the "boss_"); no argument marks all four. Returns st.delve.bosses.
+    boss: function (kind) {
+      var st = TB.state, d = st.delve, all = TB.data.bossKinds || ["boss_balloon", "boss_vacuum", "boss_storm", "boss_cone"];
+      if (!d.bosses) d.bosses = {};
+      if (kind && String(kind).indexOf("boss_") !== 0) kind = "boss_" + kind;
+      (kind ? [kind] : all).forEach(function (k) { d.bosses[k] = (d.bosses[k] || 0) + 1; });
+      TB.store.write();
+      return d.bosses;
+    },
+    // where the lost brother has got to: 0 not seen, 1 and 2 slipped away, 3 following you, 4 home
+    sprinkles: function (n) { TB.state.flags.sprinkles = n === undefined ? 0 : n; TB.store.write(); return TB.state.flags.sprinkles; },
     joinAll: function (n) { (TB.data.roster || []).slice(0, n || 99).forEach(function (r) { TB.debug.join(r.id); }); },
     hour: function (h) { TB.state.clock = h * 60; },
     // stand next to a dog, person or tile and face it
     near: function (who) {
-      var t = typeof who === "string" ? (TB.play.dogs[who] || TB.play.people.filter(function (p) { return p.id === who; })[0]) : who;
+      var t = typeof who === "string" ? (TB.play.dogs[who] || (TB.play.animal && TB.play.animal(who)) || TB.play.people.filter(function (p) { return p.id === who; })[0]) : who;   // (Calpurnia is not one of play.people)
       if (!t) return "no such target";
       var tx = Math.floor(t.x / 16), ty = Math.floor(t.y / 16), opts = [[0, 1], [0, -1], [1, 0], [-1, 0]];
       for (var i = 0; i < opts.length; i++) {
@@ -61,7 +86,7 @@
     ui: function () {
       var t = TB.ui.top();
       if (!t) return null;
-      if (t.kind === "dialogue") return { kind: "dialogue", who: t.who && t.who.name, line: t.lines[t.i], left: t.lines.length - t.i - 1 };
+      if (t.kind === "dialogue") { var c = t.cur(); return { kind: "dialogue", who: c.who && c.who.name, line: c.text, left: t.lines.length - t.i - 1 }; }   // (a line may be {text, who})
       if (t.kind === "menu") { var items = typeof t.cfg.items === "function" ? t.cfg.items() : t.cfg.items; return { kind: "menu", title: t.cfg.title, sel: t.sel, items: items.map(function (it) { return (it.disabled ? "(x) " : "") + it.label + (it.right ? " | " + it.right : ""); }) }; }
       return { kind: t.kind };
     },
@@ -71,10 +96,11 @@
       for (var i = 0; i < (max || 60); i++) {
         var t = TB.ui.top();
         if (!t || t.kind !== "dialogue") { frame(1 / 60); t = TB.ui.top(); if (!t || t.kind !== "dialogue") break; }
-        if (seen[seen.length - 1] !== t.lines[t.i]) seen.push((t.who ? t.who.name + ": " : "") + t.lines[t.i]);
+        var c = t.cur(), said = (c.who ? c.who.name + ": " : "") + c.text;   // (a line may be {text, who})
+        if (seen[seen.length - 1] !== said) seen.push(said);
         TB.input.press("confirm"); frame(1 / 60);
         var t2 = TB.ui.top();
-        if (t2 === t && t2.lines[t2.i] === seen[seen.length - 1].replace(/^[^:]*: /, "")) { TB.input.press("confirm"); frame(1 / 60); }
+        if (t2 === t && t2.i < t2.lines.length && t2.cur().text === c.text) { TB.input.press("confirm"); frame(1 / 60); }
         for (var k = 0; k < 4; k++) frame(1 / 60);
       }
       return seen;
