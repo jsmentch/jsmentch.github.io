@@ -1445,6 +1445,110 @@ def shield(frame):
 sh.add_img("shield_0", shield(0))
 sh.add_img("shield_1", shield(1))
 
+
+# ---- the second look of each shared move
+def shield_rose(frame):
+    """Jampa's bubble: bigger, rose, with a soft double rim."""
+    img = ring(34, 15.5, 2.0, [C["k2"], C["k1"]])
+    c = 16.5
+    a0 = -2.2 + frame * 1.2
+    for y in range(34):
+        for x in range(34):
+            if not img.getpixel((x, y))[3]:
+                continue
+            a = math.atan2(y - c, x - c)
+            if abs((a - a0 + math.pi) % (2 * math.pi) - math.pi) < 0.45:
+                put(img, x, y, C["white"])
+            if abs((a - a0) % (2 * math.pi) - math.pi) < 0.3:
+                put(img, x, y, C["k3"])
+    # a small heart of light inside the rim
+    hx, hy = (8, 8) if frame == 0 else (22, 7)
+    for (x, y) in ((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2)):
+        put(img, hx + x, hy + y, C["k3"])
+    return img
+
+
+sh.add_img("shield_rose_0", shield_rose(0))
+sh.add_img("shield_rose_1", shield_rose(1))
+
+PCONE = {"o": C["wd0"], "d": C["wd1"], "m": C["wd2"], "l": C["wd3"], "h": C["wd4"]}
+pc0 = G("pinecone_spin_0", """
+.....oo.....
+....ohlo....
+...ohlldo...
+..olhdlldo..
+..odlldhlo..
+.ohldllddlo.
+.oldhlldldo.
+.odlldhlddo.
+..oddllddo..
+...oddddo...
+....oooo....
+............
+""", PCONE, 12, 12)
+pc1 = G("pinecone_spin_1", """
+............
+.......ooo..
+.....oohhlo.
+....ohldllo.
+...ohlldlho.
+..ohdllhdlo.
+.olldhldldo.
+.odlldldlo..
+.oddldhdo...
+..oddddo....
+...oooo.....
+............
+""", PCONE, 12, 12)
+sh.add_img("pinecone_spin_2", pc0.transpose(Image.ROTATE_270))
+sh.add_img("pinecone_spin_3", pc1.transpose(Image.ROTATE_270))
+
+G("plume", """
+................
+.........ooo....
+.....ooooWWWoo..
+..oooWWWWWWWWWo.
+.oWWWWhWWWWWWxo.
+oWWWWWWWWhWWxo..
+.oxWWWWWWWxxo...
+..ooxxxxxxoo....
+....oooooo......
+................
+""", {"o": C["pl0"], "W": C["pl3"], "h": C["white"], "x": C["pl1"]}, 16, 10)
+
+PETAL = {"a": C["k1"], "b": C["k2"], "c": C["k3"]}
+G("petal_0", """
+......
+..bb..
+.bccb.
+.abba.
+..aa..
+......
+""", PETAL, 6, 6)
+G("petal_1", """
+......
+.bb...
+.bccb.
+..bba.
+...a..
+......
+""", PETAL, 6, 6)
+
+
+def glare_beam():
+    """Metok's: a narrow, hard line of pink."""
+    img = blank(8, 32)
+    for y in range(32):
+        for x in range(8):
+            dx = abs(x - 3.5)
+            if dx > 2.6:
+                continue
+            put(img, x, y, C["white"] if dx < 1 else C["k3"] if dx < 1.6 else C["k1"])
+    return img
+
+
+sh.add_img("glare_beam", glare_beam())
+
 HIT = {"W": C["white"], "Y": C["y3"], "y": C["y2"], "P": C["k2"]}
 G("hit_0", """
 ................

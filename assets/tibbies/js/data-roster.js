@@ -512,7 +512,7 @@
    "deed": "delve5"
   },
   "talent": "lookout",
-  "power": "shield",
+  "power": "company",
   "powerName": "Good Company",
   "lines": {
    "meet": [
@@ -566,7 +566,7 @@
    "qty": 1
   },
   "talent": "forager",
-  "power": "bones",
+  "power": "pinecones",
   "powerName": "Pinecone Orbit",
   "lines": {
    "meet": [
@@ -675,7 +675,7 @@
    "deed": "night"
   },
   "talent": "nose",
-  "power": "howl",
+  "power": "moonsong",
   "powerName": "Moonsong",
   "lines": {
    "meet": [
@@ -729,7 +729,7 @@
    "qty": 1
   },
   "talent": "napper",
-  "power": "sunbeam",
+  "power": "sunpatch",
   "powerName": "Patch of Sun",
   "lines": {
    "meet": [
@@ -784,7 +784,7 @@
    "qty": 1
   },
   "talent": "charmer",
-  "power": "whirl",
+  "power": "plume",
   "powerName": "Plume Flourish",
   "lines": {
    "meet": [
@@ -947,7 +947,7 @@
    "qty": 1
   },
   "talent": "napper",
-  "power": "lullaby",
+  "power": "warmbed",
   "powerName": "Warm Bed",
   "lines": {
    "meet": [
@@ -1002,7 +1002,7 @@
    "qty": 1
   },
   "talent": "lookout",
-  "power": "cone",
+  "power": "count",
   "powerName": "Final Count",
   "lines": {
    "meet": [
@@ -1056,7 +1056,7 @@
    "deed": "wheel"
   },
   "talent": "lucky",
-  "power": "ring",
+  "power": "prayer",
   "powerName": "Prayer Paws",
   "lines": {
    "meet": [

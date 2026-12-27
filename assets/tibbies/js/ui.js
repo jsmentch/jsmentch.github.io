@@ -572,7 +572,11 @@
       draw: function (ctx, isTop) {
         var items = m.items(), n = items.length, touch = TB.input.touch;
         var rowH = cfg.rowH || ui.rowH(), pad = Math.max(0, Math.floor((rowH - 14) / 2));
-        var w = Math.min(view.w - 8, cfg.width || 170);
+        // cfg.side: on a screen wide enough, the description and the button stand beside the list, not under
+        // it, so that the list has the whole height (lw: how wide the list is; the same as w when it is not so)
+        var side = !!cfg.side && view.w >= 296;
+        var w = Math.min(view.w - 8, side ? cfg.side : cfg.width || 170);
+        var lw = side ? Math.max(178, Math.round(w * 0.55)) : w;
         var closable = !cfg.noCancel, edge = closable ? 19 : 0;
         // a title too long for the panel (a confirm question on a phone) wraps instead of running off it
         var tr = cfg.titleRight ? String(typeof cfg.titleRight === "function" ? cfg.titleRight() : cfg.titleRight) : "";
@@ -583,7 +587,7 @@
         var subH = sl.length ? sl.length * 10 + 1 : 0;
         // the description area: as many lines as the longest description wants (it only ever grows, so
         // the panel does not twitch as the selection moves), while three rows still fit above it
-        var hasDesc = cfg.desc !== false, dw = w - 18;
+        var hasDesc = cfg.desc !== false, dw = side ? w - lw - 14 : w - 18;
         var hintH = touch && (hasDesc || cfg.twoTap) ? 10 : 0;
         var btn = cfg.button, btnH = btn ? (touch ? 32 : 28) : 0;   // the big button and the gap above it
         if (hasDesc) {
@@ -597,15 +601,16 @@
             if (cnt > m.need) m.need = cnt;
           }
         }
-        var dMax = Math.max(1, Math.floor((view.h - 16 - titleH - subH - 10 - btnH - Math.min(Math.max(n, 1), 3) * rowH - 4 - hintH) / 10));
+        var dMax = Math.max(1, Math.floor((view.h - 16 - titleH - subH - 10 - btnH - (side ? 0 : Math.min(Math.max(n, 1), 3) * rowH) - 4 - hintH) / 10));
         var dLines = hasDesc ? Math.min(Math.max(m.need, 1), dMax) : 0;
+        m.dLines = dLines;
         var descH = hasDesc || hintH ? 4 + dLines * 10 + hintH : 0;
         // the list
-        var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - descH - subH - 10 - btnH) / rowH));
+        var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - subH - 10 - (side ? 0 : descH + btnH)) / rowH));
         if (cfg.maxRows) maxRows = Math.max(3, Math.min(maxRows, cfg.maxRows));
         var room = maxRows * rowH, gutter = 0;
-        var L = menuLayout(items, w, rowH, 0);
-        if (L.total > room) { gutter = 12; L = menuLayout(items, w, rowH, gutter); }   // a scrolling list keeps a gutter for its arrows
+        var L = menuLayout(items, lw, rowH, 0);
+        if (L.total > room) { gutter = 12; L = menuLayout(items, lw, rowH, gutter); }   // a scrolling list keeps a gutter for its arrows
         L.room = room;
         for (var b = n - 1, tail = 0; b >= 0; b--) { tail += L.hts[b]; if (tail > room) { L.maxScroll = Math.min(b + 1, n - 1); break; } }
         m.lay = L;
@@ -616,7 +621,7 @@
         var rows = n ? m.vis(m.scroll) : 0;
         m.rows = rows;
         var listH = Math.min(L.total, room);
-        var h = titleH + subH + listH + descH + 10 + btnH;
+        var h = titleH + subH + 10 + (side ? Math.max(listH, descH + btnH) : listH + descH + btnH);
         var x = cfg.x !== undefined ? cfg.x : Math.round((view.w - w) / 2);
         var y = cfg.y !== undefined ? cfg.y : Math.round((view.h - h) / 2);
         if (x + w > view.w - 4) x = view.w - 4 - w;
@@ -636,7 +641,7 @@
         if (titleH > 4) cy += titleH - 1;
         for (var si = 0; si < sl.length; si++) TB.text(ctx, sl[si], x + 9, cy - 2 + si * 10, { color: TB.COL.inkSoft });
         cy += subH;
-        var rw = w - 8 - gutter, ry = cy;
+        var rw = lw - 8 - gutter, ry = cy;
         for (var r = 0; r < rows; r++) {
           var i = m.scroll + r, it = items[i], row = L.rows[i], rh = L.hts[i];
           if (i === m.sel && isTop && !m.onBtn) TB.hilite(ctx, x + 4, ry - 2, rw, rh + 1);
@@ -644,14 +649,14 @@
           if (it.icon) { TB.spr(ctx, it.icon, lx - 2 + (it.iconDx || 0), ry - 3 + pad + (it.iconDy || 0), { tl: true }); lx += 17; }
           var col = it.disabled ? TB.COL.dim : TB.COL.ink;
           for (var k = 0; k < row.lines.length; k++) TB.text(ctx, row.lines[k], lx, ry + 2 + pad + k * 10, { color: col });
-          if (row.right) TB.text(ctx, row.right, x + w - 10 - gutter, ry + 2 + pad + row.rline * 10, { align: "right", color: it.disabled ? TB.COL.dim : TB.COL.goldDark });
+          if (row.right) TB.text(ctx, row.right, x + lw - 10 - gutter, ry + 2 + pad + row.rline * 10, { align: "right", color: it.disabled ? TB.COL.dim : TB.COL.goldDark });
           (function (idx) { ui.hot(x + 4, ry - 2, rw, rh, function () { m.tap(idx); }); })(i);
           ry += rh;
         }
         if (gutter) {
           // the gutter: two arrows (each tap turns the list by a page, less a row so the place is not
           // lost) and between them a mark that shows how far down the list is
-          var gx = x + w - 13, up = m.scroll > 0, dn = m.scroll < L.maxScroll;
+          var gx = x + lw - 13, up = m.scroll > 0, dn = m.scroll < L.maxScroll;
           var t0 = cy + 9, tlen = Math.max(4, listH - 22);
           var th = Math.max(4, Math.min(tlen, Math.round(tlen * room / L.total)));
           var tp = t0 + Math.round((tlen - th) * (L.maxScroll ? m.scroll / L.maxScroll : 0));
@@ -660,18 +665,19 @@
           TB.spr(ctx, "ui/i_arrow_u", gx, cy - 1, { tl: true, alpha: up ? 1 : 0.3 });
           TB.spr(ctx, "ui/i_arrow_d", gx, cy + listH - 11, { tl: true, alpha: dn ? 1 : 0.3 });
           var page = function (dir) { if (m.scrollBy(dir * Math.max(1, rows - 1))) TB.sfx("move"); };
-          if (up) ui.hot(x + w - 19, cy - 3, 22, 22, function () { page(-1); });
-          if (dn) ui.hot(x + w - 19, cy + listH - 21, 22, 22, function () { page(1); });
+          if (up) ui.hot(x + lw - 19, cy - 3, 22, 22, function () { page(-1); });
+          if (dn) ui.hot(x + lw - 19, cy + listH - 21, 22, 22, function () { page(1); });
         }
         if (descH) {
           var cur = m.onBtn ? btn : items[m.sel], d = hasDesc && cur && cur.desc;
-          var dy = cy + listH + 3;
+          var dy = side ? cy - 1 : cy + listH + 3, dx = side ? x + lw + 5 : x + 9;
           ctx.fillStyle = "rgba(107,68,48,0.35)";
-          ctx.fillRect(x + 8, dy - 2, w - 16, 1);
+          if (side) ctx.fillRect(x + lw, cy, 1, y + h - 8 - cy);
+          else ctx.fillRect(x + 8, dy - 2, w - 16, 1);
           if (d) {
             var dl = TB.wrap(String(typeof d === "function" ? d() : d), dw);
             if (dl.length > dLines) { dl = dl.slice(0, dLines); dl[dLines - 1] = TB.fit(dl[dLines - 1], dw, "f", true); }
-            for (var j = 0; j < dl.length; j++) TB.text(ctx, dl[j], x + 9, dy + 1 + j * 10, { color: TB.COL.inkSoft });
+            for (var j = 0; j < dl.length; j++) TB.text(ctx, dl[j], dx, dy + 1 + j * 10, { color: TB.COL.inkSoft });
           }
           if (hintH && cur && isTop) {
             var hint = cur.hint !== undefined ? cur.hint : cur.disabled ? "" : (cfg.twoTap || d) ? "Tap again to choose" : "";
@@ -681,7 +687,7 @@
         }
         if (btn) {
           // one tap is enough: it is a button, and it says what it does
-          var bh = btnH - 6, bx = x + 8, bw = w - 16, by = y + h - 6 - bh;
+          var bh = btnH - 6, bx = side ? x + lw + 5 : x + 8, bw = side ? w - lw - 13 : w - 16, by = y + h - 6 - bh;
           if (m.onBtn && isTop) TB.hilite(ctx, bx - 2, by - 2, bw + 4, bh + 4);
           TB.button(ctx, String(typeof btn.label === "function" ? btn.label() : btn.label), bx, by, bw, function () { m.onBtn = true; m.pickBtn(); }, { h: bh, font: "b" });
         }

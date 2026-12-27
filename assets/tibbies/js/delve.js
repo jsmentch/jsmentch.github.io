@@ -67,8 +67,8 @@
   var TUNE = {
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
     hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
-    hpD: 0.07, hpVet: 2.5, hpLoop: 0.35,      // past floor 5: growth per floor, the Waiting Room's step up, growth per floor past the bottom
-    spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5, and again past the bottom)
+    hpD: 0.07, hpVet: 2.5, hpLoop: 0.15, hpStep: 1.2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
+    spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5)
     capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
     waveEvery: 7, waveA: 6, waveB: 3,         // the big waves
@@ -84,6 +84,17 @@
     // moves always gets down in the end, and an ordinary floor is over long before any of this begins.
     tireAt: 70, tireBoss: 170, tireK: 0.05, tireMax: 8,
   };
+  // Past the bottom the dream climbs a step every five floors (stepOf: 0 for floors 21 to 25, 1 for 26 to 30...),
+  // and at each step somebody else joins the pack. The first step is gentler than the bottom was; after that the
+  // crowds, their pace and what a bump costs all grow, or a big pack would find it easier the further it went.
+  TUNE.loop = {
+    wave: 10, waveK: 9,                       // the big waves are as big as on this floor of the caves, and so many floors more each step
+    cap: 48, capK: 12, capMax: 100,           // how many may be up at once
+    spd: 0.08, spdMax: 1.7,                   // Jitter speed, added each step
+    grit: 0.6,                                // each step they shrug off shoves and wake from being stopped that much sooner
+    hurt: [2, 2, 3, 3, 4],                    // half-hearts a bump costs, by step (the last one from there on)
+  };
+  function stepOf(f) { return f <= 20 ? -1 : Math.floor((f - 21) / 5); }
   delve.tune = TUNE;
 
   function xpNeed(level) { var n = level - 1; return Math.floor(TUNE.xpA + TUNE.xpB * n + TUNE.xpC * n * n); }
@@ -99,14 +110,16 @@
   // straight line carried on from floor 4, the last ordinary floor before it (hpD a floor, about as fast as a
   // pack's moves grow): a deep floor is hard for who is on it, not for how long each of them takes. The Waiting
   // Room is a step up (hpVet): its Jitters are easier to walk round, so they can stand more shooing. Past the
-  // bottom, in the dream that comes round again, every floor is hpLoop tougher than the one before, for ever.
+  // bottom, in the dream that comes round again, it climbs for ever, and faster every five floors: somebody else
+  // joins the pack each time (see helperArrives), and the dream has to get harder than the pack gets strong.
   // (Measured with bots over a few thousand runs: see CHECKPOINTS for what a pack has by then.)
   function hpEarly(f) { var n = f - 1; return 1 + TUNE.hpA * n + TUNE.hpB * n * n; }
   function hpMult(f) {
-    var t = Math.min(f, 20), m = t <= 5 ? hpEarly(t) : hpEarly(4) + TUNE.hpD * (t - 4) + (t >= 16 ? TUNE.hpVet : 0);
-    return TUNE.hp * (m + TUNE.hpLoop * Math.max(0, f - 20));
+    var t = Math.min(f, 20), m = t <= 5 ? hpEarly(t) : hpEarly(4) + TUNE.hpD * (t - 4) + (isVet(f) ? TUNE.hpVet : 0);
+    var d = Math.max(0, f - 20), k = Math.max(0, stepOf(f));
+    return TUNE.hp * (m + TUNE.hpLoop * d + TUNE.hpStep * k * (k + 1));
   }
-  function quotaFor(f) { return 18 + 7 * f; }
+  function quotaFor(f) { return f <= 20 ? 18 + 7 * f : 158 + 2 * (f - 20); } // (past the bottom: harder, not longer)
 
   // which Jitters walk a floor: [kind, weight, first cave floor]
   var CAVE_POOL = [
@@ -125,12 +138,12 @@
   };
 
   function buildPool(f) {
-    var t = themeFloor(f), loop = f > 20, src, out = [], total = 0, i;
+    var t = themeFloor(f), loop = f > 25, src, out = [], total = 0, i;
     if (isBoss(f)) src = BOSS_ADDS[bossKind(f)];
     else src = t >= 16 ? VET_POOL : CAVE_POOL;
     for (i = 0; i < src.length; i++) {
       var k = src[i], w = k[1];
-      if (!loop && k[2] > t) continue;
+      if (!loop && k[2] > (f > 20 ? t + 8 : t)) continue; // (just past the bottom: most of them, not yet all)
       if (k[2] === t && t > 1) w *= 2.2;          // the newcomer gets the floor
       if (k[0] === "spark" && t > 4) w *= 0.6;
       out.push({ kind: k[0], w: w });
@@ -841,7 +854,7 @@
 
   function spawnEnemy(kind, x, y) {
     if (R.en.length >= MAXE - 2) return null;
-    var k = KINDS[kind], e = R.free.pop() || { it: new Float32Array(8) };
+    var k = KINDS[kind], e = R.free.pop() || { it: new Float32Array(16) };
     e.dk = 0; e.kind = kind; e.k = k;
     e.x = clamp(x, X0, X1); e.y = clamp(y, Y0, Y1);
     e.vx = 0; e.vy = 0; e.mx = 0; e.my = 0;
@@ -852,7 +865,7 @@
     e.spawnT = 0.45; e.dead = false; e.state = 0; e.st = 0; e.a = 0; e.b = 0; e.c = 0; e.dx = 0; e.dy = 0;
     e.scale = 1; e.small = false; e.carry = 0; e.z = 0; e.counts = !k.boss; e.face = 1; e.xp = k.xp;
     e.sx = e.x; e.sy = e.y; // where it stood before the crowd shoved it (see separate)
-    for (var i = 0; i < 8; i++) e.it[i] = 0;
+    for (var i = 0; i < 16; i++) e.it[i] = 0;
     if (k.init) k.init(e);
     R.en.push(e);
     return e;
@@ -870,7 +883,7 @@
     if (e.state === 1 && e.k.open) { dmg *= 0.3; kb *= 0.3; } // an open umbrella
     e.hp -= dmg; e.flash = 0.1;
     if (kb) {
-      var f = kb * e.k.kb;
+      var f = kb * e.k.kb / (R.grit || 1);
       e.vx += kx * f; e.vy += ky * f;
       var v = e.vx * e.vx + e.vy * e.vy;
       if (v > 102400) { v = 320 / Math.sqrt(v); e.vx *= v; e.vy *= v; }
@@ -979,7 +992,7 @@
     for (var i = 0; i < n; i++) {
       var e = Q[i], dx = e.x - x, dy = e.y - y, d = Math.sqrt(dx * dx + dy * dy) || 1;
       if (dmg > 0) hit(e, dmg, dx / d, dy / d, kb);
-      else { var f = kb * e.k.kb; e.vx += (dx / d) * f; e.vy += (dy / d) * f; }
+      else { var f = kb * e.k.kb / (R.grit || 1); e.vx += (dx / d) * f; e.vy += (dy / d) * f; }
       any = true;
     }
     return any;
@@ -1006,7 +1019,7 @@
       if (e.spawnT > 0) e.spawnT -= dt;
       var dx = pl.x - e.x, dy = pl.y - e.y, d = Math.sqrt(dx * dx + dy * dy) || 0.001;
       if (e.stun > 0) {
-        e.stun -= dt; e.mx = 0; e.my = 0;
+        e.stun -= dt * (e.stun < 50 ? R.grit || 1 : 1); e.mx = 0; e.my = 0;
         // a rocket stopped in the air has flown as far as it is going to: it goes up in lights where it is, and
         // must fizz and show its line again before it flies (no flight without its dots: see drawFwTells)
         if (k.fw === 2 && e.state === 2) {
@@ -1369,6 +1382,7 @@
     var live = !pose, st = pose || d.state, moving = live && d.moving, bark = live && d.barkT > 0, spin = live ? d.spin : 0, key;
     var base = d.dir === "left" || d.dir === "right" ? "side" : d.dir;
     if (t === undefined) t = d.t;
+    if (live && !st && moving && d.running) st = "run";
     O.flip = false;
     if (pose === "portrait") { key = d.friend ? TB.friendSpr(d.friend, "portrait") : null; return key && TB.has(key) ? key : null; }
     if (d.friend) { if (d.dir === "left") d.faceL = true; else if (d.dir === "right") d.faceL = false; }
@@ -1392,7 +1406,7 @@
   }
 
   // the trail the companions follow: a ring of the player's last positions, 2px apart
-  var TN = 160, trailX = new Float32Array(TN), trailY = new Float32Array(TN), trailH = 0;
+  var TN = 320, trailX = new Float32Array(TN), trailY = new Float32Array(TN), trailH = 0;
   function trailReset(x, y) { for (var i = 0; i < TN; i++) { var k = (trailH - i + TN * 2) % TN; trailX[k] = x - Math.min(i, 40) * 1.6; trailY[k] = y; } }
   function trailPush(x, y) {
     var dx = x - trailX[trailH], dy = y - trailY[trailH];
@@ -1400,7 +1414,24 @@
     trailH = (trailH + 1) % TN; trailX[trailH] = x; trailY[trailH] = y;
   }
 
-  var joy = { id: -1, type: "", sx: 0, sy: 0, cx: 0, cy: 0, x: 0, y: 0, on: false };
+  var joy = { id: -1, type: "", sx: 0, sy: 0, cx: 0, cy: 0, x: 0, y: 0, on: false, d: 0, run: false };
+  var RUN = 1.55; // as in the valley
+
+  // Running is for a quiet floor only: once it is clear, hold Shift, or push the stick to its rim (it keeps
+  // running until the finger comes well back, so a thumb on the line does not flicker). While there are
+  // Jitters about, the pack goes at its own pace: the floors are balanced for it.
+  function wantsRun() {
+    var keys = input.down.left || input.down.right || input.down.up || input.down.down;
+    if (joy.on && !keys) {
+      // hard against the edge of the screen the stick cannot be pushed any further: that counts
+      // (only when the push is mainly toward that edge: steering along an edge is not running)
+      var ax = Math.abs(joy.x), ay = Math.abs(joy.y), px = ax >= ay ? joy.x : 0, py = ay >= ax ? joy.y : 0;
+      var pinned = joy.d >= 17 && ((px < 0 && joy.cx < 4) || (px > 0 && joy.cx > view.w - 4) || (py < 0 && joy.cy < 4) || (py > 0 && joy.cy > view.h - 4));
+      joy.run = pinned || joy.d >= (joy.run ? 21 : 26);
+    } else joy.run = false;
+    if (!R.cleared || R.falling) { joy.run = false; return false; }
+    return !!input.held("run") || joy.run;
+  }
 
   function updatePlayer(dt) {
     var pl = R.pl, s = R.s, ax = 0, ay = 0, l;
@@ -1416,7 +1447,9 @@
       l = Math.sqrt(ax * ax + ay * ay);
       if (l > 0.01 && l < 1) { var g = Math.min(1, l * 1.7) / l; ax *= g; ay *= g; } // a thumb rarely reaches the rim
     }
-    pl.vx = ax * s.speed; pl.vy = ay * s.speed;
+    pl.running = wantsRun() && !!(ax || ay);
+    var go = s.speed * (pl.running ? RUN : 1);
+    pl.vx = ax * go; pl.vy = ay * go;
     var px = R.pullX, py = R.pullY, pm = Math.sqrt(px * px + py * py), cap = s.speed * 0.6;
     if (pm > cap) { px *= cap / pm; py *= cap / pm; }
     R.pullX = 0; R.pullY = 0;
@@ -1448,7 +1481,7 @@
   // is a sit. walkT keeps the walk going for a moment after the last step, and the facing is taken from a
   // smoothed heading with a margin either side of the diagonal, so neither flickers.
   function updateComps(dt) {
-    var cs = R.comps, pl = R.pl, sp = R.s.speed;
+    var cs = R.comps, pl = R.pl, sp = R.s.speed * (pl.running && pl.moving ? RUN : 1);
     var fx = pl.x - trailX[trailH], fy = pl.y - trailY[trailH], frac = Math.min(1, Math.sqrt(fx * fx + fy * fy) / 2);
     for (var i = 0; i < cs.length; i++) {
       var c = cs[i];
@@ -1483,6 +1516,7 @@
         }
       } else { c.going = false; if (c.walkT > 0) c.walkT -= dt; }
       c.moving = c.walkT > 0;
+      c.running = c.moving && !!pl.running;
     }
   }
 
@@ -1508,80 +1542,139 @@
     },
   };
 
+  // Eight moves come in two kinds, one for each of two tibbies: the same idea, but one is quick and close and
+  // the other slow and wide, or something of the sort, and they do not look alike. v holds what differs, and
+  // kin() makes the second out of the first. kind says which idea it is (the shield is asked after by kind).
+  function kin(id, base, over) {
+    var a = POW[base], b = {}, k;
+    for (k in a) b[k] = a[k];
+    for (k in over) b[k] = over[k];
+    a.kind = b.kind = base;
+    POW[id] = b;
+  }
+  function moveKind(p) { return POW[p.id].kind || p.id; }
+
+  // Yak: seldom, and enormous
   POW.ring = {
-    desc: "A bark that rolls out in a ring around you. Wider and louder each level.",
-    best: "Good for a crowd pressing in.",
-    cd: function (l) { return 3.0 - 0.25 * l; },
+    desc: "An enormous bark that rolls out a long way all round you, but not often. Wider and louder each level.",
+    best: "Good when they come from everywhere.",
+    v: { rad: 56, radL: 9, dmg: 8, dmgL: 3, kb: 170, grow: 0.42 },
+    cd: function (l) { return 4.3 - 0.3 * l; },
     fire: function (p) {
-      var pl = R.pl;
-      p.rad = (40 + 7 * p.lvl) * (p.mult > 1 ? 1.2 : 1);
-      if (!nearest(pl.x, pl.y, p.rad * 1.15)) return false;
+      var pl = R.pl, v = POW[p.id].v, i;
+      p.rad = v.rad + v.radL * p.lvl;
+      if (!nearest(pl.x, pl.y, p.rad * 0.95)) return false;
       p.wave = 0.0001; p.wx = pl.x; p.wy = pl.y;
-      addFx(FX_RING, pl.x, pl.y - 4, 0.36, 0, p.rad, p.mult > 1 ? 1 : 0);
-      p.o.barkT = 0.22; p.o.hop = 0.25;
-      barkSfx(p.o, 0.35);
+      if (v.flags) {
+        // five thin rings, one after another, in the colours of the prayer flags
+        for (i = 0; i < 5; i++) addFx(FX_CIRC, pl.x, pl.y - 4, 0.4 + i * 0.08, 2, p.rad * (1 - i * 0.13), 0, v.flags[i]);
+        if (!p.o.busy) p.o.hop = 0.2;
+        sfx("heart", 1.3, 0.16);
+      } else {
+        addFx(FX_RING, pl.x, pl.y - 4, 0.46, 0, p.rad, 1);
+        addFx(FX_CIRC, pl.x, pl.y - 4, 0.6, 0, p.rad, 0, "#fff4dc");
+        p.o.barkT = 0.3; p.o.hop = 0.25; shake(1.2);
+        barkSfx(p.o, 0.5);
+      }
       return true;
     },
     tick: function (p, dt) {
       if (!p.wave) return;
+      var v = POW[p.id].v;
       p.wave += dt;
-      var k = Math.min(1, p.wave / 0.34), r = p.rad * (1 - (1 - k) * (1 - k)), dmg = (7 + 3 * p.lvl) * p.mult;
+      var k = Math.min(1, p.wave / v.grow), r = p.rad * (1 - (1 - k) * (1 - k)), dmg = (v.dmg + v.dmgL * p.lvl) * p.mult;
       var n = queryCircle(p.wx, p.wy, r), now = R.time;
       for (var i = 0; i < n; i++) {
         var e = Q[i];
         if (now < e.it[p.pid]) continue;
         e.it[p.pid] = now + 0.6;
         var dx = e.x - p.wx, dy = e.y - p.wy, d = Math.sqrt(dx * dx + dy * dy) || 1;
-        hit(e, dmg, dx / d, dy / d, 130);
+        hit(e, dmg, dx / d, dy / d, v.kb);
       }
       if (k >= 1) p.wave = 0;
     },
   };
+  // Tsering: soft, close and often
+  kin("prayer", "ring", {
+    desc: "A soft ring in five colours turns outwards from you, close by and often. Wider and quicker each level.",
+    best: "Good for whatever gets close.",
+    v: { rad: 34, radL: 5, dmg: 6, dmgL: 2.6, kb: 100, grow: 0.3, flags: ["#5b8fd6", "#fff4dc", "#d9574a", "#6fbf5f", "#f2c040"] },
+    cd: function (l) { return 2.2 - 0.18 * l; },
+  });
 
+  // Sengé: short and broad, and often
   POW.cone = {
-    desc: "A long, narrow bark at the nearest Jitter that carries through the whole line. Longer and louder each level.",
-    best: "Good for hitting hard from far off.",
-    cd: function (l) { return 2.7 - 0.2 * l; },
+    desc: "A short, broad bark at the nearest Jitter and everybody beside it. Broader and louder each level.",
+    best: "Good for a crowd in front.",
+    v: { range: 58, rangeL: 8, half: 0.72, halfL: 0.04, dmg: 11, dmgL: 4.5, kb: 190, size: 2.3, life: 0.3 },
+    cd: function (l) { return 2.3 - 0.17 * l; },
     fire: function (p) {
-      var o = p.o, range = 80 + 12 * p.lvl;
+      var o = p.o, v = POW[p.id].v, range = v.range + v.rangeL * p.lvl, last;
       var e = nearest(o.x, o.y, range * 0.95);
       if (!e) return false;
-      var a = Math.atan2(e.y - o.y, e.x - o.x);
-      coneHit(o.x, o.y, a, range, 0.4, (14 + 6 * p.lvl) * p.mult, 210);
-      addFx(FX_CONE, o.x, o.y - 6, 0.34, a, range, 1.5);
+      var a = Math.atan2(e.y - o.y, e.x - o.x), dmg = (v.dmg + v.dmgL * p.lvl) * p.mult;
+      if (v.counts) {
+        // one, two, three, four, FIVE
+        p.count = (p.count || 0) % 5 + 1; last = p.count === 5;
+        if (last) dmg *= 2.5;
+        addText(last ? "Five!" : COUNTS[p.count], o.x, o.y - 24, last ? TB.COL.gold : TB.COL.cream);
+        if (last) { addFx(FX_CONE, o.x, o.y - 6, v.life + 0.12, a, range, v.size * 1.7); shake(1.2); }
+      } else {
+        // the edges of it, so that you can see how broad it is
+        addFx(FX_CONE, o.x, o.y - 6, v.life, a - 0.5, range * 0.85, v.size * 0.6);
+        addFx(FX_CONE, o.x, o.y - 6, v.life, a + 0.5, range * 0.85, v.size * 0.6);
+      }
+      coneHit(o.x, o.y, a, range, v.half + v.halfL * p.lvl, dmg, v.kb);
+      addFx(FX_CONE, o.x, o.y - 6, v.life, a, range, v.size);
       o.barkT = 0.25; faceAngle(o, a);
-      barkSfx(o, 0.35);
+      barkSfx(o, last ? 0.5 : 0.35);
       return true;
     },
   };
+  var COUNTS = ["", "One", "Two", "Three", "Four"];
+  // Brenda: long and narrow, and she counts
+  kin("count", "cone", {
+    desc: "A long, narrow bark down the whole line. Every fifth one is much louder. Longer and louder each level.",
+    best: "Good from far off.",
+    v: { range: 94, rangeL: 13, half: 0.3, halfL: 0, dmg: 13, dmgL: 5.5, kb: 210, size: 1.2, life: 0.38, counts: true },
+    cd: function (l) { return 2.7 - 0.2 * l; },
+  });
 
+  // Tashi: bones, close in and quick
   POW.bones = {
-    desc: "Bones circle you the whole time and shoo whatever they touch. One more bone each level.",
-    best: "Good for steady work: it never rests.",
+    desc: "Bones circle close to you, quickly, and never rest. One more bone each level.",
+    best: "Good for keeping a small space clear.",
+    v: { n: 1, rad: 27, spin: 4.1, dmg: 6, dmgL: 2, size: 6.5, kb: 80, again: 0.4, key: "delve/bone_spin_", fps: 12 },
     tick: function (p, dt) {
-      var pl = R.pl, n = 1 + p.lvl, rad = 27 + 11 * p.slot, dmg = (5 + 2.5 * p.lvl) * p.mult, now = R.time;
-      p.ang += (p.slot % 2 ? -3.1 : 3.4) * dt;
+      var pl = R.pl, v = POW[p.id].v, n = v.n + p.lvl, dmg = (v.dmg + v.dmgL * p.lvl) * p.mult, now = R.time;
+      p.ang += v.spin * dt;
       for (var b = 0; b < n; b++) {
-        var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * rad, by = pl.y - 3 + Math.sin(a) * rad * 0.82;
-        var m = queryCircle(bx, by, 6);
+        var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * v.rad, by = pl.y - 3 + Math.sin(a) * v.rad * 0.82;
+        var m = queryCircle(bx, by, v.size);
         for (var i = 0; i < m; i++) {
           var e = Q[i];
           if (now < e.it[p.pid]) continue;
-          e.it[p.pid] = now + 0.5;
+          e.it[p.pid] = now + v.again;
           var dx = e.x - pl.x, dy = e.y - pl.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-          hit(e, dmg, dx / d, dy / d, 80);
+          hit(e, dmg, dx / d, dy / d, v.kb);
         }
       }
     },
     draw: function (p, ctx, cx, cy) {
-      var pl = R.pl, n = 1 + p.lvl, rad = 27 + 11 * p.slot, f = "delve/bone_spin_" + (Math.floor(R.time * 12) % 4);
+      var pl = R.pl, v = POW[p.id].v, n = v.n + p.lvl, f = v.key + (Math.floor(R.time * v.fps) % 4);
       O.flip = false; O.img = null; O.alpha = null;
       for (var b = 0; b < n; b++) {
         var a = p.ang + b * TAU / n;
-        TB.spr(ctx, f, pl.x + Math.cos(a) * rad - cx, pl.y - 3 + Math.sin(a) * rad * 0.82 - cy + 5, O);
+        TB.spr(ctx, f, pl.x + Math.cos(a) * v.rad - cx, pl.y - 3 + Math.sin(a) * v.rad * 0.82 - cy + 5, O);
       }
     },
   };
+  // Pickle: pinecones, further out, slower and heavier, and the other way round
+  kin("pinecones", "bones", {
+    desc: "Pinecones swing round you, wide and slow, and land harder than bones. One more each level.",
+    best: "Good for keeping them away.",
+    v: { n: 1, rad: 45, spin: -2.3, dmg: 8, dmgL: 3.6, size: 7, kb: 150, again: 0.6, key: "delve/pinecone_spin_", fps: 7 },
+  });
 
   POW.zoomies = {
     desc: "Runs straight through the thickest crowd and throws it aside. Further and more often each level.",
@@ -1651,52 +1744,101 @@
     },
   };
 
+  // Waffles: quick swipes, close in
   POW.whirl = {
-    desc: "A sweep of the tail plume. A light shoo, but everything near this tibbie goes flying.",
+    desc: "Quick swipes of the paws at everything close to this tibbie. Light, but very often. Wider each level.",
     best: "Good for making room.",
-    cd: function (l) { return 2.7 - 0.2 * l; },
+    v: { rad: 26, radL: 3.5, dmg: 6, dmgL: 2.5, kb: 230, show: 0.34, hop: 0.2 },
+    cd: function (l) { return 2.1 - 0.17 * l; },
     fire: function (p) {
-      var o = p.o, rad = 28 + 4 * p.lvl;
+      var o = p.o, v = POW[p.id].v, rad = v.rad + v.radL * p.lvl;
       if (o.busy || !nearest(o.x, o.y, rad + 8)) return false;
-      burst(o.x, o.y, rad, (7 + 3 * p.lvl) * p.mult, 270);
-      o.hop = 0.25; o.barkT = 0.3; p.rad = rad; p.show = 0.4; // a flourish and a hop: only Sam turns circles
+      burst(o.x, o.y, rad, (v.dmg + v.dmgL * p.lvl) * p.mult, v.kb);
+      o.hop = v.hop; o.barkT = 0.3; p.rad = rad; p.show = v.show; // a flourish and a hop: only Sam turns circles
       return true;
     },
     tick: function (p, dt) { if (p.show > 0) p.show -= dt; },
     draw: function (p, ctx, cx, cy) {
       if (!(p.show > 0)) return;
-      var o = p.o, k = 1 - p.show / 0.4, rad = p.rad * (0.5 + 0.5 * k);
+      var o = p.o, v = POW[p.id].v, k = 1 - p.show / v.show, rad = p.rad * (0.5 + 0.5 * k), i, a;
       O.flip = false; O.img = null; O.alpha = 1 - k * 0.7;
-      for (var i = 0; i < 3; i++) {
-        var a = k * 9 + i * TAU / 3;
+      if (v.plume) {
+        // one long sweep of white plume, with the tip leading and the rest of it following
+        for (i = 0; i < 9; i++) {
+          a = k * 7.2 - i * 0.24;
+          if (a > 0 || i === 0) sprRot(ctx, "delve/plume", o.x + Math.cos(a) * rad - cx, o.y - 4 + Math.sin(a) * rad * 0.8 - cy, a + Math.PI / 2, 1, (1 - k * 0.6) * (1 - i * 0.09));
+        }
+      } else for (i = 0; i < 3; i++) {
+        a = k * 9 + i * TAU / 3;
         TB.spr(ctx, "delve/pawstrike", o.x + Math.cos(a) * rad - cx, o.y - 4 + Math.sin(a) * rad * 0.8 - cy + 7, O);
       }
       O.alpha = null;
     },
   };
+  // Pema: one great sweep of the plume, seldom
+  kin("plume", "whirl", {
+    desc: "One long sweep of a very fine tail. Not often, but wide, and everything goes flying. Wider each level.",
+    best: "Good for a big crowd.",
+    v: { rad: 40, radL: 5, dmg: 9, dmgL: 3.6, kb: 320, show: 0.62, hop: 0.25, plume: true },
+    cd: function (l) { return 3.6 - 0.25 * l; },
+  });
 
+  // Gary: close by, short, and often. He says nothing at all
   POW.howl = {
-    desc: "Now and then every Jitter on screen stops to listen. It barely shoos: it buys time. Longer each level.",
-    best: "Good for a breather.",
-    cd: function (l) { return 9.5 - 0.5 * l; },
+    desc: "A pointed silence. Jitters close to Gary stop, not for long, but often. Wider and longer each level.",
+    best: "Good for small breathers.",
+    v: { rad: 46, radL: 5, dur: 1.0, durL: 0.12, dmg: 1.4, show: 1.1 },
+    cd: function (l) { return 5.6 - 0.35 * l; },
     fire: function (p) {
-      var en = R.en, o = p.o, dur = 1.5 + 0.2 * p.lvl, any = false, i;
-      for (i = 0; i < en.length; i++) if (!en[i].dead && onScreen(en[i], 0)) { any = true; break; }
+      var en = R.en, o = p.o, v = POW[p.id].v, dur = v.dur + v.durL * p.lvl, rad = v.rad ? v.rad + v.radL * p.lvl : 0, any = false, i;
+      function heard(e, m) { return !e.dead && onScreen(e, m) && (!rad || TB.dist(e.x, e.y, o.x, o.y) < rad); }
+      for (i = 0; i < en.length; i++) if (heard(en[i], 0)) { any = true; break; }
       if (!any) return false;
       for (i = en.length - 1; i >= 0; i--) {
         var e = en[i];
-        if (e.dead || !onScreen(e, 8)) continue;
+        if (!heard(e, 8)) continue;
         var d = e.k.boss ? dur * 0.35 : dur;
         if (e.stun < d) e.stun = d;
-        hit(e, 2 * p.lvl * p.mult, 0, 0, 0);
+        hit(e, v.dmg * p.lvl * p.mult, 0, 0, 0);
       }
-      for (i = 0; i < 6; i++) addFx(FX_SPR, o.x + rr(-8, 8), o.y - 14 - i * 2, 0.9 + i * 0.1, 0, rr(-8, 8), -22, "delve/howl_note_" + (i & 1));
-      addFx(FX_CIRC, o.x, o.y - 6, 0.7, 0, 150, 0, "#9ad0f2");
+      p.show = v.show;
       pose(o, "sit", 0.7);
-      sfx("bark", o.voice * 0.55, 0.5);
+      if (v.moon) {
+        for (i = 0; i < 6; i++) addFx(FX_SPR, o.x + rr(-8, 8), o.y - 14 - i * 2, 0.9 + i * 0.1, 0, rr(-8, 8), -22, "delve/howl_note_" + (i & 1));
+        addFx(FX_CIRC, o.x, o.y - 6, 0.9, 0, 170, 0, "#9ad0f2");
+        addFx(FX_CIRC, o.x, o.y - 6, 0.7, 0, 120, 0, "#dfeaf7");
+        sfx("bark", o.voice * 0.55, 0.5);
+      } else {
+        addFx(FX_CIRC, o.x, o.y - 6, 0.6, 0, rad, 0, "#b9b2c4");
+        sfx("nope", 0.7, 0.18);
+      }
       return true;
     },
+    tick: function (p, dt) { if (p.show > 0) p.show -= dt; },
+    draw: function (p, ctx, cx, cy) {
+      if (!(p.show > 0) || p.o.hidden) return;
+      var v = POW[p.id].v, k = 1 - p.show / v.show, x = Math.round(p.o.x - cx), y = Math.round(p.o.y - cy), i;
+      ctx.globalAlpha = clamp(p.show / 0.3, 0, 1);
+      if (v.moon) {
+        // a small moon comes up over her
+        var my = y - 26 - Math.round(10 * Math.min(1, k * 2));
+        disc(ctx, x, my, 9, "rgba(154,208,242,0.28)");
+        disc(ctx, x, my, 6, "#f4f0dc");
+        ctx.fillStyle = "#cfc9b4"; ctx.fillRect(x - 3, my - 2, 2, 2); ctx.fillRect(x + 1, my + 1, 3, 2);
+      } else {
+        // three dots, one after another
+        for (i = 0; i < 3; i++) if (k > i * 0.16) { ctx.fillStyle = "#2c1e2e"; ctx.fillRect(x - 8 + i * 6, y - 27, 4, 4); ctx.fillStyle = "#fff4dc"; ctx.fillRect(x - 7 + i * 6, y - 26, 2, 2); }
+      }
+      ctx.globalAlpha = 1;
+    },
   };
+  // Dawa: everybody on the screen, for a good while, and seldom
+  kin("moonsong", "howl", {
+    desc: "A small moon comes up and every Jitter on screen stops to listen, for a good while. Longer each level.",
+    best: "Good for a proper breather.",
+    v: { rad: 0, radL: 0, dur: 1.9, durL: 0.25, dmg: 2, show: 1.7, moon: true },
+    cd: function (l) { return 10.6 - 0.5 * l; },
+  });
 
   POW.snowball = {
     desc: "Rolls a snowball through the line. It grows as it goes, and what it hits stays slow for a while.",
@@ -1749,40 +1891,90 @@
     },
   };
 
+  // Metok: everything on one Jitter, which wilts
   POW.sunbeam = {
-    desc: "One strong ray on the toughest Jitter in sight. The hardest single shoo there is.",
+    desc: "One hard glare at the toughest Jitter in sight, which wilts and slows. Harder and quicker each level.",
     best: "Good for big ones and bosses.",
-    cd: function (l) { return 3.3 - 0.3 * l; },
+    v: { dmg: 38, dmgL: 18, wide: 7, wideL: 1.5, splash: 0.4, wilt: 2.2, col: "rgba(236,130,170," },
+    cd: function (l) { return 2.9 - 0.28 * l; },
     fire: function (p) {
-      var en = R.en, best = null, bh = 0;
+      var en = R.en, best = null, bh = 0, v = POW[p.id].v;
       for (var i = 0; i < en.length; i++) {
         var e = en[i];
         if (e.dead || e.spawnT > 0.2 || !onScreen(e, -4)) continue;
         var h = e.hp + (e.k.boss ? 1e6 : 0);
         if (h > bh) { bh = h; best = e; }
       }
+      // the patch goes where most of them are, unless there is a boss to lie on
+      if (best && v.patch && !best.k.boss) { var crowd = densest(R.pl.x, R.pl.y, 90); if (crowd && onScreen(crowd, -4)) best = crowd; }
       if (!best) return false;
-      var dmg = (36 + 16 * p.lvl) * p.mult, x = best.x, y = best.y;
-      addFx(FX_BEAM, x, y, 0.38, 0, 8 + 2 * p.lvl);
+      var dmg = (v.dmg + v.dmgL * p.lvl) * p.mult, x = best.x, y = best.y;
+      addFx(FX_BEAM, x, y, v.patch ? 0.6 : 0.38, 0, v.wide + v.wideL * p.lvl, 0, v.col);
+      if (v.wilt) best.chill = Math.max(best.chill || 0, v.wilt);
       hit(best, dmg, 0, 0, 0);
-      burst(x, y, 16, dmg * 0.35, 50);
+      if (v.splash) burst(x, y, 16, dmg * v.splash, 50);
+      if (v.patch) {
+        // (a new one does not put out the last)
+        p.suns = p.suns || [];
+        if (p.suns.length > 3) p.suns.shift();
+        p.suns.push({ x: x, y: y, t: v.patch + 0.3 * p.lvl, r: v.r + v.rL * p.lvl });
+      }
+      else for (i = 0; i < 4; i++) addFx(FX_SPR, x + rr(-8, 8), y - 6 - i * 3, 0.7, 0, rr(-10, 10), 16, "delve/petal_" + (i & 1));
       p.o.hop = 0.25;
-      sfx("heart", 1.5, 0.25);
+      sfx("heart", v.patch ? 1.1 : 1.5, 0.25);
       return true;
     },
+    tick: function (p, dt) {
+      var zs = p.suns, v = POW[p.id].v, now = R.time;
+      for (var j = zs ? zs.length - 1 : -1; j >= 0; j--) {
+        var z = zs[j];
+        z.t -= dt;
+        if (z.t <= 0) { zs.splice(j, 1); continue; }
+        var n = queryCircle(z.x, z.y, z.r);
+        for (var i = 0; i < n; i++) {
+          var e = Q[i];
+          if (now < e.it[p.pid]) continue;
+          e.it[p.pid] = now + 0.5;
+          hit(e, (v.warm + v.warmL * p.lvl) * p.mult, 0, 0, 0);
+        }
+      }
+    },
+    ground: function (p, ctx, cx, cy) {
+      for (var i = 0; p.suns && i < p.suns.length; i++) {
+        var z = p.suns[i], al = clamp(z.t / 0.5, 0, 1), x = z.x - cx, y = z.y - cy, r = Math.round(z.r + Math.sin(R.time * 3));
+        oval(ctx, x, y, r, Math.round(r * 0.72), "rgba(255,196,84," + (0.42 * al).toFixed(2) + ")");
+        oval(ctx, x, y, Math.round(r * 0.66), Math.round(r * 0.47), "rgba(255,232,150," + (0.4 * al).toFixed(2) + ")");
+      }
+    },
   };
+  // Nyima: a warm patch on the floor that stays
+  kin("sunpatch", "sunbeam", {
+    desc: "A warm patch of sun lands on the thickest crowd, or a boss, and stays a while. Wider and longer each level.",
+    best: "Good for crowds.",
+    v: { dmg: 14, dmgL: 6, wide: 18, wideL: 3, splash: 0.5, wilt: 0, col: "rgba(255,226,120,", patch: 2, r: 22, rL: 2, warm: 3, warmL: 1.3 },
+    cd: function (l) { return 4.4 - 0.28 * l; },
+  });
 
+  // Norbu: a small blue bubble that is soon back
   POW.shield = {
-    desc: "A bubble that takes one bump for you, then comes back. Sooner each level.",
+    desc: "A blue bubble that takes one bump for you and is soon back. Sooner each level.",
     best: "Good for staying on your paws.",
+    v: { push: 36, dmg: 5, dmgL: 5, kb: 240, col: "#9ad0f2" },
     init: function (p) { p.charge = true; p.cd = 0; },
     tick: function (p, dt) {
       if (p.charge) return;
       p.cd -= dt;
-      if (p.cd <= 0) { p.charge = true; addFx(FX_CIRC, R.pl.x, R.pl.y - 6, 0.4, 0, 18, 0, "#9ad0f2"); sfx("heart", 1.8, 0.25); }
+      if (p.cd <= 0) { p.charge = true; addFx(FX_CIRC, R.pl.x, R.pl.y - 6, 0.4, 0, 18, 0, POW[p.id].v.col); sfx("heart", 1.8, 0.25); }
     },
-    recharge: function (l) { return 15 - 1.6 * l; },
+    recharge: function (l) { return 13.5 - 1.5 * l; },
   };
+  // Jampa: a big rose one that takes longer, and that goes off like a hug
+  kin("company", "shield", {
+    desc: "A big rose bubble. It takes one bump, pushes everything well back and is slow to return. Sooner each level.",
+    best: "Good when surrounded.",
+    v: { push: 58, pushL: 5, dmg: 8, dmgL: 6, kb: 300, stun: 1.2, col: "#f2a0b4" },
+    recharge: function (l) { return 17 - 1.7 * l; },
+  });
 
   POW.fetch = {
     desc: "Now and then brings you every pickup on the floor, and half a heart if you need one. More often each level.",
@@ -1800,31 +1992,44 @@
     },
   };
 
+  // Dolma: a small circle, and nothing in it gets far
   POW.lullaby = {
-    desc: "Jitters near this tibbie slow down, shrink, and are easier for everyone to shoo. Wider each level.",
+    desc: "Jitters close to Dolma go at half speed or less, shrink, and are easier to shoo. Slower each level.",
     best: "Good for helping every other move.",
+    v: { rad: 28, radL: 5, k: 0.5, kL: 0.05, dots: 18, spin: 0.9, col: "rgba(150,226,190,0.7)" },
     tick: function (p, dt) {
-      var o = p.o, rad = 38 + 7 * p.lvl, k = 0.72 - 0.06 * p.lvl;
-      if (p.mult > 1) k -= 0.08;
+      var o = p.o, v = POW[p.id].v, rad = v.rad + v.radL * p.lvl, k = v.k - v.kL * p.lvl;
       p.rad = rad;
+      if (o.hidden) return;
       var n = queryCircle(o.x, o.y, rad);
       for (var i = 0; i < n; i++) { var e = Q[i]; lullTo(e, e.k.boss ? 1 - (1 - k) * 0.4 : k); }
       p.note = (p.note || 0) - dt;
-      if (p.note <= 0 && n) { p.note = 0.7; addFx(FX_SPR, o.x + rr(-rad, rad) * 0.6, o.y - 8 + rr(-rad, rad) * 0.4, 0.9, 0, 0, -12, "delve/howl_note_" + ((R.tick >> 4) & 1)); }
+      if (p.note <= 0 && n) {
+        p.note = 0.7;
+        addFx(FX_SPR, o.x + rr(-rad, rad) * 0.6, o.y - 8 + rr(-rad, rad) * 0.4, 0.9, 0, 0, -12, v.bed ? "items/bubble_zzz" : "delve/howl_note_" + ((R.tick >> 4) & 1));
+      }
     },
     ground: function (p, ctx, cx, cy) {
-      var o = p.o;
+      var o = p.o, v = POW[p.id].v, r = p.rad || 40;
       if (o.hidden) return;
-      dots(ctx, o.x - cx, o.y - 3 - cy, p.rad || 40, 0.82, 22, R.time * 0.5, "rgba(154,208,242,0.55)");
+      if (v.bed) oval(ctx, o.x - cx, o.y - 3 - cy, Math.round(r), Math.round(r * 0.82), "rgba(242,150,90,0.10)");
+      dots(ctx, o.x - cx, o.y - 3 - cy, r, 0.82, v.dots, R.time * v.spin, v.col, 2);
+      if (!v.bed) dots(ctx, o.x - cx, o.y - 3 - cy, r * 0.7, 0.82, 12, -R.time * v.spin, v.col, 2);
     },
   };
+  // Lhamo: a wide, warm bed of a circle, and everything in it is drowsy
+  kin("warmbed", "lullaby", {
+    desc: "Jitters in a wide, warm circle grow drowsy: a little slower, and easier to shoo. Much wider each level.",
+    best: "Good for a whole crowd.",
+    v: { rad: 50, radL: 9, k: 0.8, kL: 0.05, dots: 34, spin: 0.25, col: "rgba(246,176,110,0.6)", bed: true },
+  });
 
   // François's own move. He gets up on his hind legs and dances, which he rarely does, and everybody takes
   // heart: every other move in the team is ready again at once, all of you shoo harder for a few seconds
   // (R.rally, read in hit()), and the Jitters close by stop where they are to watch.
   POW.f_dance = {
-    desc: "François gets up on his hind legs and dances, which he rarely does. Everybody takes heart: every other move in the team is ready again at once, and for a few seconds all of you shoo harder. Jitters close by stop to watch. Longer and more often each level.",
-    best: "Good for turning a bad moment around.",
+    desc: "François gets up on his hind legs and dances. Every other move is ready at once, you all shoo harder, and Jitters close by stop to watch. Longer and sooner each level.",
+    best: "Good in a bad moment.",
     cd: function (l) { return 15 - l; },
     init: function (p) { p.cd = 5; },
     fire: function (p) {
@@ -1839,7 +2044,7 @@
       for (i = 0; i < ps.length; i++) {
         var q = ps[i];
         if (q === p || q.id === "bark") continue;
-        if (q.id === "shield") { if (!q.charge) q.cd = Math.min(q.cd, 0.2); continue; }   // a bubble that was used comes back
+        if (moveKind(q) === "shield") { if (!q.charge) q.cd = Math.min(q.cd, 0.2); continue; }   // a bubble that was used comes back
         if (!POW[q.id].cd) continue;                                                       // (the ones that never rest: bones, a lullaby)
         q.cd = Math.min(q.cd, 0.15 + 0.14 * k++);
       }
@@ -1864,7 +2069,7 @@
 
   // ---- the friends' moves
   POW.f_guard = {
-    desc: "One bark from the gate dog, low and enormous. Every Jitter near him is thrown right back and stands there stunned. Wider each level.",
+    desc: "One enormous, low bark. Every Jitter near him is thrown right back and stands there stunned. Wider each level.",
     best: "Good for when you are surrounded.",
     cd: function (l) { return 5.4 - 0.35 * l; },
     fire: function (p) {
@@ -1883,7 +2088,7 @@
   };
 
   POW.f_wall = {
-    desc: "He is a wall that walks behind you. Any Jitter that comes up against him is sent back the way it came. Wider each level.",
+    desc: "He is a wall that walks behind you. Jitters that come up against him are sent back. Wider each level.",
     best: "Good for keeping your back covered.",
     tick: function (p, dt) {
       var o = p.o, rad = 24 + 3 * p.lvl, dmg = (6 + 3 * p.lvl) * p.mult, now = R.time;
@@ -1909,7 +2114,7 @@
   };
 
   POW.f_mane = {
-    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo everything they pass through. More tufts, flying further, each level.",
+    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo what they pass through. More, and further, each level.",
     best: "Good for all directions at once.",
     cd: function (l) { return 3.4 - 0.2 * l; },
     init: function (p) { p.tufts = []; },
@@ -1951,7 +2156,7 @@
 
   // Hana's move: straight up, and down on the same spot. What it does to the Jitters happens as she lands.
   POW.f_pounce = {
-    desc: "A high hop, straight up, and down on the same spot. Jitters nearby go dizzy: they stop where they are and are easier for everyone to shoo. Longer each level.",
+    desc: "A high hop, straight up and down. Jitters nearby stop, dizzy, and are easier to shoo. Longer each level.",
     best: "Good for setting up every other move.",
     cd: function (l) { return 6.2 - 0.4 * l; },
     fire: function (p) {
@@ -1982,8 +2187,8 @@
 
   // Sam's move. Sam turns on the spot, very fast, and whatever is close goes round with the turn.
   POW.f_round = {
-    desc: "Sam turns on the spot, very fast, for about a second. Jitters close by are swept round with the turn, then sent outward, a little shooed and dizzy for a while. Wider each level.",
-    best: "Good for making room and softening a crowd.",
+    desc: "Sam turns on the spot, very fast. Jitters close by are swept round and sent outward, a little shooed and dizzy. Wider each level.",
+    best: "Good for making room.",
     cd: function (l) { return 6.4 - 0.4 * l; },
     fire: function (p) {
       var o = p.o, rad = 40 + 5 * p.lvl;
@@ -2032,7 +2237,7 @@
   // every(l): seconds between visits that gave half a heart. A visit that found you at full courage uses
   // nothing up, and the next one comes after 35% of that.
   POW.f_check = {
-    desc: "Now and then Mochi trots up to see that you are all right. If you are missing courage, half a heart comes back. If you are not, nothing is used up and the next visit comes sooner. More often each level.",
+    desc: "Mochi trots up to see that you are all right, and brings half a heart if you need it. More often each level.",
     best: "Good for long dreams.",
     every: function (l) { return 22 - 2.2 * l; },
     init: function (p) { p.wait = 9; },
@@ -2073,8 +2278,8 @@
 
   // Kiko's move: a long, slow blink, a short rest with eyes open, and again
   POW.f_blink = {
-    desc: "A long, slow blink at whatever is close. For as long as the blink lasts, Jitters near Kiko slow right down, shrink, and are easier for everyone to shoo. Wider, slower and longer each level.",
-    best: "Good for keeping a crowd off you.",
+    desc: "A long, slow blink. Jitters near Kiko slow right down, shrink, and are easier to shoo. Wider and longer each level.",
+    best: "Good against a crowd.",
     tick: function (p, dt) {
       var o = p.o, rad = 40 + 6 * p.lvl, k = 0.42 - 0.05 * p.lvl, hold = 2.2 + 0.3 * p.lvl;
       p.rad = rad; p.hold = hold;
@@ -2122,8 +2327,8 @@
     p.jumps.push({ c: c, sx: c.x, sy: c.y, tx: e.x, ty: e.y, ux: dx / d, uy: dy / d, t: 0, T: T });
   }
   POW.f_twins = {
-    desc: "Leo and Sprinkles each pounce the nearest Jitter. Two small shoos, from two places at once. Harder and more often each level.",
-    best: "Good for picking Jitters off one at a time.",
+    desc: "Leo and Sprinkles each pounce the nearest Jitter, from two places at once. Harder and more often each level.",
+    best: "Good for picking them off one by one.",
     cd: function (l) { return 3 - 0.2 * l; },
     init: function (p) { p.jumps = []; },
     fire: function (p) {
@@ -2155,7 +2360,7 @@
 
   // Calpurnia's move: she looks at the biggest Jitter near her, and it thinks better of moving
   POW.f_look = {
-    desc: "Calpurnia looks at the biggest Jitter nearby. It stops where it is for a good while, much less if it is a boss, and is easier for everyone to shoo. Longer each level.",
+    desc: "Calpurnia looks at the biggest Jitter nearby. It stops for a good while (a boss, less) and is easier to shoo. Longer each level.",
     best: "Good for big ones.",
     cd: function (l) { return 7 - 0.5 * l; },
     fire: function (p) {
@@ -2238,7 +2443,7 @@
     if (!POW[id]) return null;
     var slot = 0;
     for (var i = 0; i < R.powers.length; i++) if (R.powers[i].id === id) slot++;
-    var p = { id: id, lvl: 1, mult: mult || 1, o: owner, name: name || id, pid: R.powers.length % 8, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
+    var p = { id: id, lvl: 1, mult: mult || 1, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
     p.cd = POW[id].cd ? 0.6 + R.powers.length * 0.35 : 0;
     if (POW[id].init) POW[id].init(p);
     R.powers.push(p);
@@ -2251,13 +2456,16 @@
     var ps = R.powers;
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
-      if (p.id === "shield" && p.charge) {
-        p.charge = false; p.cd = POW.shield.recharge(p.lvl);
-        burst(pl.x, pl.y, 38, 6 + 6 * p.lvl * p.mult, 260);
-        addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, 38, 0);
+      if (moveKind(p) === "shield" && p.charge) {
+        var v = POW[p.id].v, push = v.push + (v.pushL || 0) * p.lvl;
+        p.charge = false; p.cd = POW[p.id].recharge(p.lvl);
+        if (v.stun) for (var q = queryCircle(pl.x, pl.y, push), j = 0; j < q; j++) { var st = Q[j].k.boss ? v.stun * 0.3 : v.stun; if (Q[j].stun < st) Q[j].stun = st; }
+        burst(pl.x, pl.y, push, v.dmg + v.dmgL * p.lvl * p.mult, v.kb);
+        addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, push, 0);
+        addFx(FX_CIRC, pl.x, pl.y - 4, 0.45, 0, push, 0, v.col);
         pl.inv = 0.8; shake(1.5);
         sfx("pop", 0.7, 0.8);
-        addText("blocked", pl.x, pl.y - 24, "#9ad0f2");
+        addText("blocked", pl.x, pl.y - 24, v.col);
         return;
       }
     }
@@ -2278,7 +2486,7 @@
       addText(R.coat ? "the coat took it" : "the coat took it. That was the last.", pl.x, pl.y - 24, TB.COL.cream);
       return;
     }
-    R.hp -= 2; R.hits++;
+    R.hp -= R.bump || 2; R.hits++;
     pl.inv = TUNE.safe[kindOf(R.floor)]; pl.hurtT = 0.35; R.redFlash = 0.25;
     shake(3.5);
     sfx("hurt", 1, 1);
@@ -2462,8 +2670,12 @@
     R.floor = n; R.floorT0 = R.time || 0; R.tire = 1;
     if (n > (st.delve.best || 0)) { st.delve.best = n; TB.store.write(); }
     R.hpMult = hpMult(n) * (boss ? 0.55 : 1); // a boss's hangers-on are flimsier
-    // speed climbs over floors 1 to 5, holds from there to the bottom, and climbs again in the dream that comes round
-    R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (Math.min(n, 5) - 1 + Math.max(0, n - 20)));
+    // speed climbs over floors 1 to 5, holds from there to the bottom, and climbs again, a step at a time, past it
+    R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (Math.min(n, 5) - 1));
+    var step = stepOf(n), LP = TUNE.loop;
+    if (step > 0) R.spdMult = Math.min(TUNE.spd * LP.spdMax, R.spdMult + TUNE.spd * LP.spd * step);
+    R.grit = step > 0 ? 1 + LP.grit * step : 1;
+    R.bump = step < 0 ? 2 : LP.hurt[Math.min(step, LP.hurt.length - 1)];
     R.bossMult = hpMult(n) / hpMult(themeFloor(n));
     buildPool(n);
     resolveArt();
@@ -2479,9 +2691,9 @@
     trailReset(pl.x, pl.y);
     for (i = 0; i < R.comps.length; i++) {
       var c = R.comps[i];
-      c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - (c.lag || (i + 1) * 8) * 1.6; c.y = pl.y; c.dir = "right";
+      c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - Math.min(c.lag || (i + 1) * 8, 40) * 1.6; c.y = pl.y; c.dir = "right";
     }
-    for (i = 0; i < R.powers.length; i++) { var p = R.powers[i]; p.wave = 0; p.bt = 0; p.show = 0; }
+    for (i = 0; i < R.powers.length; i++) { var p = R.powers[i]; p.wave = 0; p.bt = 0; p.show = 0; p.suns = null; }
     S.t = 0; S.next = 0.3;
     if (boss) {
       S.interval = Math.max(1.2, 2.6 - 0.04 * n); S.cap = 8 + Math.min(30, n); S.group = 2; S.waveSize = 0; S.wave = 99; S.waveEvery = 99;
@@ -2493,6 +2705,10 @@
       S.group = 2 + Math.min(3, n / 3);
       S.waveEvery = TUNE.waveEvery; S.wave = 2.5; S.waves = 0;
       S.waveSize = Math.round(TUNE.waveA + TUNE.waveB * n);
+      if (step >= 0) {
+        S.waveSize = Math.round(TUNE.waveA + TUNE.waveB * (LP.wave + LP.waveK * step));
+        S.cap = Math.min(LP.capMax, LP.cap + LP.capK * step);
+      }
     }
     snapCam();
     // the first few dreams with a piece of gear say that it looks after itself
@@ -2512,7 +2728,8 @@
     var band = t === 11 ? "Festival night" : t === 16 ? "The Waiting Room" : "";
     R.banner = {
       title: n > BOTTOM ? "Floor " + n : n === BOTTOM ? "Floor " + n + ", the bottom" : "Floor " + n + " of " + BOTTOM,
-      sub: boss ? KINDS[bossKind(n)].name : n > BOTTOM && t === 1 ? "The dream comes round again" : band ? band + ". " + usual : usual,
+      sub: boss ? KINDS[bossKind(n)].name : n === BOTTOM + 1 ? "The dream comes round again"
+        : step > 0 && n % 5 === 1 ? (R.bump > LP.hurt[Math.min(step, LP.hurt.length) - 1] ? "Harder again. A bump costs more now" : "Harder again") : band ? band + ". " + usual : usual,
       t: 0,
     };
     R.quip = null;
@@ -2581,6 +2798,9 @@
     R.chest = { dk: 4, x: tmpX, y: tmpY, open: false, t: 0 };
     R.banner = { title: isBoss(R.floor) ? "Shooed!" : "All quiet", sub: t === 20 ? "Somebody left a jar out." : "The stairs are open.", t: 0, small: true };
     pl.inv = Math.max(pl.inv, 1);
+    // said once, the first time a floor goes quiet
+    var fl = TB.state && TB.state.flags;
+    if (fl && !fl.caveRun) { fl.caveRun = 1; TB.toast(input.touch ? "It is quiet now, so you can run. Drag a little further." : "It is quiet now, so you can run. Hold Shift.", "ui/i_paw", 5); }
     // a breath on the quiet floor: from floor 6 down a little courage comes back with it
     var rest = TUNE.rest[kindOf(R.floor)];
     if (rest && heal(rest)) { addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); sfx("heart", 1, 0.8); }
@@ -2623,10 +2843,11 @@
       }
     }
     for (i = 0; i < R.comps.length; i++) { R.comps[i].hop = 0.35; if (!R.comps[i].busy) pose(R.comps[i], "happy", 1.2); }
-    // a long way down, somebody from home who was not asked along has come anyway (once a dream)
-    if (kind === "boss_storm" && !R.helper) helperArrives(x, y);
-    // somebody has been sitting down here with the bad dreams
-    if (kind === "boss_balloon" && !R.rescued && !st.pack.jampa && TB.game && TB.game.dogDef) {
+    // a long way down, somebody from home who was not asked along has come anyway: once on the way to the
+    // bottom, and past it after every big dream (after The Cone it is on the way on: see touchJar)
+    if (R.floor > BOTTOM ? kind !== "boss_cone" : kind === "boss_storm" && !R.helper) helperArrives(x, y);
+    // somebody has been sitting down here with the bad dreams (the first time only: after that he is up at the door)
+    if (kind === "boss_balloon" && first && !st.pack.jampa && TB.game && TB.game.dogDef) {
       var def = TB.game.dogDef("jampa");
       if (def) {
         freeSpot(x, y, 26);
@@ -2672,37 +2893,49 @@
 
   // Whoever is at home and was not asked along: one of them, at random, turns up after the Thunderhead
   // (floor 15) and walks with you for the rest of this dream. François, a tibbie of the pack, or a friend.
-  function helperArrives(x, y) {
+  // Past the bottom (floor 20) the dreams get harder every five floors, and every five floors somebody else
+  // comes, up to PARTY_MAX in all. They arrive as far along as the rest of you are: a beginner would be no help.
+  var PARTY_MAX = 10;
+  function helpersLeft() {
     var G = TB.game, here = {}, pool = [], i;
-    if (!G || !G.cavers || !G.dogDef) return;
+    if (!G || !G.cavers || !G.dogDef || R.comps.length >= PARTY_MAX) return pool;
     for (i = 0; i < R.comps.length; i++) { here[R.comps[i].id] = 1; }
     G.cavers().forEach(function (id) {
       var def = G.dogDef(id);
       if (!def || here[id] || def.twinOf) return;   // (Sprinkles comes with Leo, never by himself)
+      if (def.twin && R.comps.length + 2 > PARTY_MAX) return;
       pool.push(def);
     });
+    return pool;
+  }
+  function helperArrives(x, y) {
+    var pool = helpersLeft(), i, lvl = 0, n = 0;
     if (!pool.length) return;
+    for (i = 0; i < R.comps.length; i++) if (R.comps[i].power) { lvl += R.comps[i].power.lvl; n++; }
     var def = pool[(rnd() * pool.length) | 0];
     freeSpot(x, y, 30);
     var c = joinPack(def);
     c.x = tmpX; c.y = tmpY; c.hop = 0.35;
     if (c.twin) { c.twin.x = tmpX + 8; c.twin.y = tmpY; }
+    if (c.power && n && R.floor >= BOTTOM) c.power.lvl = clamp(Math.round(lvl / n), 1, 5);
     R.helper = def.id;
     for (i = 0; i < 5; i++) addFx(FX_SPR, c.x + rr(-8, 8), c.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
     sfx("heart", 1, 1);
     TB.toast(def.name + " came down to find you, and is staying." + (c.power ? " A new move: " + c.power.name + "." : ""), "ui/i_paw", 5.5);
   }
 
-  function jampaJoins(quiet) {
+  // Jampa does not walk with you down here: he goes up, now that somebody has come, and waits by the cave door.
+  // (He used to come along for the rest of the dream, which was a reason to leave him unasked.) He joins the
+  // pack at the door, and from then on he can be chosen like anybody else.
+  function jampaUp(quiet) {
     var j = R.jampa;
     if (!j) return;
     R.jampa = null;
-    var c = joinPack(j.def);
-    c.x = j.x; c.y = j.y; c.hop = 0.35;
     R.rescued = "jampa";
-    for (var i = 0; i < 5; i++) addFx(FX_SPR, j.x + rr(-8, 8), j.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
+    if (quiet) return;
+    for (var i = 0; i < 6; i++) addFx(FX_SPR, j.x + rr(-8, 8), j.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -26, "ui/i_heart");
     sfx("heart", 1, 1);
-    if (!quiet) TB.toast("Jampa walks with you. " + (j.def.powerName || "Good Company") + ": a bubble takes one hit.", "ui/i_paw", 4.5);
+    TB.toast("Jampa knows the way up now. He will be waiting by the cave door.", "ui/i_paw", 5);
   }
 
   function talkJampa() {
@@ -2710,7 +2943,7 @@
     if (!j || j.talking) return;
     j.talking = true;
     var lines = (j.def.lines && j.def.lines.meet) || ["Oh. Hello. You came all the way down.", "I came to sit with the bad dreams. Then I lost the stairs."];
-    TB.say(lines.slice(0, 4), { who: TB.whoDog(j.def, "happy"), onDone: function () { if (R) jampaJoins(false); } });
+    TB.say(lines.slice(0, 4), { who: TB.whoDog(j.def, "happy"), onDone: function () { if (R) jampaUp(false); } });
   }
 
   // These menus open under a player who is walking: an arrow key still held would spin the choice with
@@ -2738,7 +2971,7 @@
     j.open = true;
     sfx("chest", 1.2, 1);
     for (var i = 0; i < R.comps.length; i++) if (!R.comps[i].busy) pose(R.comps[i], R.comps[i].id === "francois" ? "dance" : "happy", 60);
-    // The first jar is the bottom of the caves: a word about the room, and the only way on is home.
+    // The first jar is the bottom of the caves: a word about the room.
     var treatLine = "You were very brave. You get a treat.";
     var bottom = R.firstCone || !((st.delve.treats || 0) + R.treats), lines = [treatLine];
     if (bottom) {
@@ -2761,7 +2994,7 @@
         addText("+60", R.pl.x, R.pl.y - 22, TB.COL.gold);
         sfx("levelup", 1, 1);
         var rows = [{ label: "Wake up", desc: "Home, with the treat and everything else.", onPick: function () { endRun("triumph"); } }];
-        if (!bottom) rows.push({ label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, tougher. The treat is yours either way.", onPick: goDeeper });
+        rows.push({ label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, harder every five floors." + (helpersLeft().length ? " Each time, somebody else from home comes down to help." : "") + " The treat is yours either way.", onPick: function () { helperArrives(R.pl.x, R.pl.y); goDeeper(); } });
         calmMenu({ title: "The Waiting Room is empty.", width: 196, noCancel: true, items: rows }, 0.35);
       },
     });
@@ -2781,7 +3014,7 @@
 
   function goDeeper() {
     openChest();
-    jampaJoins(true);
+    jampaUp(true);
     R.fadeOut = 0.32;
   }
 
@@ -2834,7 +3067,8 @@
   function endRun(outcome) {
     if (R.phase === "end") return;
     var st = TB.state, i;
-    if (outcome !== "faint" && outcome !== "bail") { openChest(); jampaJoins(true); }
+    if (outcome !== "faint" && outcome !== "bail") openChest();
+    jampaUp(true); // (found is found, however the dream ends)
     if (R.triumph && outcome === "woke") outcome = "triumph";
     var got = R.biscuits, kept = outcome === "faint" || outcome === "bail" ? Math.ceil(got / 2) : got;
     R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), charms: R.charmsGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed, from: R.from, bosses: R.bossesDown.slice(), firstCone: !!R.firstCone };
@@ -3122,11 +3356,11 @@
     }
   }
   function disc(ctx, x, y, r, color) { if (r > 0) oval(ctx, x, y, r, r, color); }
-  function dots(ctx, x, y, r, squash, n, phase, color) {
+  function dots(ctx, x, y, r, squash, n, phase, color, size) {
     ctx.fillStyle = color;
     for (var i = 0; i < n; i++) {
       var a = phase + i * TAU / n;
-      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * squash), 1, 1);
+      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * squash), size || 1, size || 1);
     }
   }
   function sprRot(ctx, key, x, y, ang, sc, alpha) {
@@ -3434,9 +3668,9 @@
           break;
         case FX_BEAM:
           ctx.globalAlpha = clamp(1.2 - k * 1.2, 0, 1);
-          TB.sprRect(ctx, "delve/sun_beam", x - f.b / 2, Math.min(0, y - 32), f.b, y - Math.min(0, y - 32));
+          TB.sprRect(ctx, f.key && f.key.indexOf("236,130") > 0 ? "delve/glare_beam" : "delve/sun_beam", x - f.b / 2, Math.min(0, y - 32), f.b, y - Math.min(0, y - 32));
           ctx.globalAlpha = 1;
-          oval(ctx, x, y, Math.round(f.b * (1 + k)), Math.round(f.b * 0.6 * (1 + k)), "rgba(255,226,120," + (0.5 * (1 - k)).toFixed(2) + ")");
+          oval(ctx, x, y, Math.round(f.b * (1 + k)), Math.round(f.b * 0.6 * (1 + k)), (f.key || "rgba(255,226,120,") + (0.5 * (1 - k)).toFixed(2) + ")");
           break;
         case FX_BOLT:
           if (k < 0.25) { ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fillRect(0, 0, view.w, view.h); }
@@ -3453,7 +3687,7 @@
         case FX_CIRC:
           r = f.b * (1 - (1 - k) * (1 - k));
           ctx.globalAlpha = clamp(1.2 - k, 0, 1);
-          dots(ctx, x, y, r, 0.82, clamp((r * 0.9) | 0, 10, 56), f.t, f.key || "#fff4dc");
+          dots(ctx, x, y, r, 0.82, clamp((r * 0.9) | 0, 10, 56), f.t, f.key || "#fff4dc", f.a);
           ctx.globalAlpha = 1;
           break;
       }
@@ -3543,9 +3777,17 @@
     }
     // powers and sparks on top
     for (i = 0; i < R.powers.length; i++) { var pw = R.powers[i], def = POW[pw.id]; if (def.draw) def.draw(pw, ctx, cx, cy); }
-    var pl = R.pl, up = false;
-    for (i = 0; i < R.powers.length; i++) if (R.powers[i].id === "shield" && R.powers[i].charge) up = true;
-    if ((up || R.blanket) && !R.falling) { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 8, O); O.alpha = null; }
+    var pl = R.pl, blue = R.blanket;
+    if (!R.falling) {
+      // each bubble in its own colour, the big rose one outside the small blue one
+      for (i = 0; i < R.powers.length; i++) {
+        var sp = R.powers[i];
+        if (moveKind(sp) !== "shield" || !sp.charge) continue;
+        if (sp.id === "shield") blue = true;
+        else { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_rose_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 11, O); O.alpha = null; }
+      }
+      if (blue) { plain(); O.alpha = 0.75; TB.spr(ctx, "delve/shield_" + ((R.tick >> 4) & 1), pl.x - cx, pl.y - cy + 8, O); O.alpha = null; }
+    }
     if (R.falling > 0) { plain(); TB.spr(ctx, "items/bubble_zzz", pl.x - cx, pl.y - cy - 20 - Math.round((1.7 - R.falling) * 3), O); }
     // the mailbag's slow purple post
     var sh2 = R.shots;
@@ -3693,7 +3935,8 @@
     // the thumb stick, where the thumb is
     if (joy.on && live) {
       dots(ctx, joy.sx, joy.sy, 16, 1, 20, 0, "rgba(255,244,220,0.5)");
-      disc(ctx, Math.round(joy.sx + joy.x * 14), Math.round(joy.sy + joy.y * 14), 5, "rgba(255,244,220,0.45)");
+      // (it lights up when you run, as the valley's does)
+      disc(ctx, Math.round(joy.sx + joy.x * (joy.run ? 19 : 14)), Math.round(joy.sy + joy.y * (joy.run ? 19 : 14)), 5, joy.run ? "rgba(255,236,170,0.95)" : "rgba(255,244,220,0.45)");
     }
     if (R.redFlash > 0) {
       ctx.fillStyle = "rgba(210,79,64," + (R.redFlash * 1.1).toFixed(2) + ")";
@@ -3980,7 +4223,7 @@
     lines.push(["Deepest floor", String(e.floor), e.best ? "new best!" : ""]);
     lines.push(["Jitters shooed", String(e.shooed), ""]);
     lines.push(["Biscuits", "+" + e.kept, e.kept < e.got ? "half of " + e.got : ""]);
-    var resL = e.rescued ? TB.wrap("Jampa followed you up, and is waiting by the cave door.", tw) : []; // one line is wider than a phone
+    var resL = e.rescued ? TB.wrap("Jampa is up, and waiting by the cave door.", tw) : []; // one line is wider than a phone
     var extra = (e.items.length ? 20 : 0) + (e.charms.length ? 20 : 0) + (resL.length ? resL.length * 10 + 2 : 0);
     var h = 8 + 26 + title.length * 12 + noteL.length * 10 + 6 + lines.length * 11 + extra + 6 + 18 + 7;
     if (h > view.h - 4) { h -= noteL.length * 10; noteL = []; } // a short screen: the numbers matter more than the aside
@@ -4059,7 +4302,7 @@
     if (!R || R.phase !== "play" || joy.id !== -1 || ui.busy() || R.cards) return;
     evPos(e);
     if (hotAt(evX, evY)) return;
-    joy.id = e.pointerId; joy.type = e.pointerType; joy.sx = joy.cx = evX; joy.sy = joy.cy = evY; joy.x = 0; joy.y = 0; joy.on = false;
+    joy.id = e.pointerId; joy.type = e.pointerType; joy.sx = joy.cx = evX; joy.sy = joy.cy = evY; joy.x = 0; joy.y = 0; joy.on = false; joy.d = 0; joy.run = false;
   }
   function pMove(e) {
     if (e.pointerId !== joy.id) return;
@@ -4069,11 +4312,12 @@
     if (d > 4) joy.on = true;
     if (!joy.on) return;
     if (d > 28) { joy.sx = evX - (dx / d) * 28; joy.sy = evY - (dy / d) * 28; d = 28; } // the base follows a long drag
+    joy.d = d;
     var m = Math.min(1, d / 18);
     if (m < 0.22 || d === 0) { joy.x = 0; joy.y = 0; } else { joy.x = (dx / d) * m; joy.y = (dy / d) * m; }
   }
   function pUp(e) { if (e.pointerId === joy.id) joyReset(); }
-  function joyReset() { joy.id = -1; joy.x = 0; joy.y = 0; joy.on = false; }
+  function joyReset() { joy.id = -1; joy.x = 0; joy.y = 0; joy.on = false; joy.d = 0; joy.run = false; }
   function bind() {
     var c = view.canvas;
     if (joy.bound || !c || !c.addEventListener) return;

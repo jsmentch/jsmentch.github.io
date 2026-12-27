@@ -1796,9 +1796,9 @@
       done(team.slice());
     }
     var m = TB.menu({
-      title: view.w < 230 ? "Who comes?" : "Who comes down?", width: 220, descLines: view.w < 230 ? 7 : 5,
+      title: view.w < 230 ? "Who comes?" : "Who comes down?", width: 220, side: 390,
       titleRight: function () { return team.length + " of " + MAX; },
-      sub: "Each one brings a move. Pick up to " + MAX + ".",
+      sub: view.h < 200 ? "" : "Each one brings a move. Pick up to " + MAX + ".", // (a phone held sideways: the room goes to the list and the words)
       // the way down is one big button under the list, always in view: no scrolling back up to find it
       button: {
         label: function () { return team.length ? "Descend" : "Descend alone"; }, focus: true, onPick: go,
@@ -1813,7 +1813,7 @@
           var mark = !on && brave[id] ? (stickArt ? "delve2/sticker" : "ui/i_star") : null, wide = mark && stickArt; // the sticker is 16 by 16, the other marks 8 by 8
           rows.push({
             label: nameOf(def), right: mv.name, keep: true, icon: on ? "ui/i_check" : mark || "ui/i_paw", iconDx: wide ? 0 : 3, iconDy: wide ? -1 : 4,
-            desc: (on ? "Coming with you. " : "") + (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Has a brave sticker." : ""),
+            desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Brave sticker!" : ""),
             onPick: function () {
               var i = team.indexOf(id);
               if (i >= 0) { team.splice(i, 1); TB.sfx("move"); }
