@@ -223,6 +223,46 @@
     star: it("Fallen star", "Still warm. Found deep down.", "find", 0, 40),
     moonstone: it("Moonstone", "Cool to the paw. The trader works these into cave gear.", "find", 0, 0),
     letter: it("Old letter", "The ink has run, but it ends with a paw print.", "find", 0, 10),
+    // things made by paw, out of finds and shopping, for somebody who asked (D.recipes)
+    watch_supper: it("Watchman's supper", "Three butter teas, four momos and three bones, packed for a long night at a gate.", "gift", 0, 30),
+    squeaky_duck: it("Squeaky duck", "A squeaky toy in a coat of six feathers. It squeaks. It also, very nearly, floats.", "gift", 0, 20),
+    dream_catcher: it("Dream catcher", "A hoop of six sticks hung with eight feathers. Bat one and they all swing.", "gift", 0, 20),
+    rattle_sock: it("Rattle sock", "Five ping-pong balls knotted into a sock. It rolls, and it rattles.", "gift", 0, 20),
+    cheese_board: it("Cheese board", "Three wedges of cheese and three apples, set out as if for company.", "gift", 0, 25),
+    wrapped_gift: it("Wrapped gift", "Two bones and four flowers, folded into a white khata. The folding is half of it.", "gift", 0, 30),
+    garden_basket: it("Garden basket", "Eight carrots and six green beans, grown on purpose and come by honestly.", "gift", 0, 25),
+    round_things: it("Bag of round things", "Two tennis balls, two ping-pong balls, four apples and four lots of berries. Everything in it rolls.", "gift", 0, 30),
+    bell_pole: it("Bell pole", "Three brass bells on a stick. Shake it and the whole valley has to know.", "gift", 0, 40),
+    apple_basket: it("Apple basket", "Six apples, four lots of berries and four pinecones. Worth coming down a tree for.", "gift", 0, 20),
+    sun_kit: it("Sunbathing kit", "Dark glasses, a blanket to lie on and a cold coffee. A full day's equipment.", "gift", 0, 40),
+    stone_seat: it("Stone seat", "Twelve river stones, dried and stacked flat. Somewhere clean to sit.", "gift", 0, 25),
+    snow_coffee: it("Mountain coffee", "Two iced coffees packed in eight snowflakes, so the ice lasts the climb.", "gift", 0, 25),
+    warm_nest: it("Warm nest", "A blanket, a cushion and two socks, arranged. Turn round three times before use.", "gift", 0, 30),
+    momo_lunch: it("Dumpling lunch", "Five hot momos and two butter teas. Count them before you set off.", "gift", 0, 25),
+    garden_shears: it("Garden shears", "The gardener's own, lent for one job. Sharp. To be brought back.", "gift", 0, 0),
+  };
+  // ---------------------------------------------------------------- things made by paw
+  // from: what it takes out of the bag. label: the row in the Bag (under any of the things it is made of).
+  // done: what is said when it is made. who: whose wish it is; the row is there from when they have been met
+  // until they have what they asked for (no `who`: always there).
+  D.recipes = {
+    flower_crown: { from: { flower: 10 }, label: "Weave a flower crown", done: "You wove a flower crown." },
+    great_stick: { from: { stick: 8 }, label: "Bind a great stick", done: "You bound a great stick.", who: "sam" },
+    dream_catcher: { from: { stick: 6, feather: 8 }, label: "Weave a dream catcher", done: "You wove a dream catcher.", who: "hana" },
+    squeaky_duck: { from: { squeaky_toy: 1, feather: 6 }, label: "Make a squeaky duck", done: "You made a squeaky duck. It squeaked.", who: "fluff" },
+    watch_supper: { from: { butter_tea: 3, momo: 4, bone: 3 }, label: "Pack a watchman's supper", done: "You packed a watchman's supper.", who: "gonpo" },
+    rattle_sock: { from: { sock: 1, pingpong_ball: 5 }, label: "Knot a rattle sock", done: "You knotted a rattle sock.", who: "kiko" },
+    cheese_board: { from: { cheese: 3, apple: 3 }, label: "Set out a cheese board", done: "You set out a cheese board.", who: "gary" },
+    wrapped_gift: { from: { khata: 1, bone: 2, flower: 4 }, label: "Wrap a gift", done: "You wrapped a gift in the khata.", who: "tashi" },
+    garden_basket: { from: { carrot: 8, green_bean: 6 }, label: "Fill a garden basket", done: "You filled a garden basket.", who: "tsampa" },
+    round_things: { from: { tennis_ball: 2, pingpong_ball: 2, apple: 4, berries: 4 }, label: "Bag up the round things", done: "You bagged up the round things.", who: "kevin" },
+    bell_pole: { from: { bell: 3, stick: 1 }, label: "Hang a bell pole", done: "You hung three bells on a pole.", who: "senge" },
+    apple_basket: { from: { apple: 6, berries: 4, pinecone: 4 }, label: "Fill an apple basket", done: "You filled an apple basket.", who: "pickle" },
+    sun_kit: { from: { sunglasses: 1, blanket: 1, iced_coffee: 1 }, label: "Pack a sunbathing kit", done: "You packed a sunbathing kit.", who: "nyima" },
+    stone_seat: { from: { river_stone: 12 }, label: "Stack a stone seat", done: "You stacked a stone seat.", who: "pema" },
+    snow_coffee: { from: { iced_coffee: 2, snowflake: 8 }, label: "Pack a mountain coffee", done: "You packed the coffee in snow.", who: "pekka" },
+    warm_nest: { from: { blanket: 1, cushion: 1, sock: 2 }, label: "Make up a warm nest", done: "You made up a warm nest.", who: "lhamo" },
+    momo_lunch: { from: { momo: 5, butter_tea: 2 }, label: "Pack a dumpling lunch", done: "You packed a dumpling lunch.", who: "brenda" },
   };
   // ---------------------------------------------------------------- cave gear
   // Things to take down into the Dream Caves. One is carried (it gives a power of its own) and one is
@@ -264,24 +304,25 @@
   // ---------------------------------------------------------------- friends
   // Dogs who are not tibbies, and the cats. They keep their own posts in the valley; once befriended
   // they can be asked down into the Dream Caves, each with a move of their own.
-  // want: what they ask for first ({item, qty} is given; {boss}, {returns}, {found} take nothing).
+  // want: what they ask for first ({item, qty} is given; {boss}, {returns}, {found} take nothing). Most of
+  // the things asked for are made by paw from finds (D.recipes).
   // Sizes: small (one tile, small shadow), mid (one tile, medium shadow), neither = big (two tiles).
   // Order here is display order.
   D.friends = {
     gonpo: { id: "gonpo", name: "Gonpo", breed: "Tibetan mastiff", friend: true, voice: 0.42, naps: [11, 15],
-      power: "f_guard", powerName: "The Gate Bark", want: { item: "butter_tea", qty: 1, night: true }, wantText: "Butter tea, brought after dark" },
+      power: "f_guard", powerName: "The Gate Bark", want: { item: "watch_supper", qty: 1, night: true }, wantText: "A watchman's supper, brought after dark" },
     braxton: { id: "braxton", name: "Braxton", breed: "English mastiff", friend: true, voice: 0.38, naps: [21.5, 5.5],
       power: "f_wall", powerName: "Stands Between", want: { boss: "boss_cone" }, wantText: "Shoo The Cone at the bottom of the Dream Caves" },
     fluff: { id: "fluff", name: "Fluff", breed: "Pekingese", friend: true, small: true, voice: 1.25, naps: [13, 16],
-      power: "f_mane", powerName: "Mane Shake", want: { item: "squeaky_toy", qty: 1 }, wantText: "A squeaky toy" },
+      power: "f_mane", powerName: "Mane Shake", want: { item: "squeaky_duck", qty: 1 }, wantText: "A squeaky duck" },
     hana: { id: "hana", name: "Hana", breed: "Japanese Chin", friend: true, small: true, voice: 1.5, naps: [22, 6],
-      power: "f_pounce", powerName: "Feather Pounce", want: { item: "feather", qty: 3 }, wantText: "3 feathers to chase" },
+      power: "f_pounce", powerName: "Feather Pounce", want: { item: "dream_catcher", qty: 1 }, wantText: "A dream catcher to pounce at" },
     sam: { id: "sam", name: "Sam", breed: "Rough collie", friend: true, mid: true, voice: 0.8, naps: [22, 6], spins: true,
-      power: "f_round", powerName: "Round and Round", want: { item: "great_stick", qty: 1, from: "stick", fromQty: 8 }, wantText: "A great stick, bound from 8 good sticks" },
+      power: "f_round", powerName: "Round and Round", want: { item: "great_stick", qty: 1 }, wantText: "A great stick" },
     mochi: { id: "mochi", name: "Mochi", breed: "Miniature poodle", friend: true, small: true, voice: 1.35, naps: [23, 6],
       power: "f_check", powerName: "Checking In", want: { returns: 3 }, wantText: "Come back up from the caves and tell her, 3 times" },
     kiko: { id: "kiko", name: "Kiko", breed: "Tortoiseshell cat", friend: true, cat: true, small: true, voice: 1.6, naps: [10, 14],
-      power: "f_blink", powerName: "Slow Blink", want: { item: "pingpong_ball", qty: 1 }, wantText: "A ping-pong ball to bat about" },
+      power: "f_blink", powerName: "Slow Blink", want: { item: "rattle_sock", qty: 1 }, wantText: "A rattle sock to bat about" },
     leo: { id: "leo", name: "Leo", breed: "Tabby cat", friend: true, cat: true, small: true, voice: 1.55, naps: [11, 15], twin: "sprinkles",
       power: "f_twins", powerName: "Two of Them", want: { found: "sprinkles" }, wantText: "Find his brother Sprinkles and bring him home" },
     sprinkles: { id: "sprinkles", name: "Sprinkles", breed: "Tabby cat", friend: true, cat: true, small: true, voice: 1.65, twinOf: "leo" },

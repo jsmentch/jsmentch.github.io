@@ -185,17 +185,14 @@
   // what can be done with a thing in the bag, as menu rows (none for most finds)
   function itemActs(id) {
     var item = D.items[id], st = TB.state, acts = [];
-    // the two things made by paw: the row is always there, so the bag says how many it takes
-    if (id === "flower") {
-      var nf = TB.inv.count("flower"), needF = game.CROWN_FLOWERS;
-      acts.push(nf >= needF ? { label: "Weave a flower crown (" + needF + " flowers)", onPick: function () { game.weaveCrown(); } }
-        : { label: "Weave a flower crown (" + nf + " of " + needF + ")", disabled: true });
-    }
-    if (id === "stick") {
-      var ns = TB.inv.count("stick"), needS = game.GREAT_STICKS;
-      acts.push(ns >= needS ? { label: "Bind a great stick (" + needS + " sticks)", onPick: function () { game.bindStick(); } }
-        : { label: "Bind a great stick (" + ns + " of " + needS + ")", disabled: true });
-    }
+    // things made by paw out of this one (D.recipes): the row is there whether or not there is enough yet,
+    // so the bag says what each takes and how far along you are
+    Object.keys(D.recipes || {}).forEach(function (rid) {
+      var r = D.recipes[rid];
+      if (!(id in r.from) || !game.recipeKnown(rid)) return;
+      acts.push(game.canCraft(rid) ? { label: r.label, onPick: function () { game.craft(rid); } }
+        : { label: r.label + " (" + game.recipeProgress(rid) + ")", disabled: true });
+    });
     if (id === "flower_crown") acts.push({ label: st.flags.wearing === "crown" ? "Take it off" : "Wear it", onPick: function () { game.wear("crown"); } });
     if (id === "headphones") acts.push({ label: st.flags.wearing === "headphones" ? "Take them off" : "Wear them", onPick: function () { game.wear("headphones"); } });
     if (item.decor) acts.push({ label: "Place it in front of you", onPick: function () { ui.clear(); TB.play.placeDecor(id); } });
@@ -219,10 +216,10 @@
   var FRIEND_HINT = {
     gonpo: "Somebody big keeps the monastery gate.",
     braxton: "Somebody big keeps the cave mouth.",
-    fluff: "Somebody small sits in the courtyard.",
+    fluff: "Somebody small lies out on the lake shore.",
     hana: "Somebody small waits by the café.",
     sam: "Somebody is out in the meadow.",
-    mochi: "Somebody small waits beside the good bed.",
+    mochi: "Somebody small waits by a campfire, a long way out.",
     kiko: "Somebody is watching the ping-pong table.",
     leo: "Somebody sits near Granny's house, looking down the road.",
     calpurnia: "Somebody comes and goes as she pleases.",

@@ -125,8 +125,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "cheese",
-   "qty": 2
+   "item": "cheese_board",
+   "qty": 1
   },
   "talent": "charmer",
   "power": "howl",
@@ -139,10 +139,11 @@
    ],
    "hint": [
     "I don't know you. I know the cheese from the café. We go back.",
-    "Someone who arrived with cheese would be less of a stranger. Twice, to be sure."
+    "Someone who arrived with a cheese board would be less of a stranger. Three wedges. Three apples, for the look of it.",
+    "You'd set it out yourself, from your bag. I wouldn't watch."
    ],
    "thanks": [
-    "Fine. You're no longer a stranger. You're an acquaintance with cheese.",
+    "Fine. You're no longer a stranger. You're an acquaintance with a cheese board.",
     "I'll come. I'll sit slightly apart. Don't read into it."
    ],
    "pack": [
@@ -179,7 +180,7 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "khata",
+   "item": "wrapped_gift",
    "qty": 1
   },
   "talent": "lucky",
@@ -192,11 +193,12 @@
     "We were given. To friends. With ceremony."
    ],
    "hint": [
-    "A proper gift comes with a white scarf. The trader keeps them on her top shelf.",
-    "I'm only saying. If a dog were to be given properly, there'd be a scarf involved."
+    "A proper gift comes wrapped in a white scarf. The trader keeps them on her top shelf.",
+    "And a scarf is wrapped round something. Two bones, say. Four flowers, tucked in. I'm only saying.",
+    "You'd fold it yourself, from your bag. If a dog were to be given properly."
    ],
    "thanks": [
-    "A khata. Correctly folded, even. Then I am given, and I accept.",
+    "A gift, in a khata. Correctly folded, even. Then I am given, and I accept.",
     "Tell François he's received a gift. He'll want to stand up for it."
    ],
    "pack": [
@@ -286,8 +288,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "carrot",
-   "qty": 3
+   "item": "garden_basket",
+   "qty": 1
   },
   "talent": "gardener",
   "power": "zoomies",
@@ -299,11 +301,12 @@
     "The gardener and I have an understanding. She doesn't understand it yet."
    ],
    "hint": [
-    "If someone grew carrots on purpose and handed them over, that wouldn't be stealing.",
-    "Three would do. I'd like to try the honest life. Just to see how it tastes."
+    "If someone grew a whole basket on purpose and handed it over, that wouldn't be stealing.",
+    "Eight carrots. Six beans. I've counted what's in those beds often enough to know a basket when I see one.",
+    "You fill it yourself, from your bag. I'd like to try the honest life. Just to see how it tastes."
    ],
    "thanks": [
-    "Three carrots, freely given. So this is how it feels. Crunchy.",
+    "A whole basket, freely given. So this is how it feels. Crunchy.",
     "I'll come to the wall. Don't count the beans on your way out."
    ],
    "pack": [
@@ -396,8 +399,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "tennis_ball",
-   "qty": 2
+   "item": "round_things",
+   "qty": 1
   },
   "talent": "speedy",
   "power": "fetch",
@@ -410,11 +413,12 @@
    ],
    "hint": [
     "I had a tennis ball. It's in my spot. It's happy there. Now I've nothing to chase.",
-    "Two would be right. One to keep, and one to also keep."
+    "Two tennis balls would be right. And two of the small white ones. And apples. And berries. Four each. They all roll.",
+    "Put them in one bag, from your bag. One to keep, and the rest to also keep."
    ],
    "thanks": [
-    "Two balls. You understand me. Nobody has understood me before.",
-    "I'll come. The balls come too. They're in my mouth. Both. Don't ask."
+    "A whole bag of round things. You understand me. Nobody has understood me before.",
+    "I'll come. The bag comes too. It's in my mouth. All of it. Don't ask."
    ],
    "pack": [
     "You want it back? Interesting. No.",
@@ -450,7 +454,7 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "bell",
+   "item": "bell_pole",
    "qty": 1
   },
   "talent": "barker",
@@ -464,10 +468,11 @@
    ],
    "hint": [
     "In the old days we barked and the mastiffs came running. Now a cow looks up.",
-    "An alarm ought to carry. Something that rings. I've been doing it all by throat."
+    "An alarm ought to carry. One bell is a doorbell. Three bells, up on a stick, is an announcement.",
+    "You'd hang them yourself, from your bag. I've been doing it all by throat."
    ],
    "thanks": [
-    "A bell. Now when I say something, the whole valley will have to know.",
+    "A bell pole. Three bells. Now when I say something, the whole valley will have to know.",
     "To the wall, then. A real wall. I've been practising on a rock."
    ],
    "pack": [
@@ -557,8 +562,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "apple",
-   "qty": 2
+   "item": "apple_basket",
+   "qty": 1
   },
   "talent": "forager",
   "power": "bones",
@@ -571,10 +576,11 @@
    ],
    "hint": [
     "There's an apple tree across the clearing. Good apples. Wrong tree.",
-    "I'm not coming down for less than two. It's a long way and I'd be giving up a view."
+    "I'm not coming down for less than a basket. Six apples. Four lots of berries. Four pinecones, for throwing.",
+    "Fill it from your bag. It's a long way down and I'd be giving up a view."
    ],
    "thanks": [
-    "Apples. Fine. Stand back. I'm coming down the fast way.",
+    "A basket. Fine. Stand back. I'm coming down the fast way.",
     "Does your monastery have a roof? A tall one? Don't tell François where I am."
    ],
    "pack": [
@@ -606,12 +612,12 @@
   },
   "age": "pup",
   "trait": "chaos with teeth",
-  "bio": "Eleven weeks old and already banned from the kitchen. Has finished one boot and is looking for a sequel.",
+  "bio": "Eleven weeks old and already banned from the kitchen. Followed a boot into a bramble at the far edge of the forest, and has been in it ever since.",
   "zone": "forest",
   "when": "any",
   "want": {
    "type": "item",
-   "item": "old_boot",
+   "item": "garden_shears",
    "qty": 1
   },
   "talent": "digger",
@@ -619,17 +625,18 @@
   "powerName": "Surprise Hole",
   "lines": {
    "meet": [
-    "HI. Hi. I ate a pinecone. Was that bad? It was bad. I'm fine. HI.",
-    "I'm Noodle! That's a stick! That's also a stick! Everything here is a stick!",
-    "Do you have a boot. I had a boot. I finished it."
+    "HI. Hi. I'm in a bush. The bush has me. Was that bad? It was bad. I'm fine. HI.",
+    "I'm Noodle! That's a thorn! That's also a thorn! Everything in here is a thorn!",
+    "I had a boot. The boot went in the bush. I went in after the boot. Now we both live here."
    ],
    "hint": [
-    "A boot has EVERYTHING. Laces. A tongue. A smell. Mine's all gone now.",
-    "Old ones are best. They're in the ground. I dug nine holes. No boots. Nine holes."
+    "I'm not stuck. I'm TANGLED. It's different. Stuck is when you can't move. I can move one ear.",
+    "Pulling doesn't work. I pulled. The bush pulled back. Somebody has to CUT it. With the snippy things.",
+    "The lady in the bean garden has snippy things. She snips ALL DAY. Ask her. I'll wait. I'm very good at waiting now."
    ],
    "thanks": [
-    "A BOOT. An OLD one. It smells like a whole person. I love you. I'm coming.",
-    "I'll carry it. It's bigger than me. I'll carry it. Don't help."
+    "SNIP. SNIP. I'M OUT. I can move BOTH ears. I love you. I'm coming.",
+    "The boot's out too. I'll carry it. It's bigger than me. I'll carry it. Don't help."
    ],
    "pack": [
     "I didn't do it. What was it? I did it.",
@@ -718,7 +725,7 @@
   "when": "day",
   "want": {
    "type": "item",
-   "item": "sunglasses",
+   "item": "sun_kit",
    "qty": 1
   },
   "talent": "napper",
@@ -732,10 +739,11 @@
    ],
    "hint": [
     "It's the glare off the lake. I have to squint, and squinting is effort.",
-    "They say there are dark glasses down in those caves. The trader had a pair once, too. I'd go myself, but. The sun."
+    "They say there are dark glasses down in those caves. The trader had a pair once, too.",
+    "And a blanket to lie on. And a cold coffee. Pack it up as one kit, from your bag. I'd go myself, but. The sun."
    ],
    "thanks": [
-    "Oh, that's much better. I can look straight at it now. Hello, sun.",
+    "Oh, that's much better. Glasses on, blanket down, coffee within reach. Hello, sun.",
     "Does your wall face west? Then I'll take the evening shift. Lying down."
    ],
    "pack": [
@@ -772,8 +780,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "river_stone",
-   "qty": 3
+   "item": "stone_seat",
+   "qty": 1
   },
   "talent": "charmer",
   "power": "whirl",
@@ -785,11 +793,12 @@
     "I've just finished my left side. It took an hour. Don't shake near me."
    ],
    "hint": [
-    "The smooth stones in the shallows are very fine. Three would make a proper seat.",
-    "I won't be fetching them. They're in the wet. You look like you don't mind the wet."
+    "The smooth stones in the shallows are very fine. Twelve, stacked flat, would make a proper seat.",
+    "I won't be fetching them. They're in the wet. You look like you don't mind the wet.",
+    "Stack them yourself, from your bag. Dry. I shall know."
    ],
    "thanks": [
-    "Three stones, and you dried them. I didn't ask you to dry them. You may stay.",
+    "A stone seat, and you dried every one. I didn't ask you to dry them. You may stay.",
     "I'll walk up to your wall. On the path. Around the puddles. It may take a while."
    ],
    "pack": [
@@ -879,7 +888,7 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "iced_coffee",
+   "item": "snow_coffee",
    "qty": 1
   },
   "talent": "speedy",
@@ -893,10 +902,11 @@
    ],
    "hint": [
     "The one thing this mountain lacks is coffee. Cold coffee. A Finn runs on it.",
-    "The café in the village does one with ice. Ice, they charge for. Up here it's free."
+    "The café in the village does one with ice. Bring two. One is for now and one is for later.",
+    "Pack them in snowflakes for the climb. Eight should hold. You do that from your bag. Ice, they charge for. Up here it's free."
    ],
    "thanks": [
-    "Coffee. With ice. Carried up a mountain. Kindest thing since the sauna.",
+    "Coffee. Still cold. Carried up a mountain in its own snow. Kindest thing since the sauna.",
     "I'll come to your wall. I'll be too warm. I'll complain. That means I'm happy."
    ],
    "pack": [
@@ -933,7 +943,7 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "blanket",
+   "item": "warm_nest",
    "qty": 1
   },
   "talent": "napper",
@@ -947,10 +957,11 @@
    ],
    "hint": [
     "All those years I was the warm thing in the bed. Nobody asks who warms the warm thing.",
-    "Something thick and woollen would. I've been nesting on a kitchen towel since autumn."
+    "A nest wants a blanket, thick and woollen. A cushion under it. A sock at each end, for the draught.",
+    "You make it up yourself, from your bag. I've been nesting on a kitchen towel since autumn."
    ],
    "thanks": [
-    "Wool. Thick. Oh, that'll take a nest. Turn round three times with me. Go on.",
+    "Wool. A cushion. Socks. Oh, that is a nest. Turn round three times with me. Go on.",
     "I'll come down. Your monks have beds, I take it? I'll want to inspect them."
    ],
    "pack": [
@@ -987,8 +998,8 @@
   "when": "any",
   "want": {
    "type": "item",
-   "item": "momo",
-   "qty": 3
+   "item": "momo_lunch",
+   "qty": 1
   },
   "talent": "lookout",
   "power": "cone",
@@ -1000,11 +1011,12 @@
     "You didn't see me, did you? White dog, white snow. Neither will the leopard."
    ],
    "hint": [
-    "I had hot dumplings once. Somebody's lunch. I counted three. Then there were none.",
-    "I've counted to three every day since. It isn't the same without them."
+    "I had hot dumplings once. Somebody's lunch. I counted five. Then there were none.",
+    "Five dumplings, and two butter teas to go with them. Packed as a lunch. You pack it from your bag.",
+    "I've counted to five every day since. It isn't the same without them."
    ],
    "thanks": [
-    "One. Two. Three. All present. I'm counting whether to come. ...Five. Yes.",
+    "One. Two. Three. Four. Five. All present. I'm counting whether to come. ...Five. Yes.",
     "They used to say leopards took us off the rooftops. Not on my count."
    ],
    "pack": [
@@ -1429,6 +1441,13 @@
    "{dog} opens one eye, sees that it is you, and closes it again.",
    "{dog} does not get up. A tail thumps once against the old monk's ankle.",
    "{dog} sighs, long and warm. The old monk's toes are doing well."
+  ],
+  "gardener_shears": [
+   "Tangled in the bramble at the far end of the forest? That puppy. Of course.",
+   "Take my shears. Cut low, mind the thorns, and bring them back sharp."
+  ],
+  "gardener_shears_out": [
+   "You have my shears. The bramble is at the far east edge of the forest. Cut low."
   ]
  },
  "thoughts": {
@@ -1497,14 +1516,16 @@
    ],
    "ask": [
     "You go down into the cave, I hear. I would come. But the night watch is long, and a dog does not leave a gate on an empty stomach.",
-    "Bring butter tea after dark. Then we will talk."
+    "A watchman's supper. Three butter teas, four momos, three bones. You pack it yourself, from your bag.",
+    "Bring it after dark. Then we will talk."
    ],
    "waiting": [
-    "The cook makes butter tea. I can smell it from here. I can smell most things from here.",
+    "The cook makes butter tea and momos. I can smell them from here. I can smell most things from here.",
+    "Bones are in the ground. The little ones bury them and forget. I do not forget.",
     "After dark, little one. In the day I am asleep, or I am pretending to be."
    ],
    "thanks": [
-    "Warm. Salty. Good.",
+    "Warm. Salty. Good. And bones for later.",
     "The monk can mind the gate for an hour. He has done it before, badly.",
     "When you go down, ask for me. I bark once. Down there I may bark twice."
    ],
@@ -1580,43 +1601,44 @@
   "fluff": {
    "meet": [
     "Hello! Hello! I am Fluff. You are new. I like new.",
-    "This is my courtyard. It has sun in it. Now it has you in it. Good day so far."
-   ],
-   "ask": [
-    "Do you know the best thing there is? A squeaky toy. You bite it and it says something.",
-    "The trader has one. I look at it every day. I think it looks back."
-   ],
-   "waiting": [
-    "The squeaky toy is still on the trader's stall. I went to see. I go to see quite often.",
-    "I have been practising the bite. On nothing. It is not the same.",
-    "No toy yet? That is all right. You came to see me. That is good too."
-   ],
-   "thanks": [
-    "Is that... It is! It squeaks! Listen. Listen. It did it again!",
-    "This is the best day. Yesterday was the best day too. This one is better.",
-    "Ask for me when you go down into the caves. I shake my mane and things go away. It is great fun."
+    "This is my beach. It has sun in it. Now it has you in it. Good day so far."
    ],
    "day": [
-    "Sun on the stones. Tongue out. Nothing to add.",
-    "The cook told me I am a good dog. I knew. I like to be told.",
-    "I squeaked the toy forty times before breakfast. The monk counted. Out loud, near the end.",
-    "My legs are short and the courtyard is long. I get there. I am always pleased when I do.",
-    "The big dog at the gate lets me sit under his chin when it rains. He is a good roof."
+    "Sun on the sand. Tongue out. Nothing to add.",
+    "The lake goes in and out a little. I watch it do that. It has not missed once.",
+    "I squeaked the duck forty times before breakfast. Somebody on the rocks counted. Out loud, near the end.",
+    "My legs are short and the beach is long. I get there. I am always pleased when I do.",
+    "The sand is warm on top and cool underneath. I have tried both. I like both."
    ],
    "night": [
-    "The lanterns are lit. Everything is orange. I am orange. I like it.",
-    "At night I squeak the toy quietly. One squeak. Then bed.",
-    "So many stars. I looked at all of them. Tomorrow I will look again."
+    "The moon is on the lake. Everything is silver. I am silver. I like it.",
+    "At night I squeak the duck quietly. One squeak. Then bed.",
+    "So many stars. And all of them again in the water. I looked at both lots."
    ],
    "asleep": [
-    "Fluff is asleep in the sun, a small cream heap with the tip of a pink tongue showing.",
+    "Fluff is asleep on the warm sand, a small cream heap with the tip of a pink tongue showing.",
     "Fluff is asleep. The tail wags twice. It is a good dream, by the look of it."
    ],
    "cave": [
     "Squeak! That means go away. Nicely.",
     "Mane shake! Did you see? Tell me you saw."
    ],
-   "where": "Somebody small and cream sits out in the courtyard."
+   "where": "Somebody small and cream lies out on the lake shore.",
+   "ask": [
+    "Do you know the best thing there is? A squeaky toy. You bite it and it says something.",
+    "Do you know the second best thing? A duck. I saw one once, on this lake. It would not come over.",
+    "So: a squeaky duck. One squeaky toy from the trader, in a coat of six feathers. You make it yourself, from your bag. I thought of it on my own."
+   ],
+   "waiting": [
+    "I have been watching for the duck. It is still not coming over. A squeaky duck would be over here.",
+    "Six feathers and one squeaky toy. I have been practising the bite. On nothing. It is not the same.",
+    "No duck yet? That is all right. You came to see me. That is good too."
+   ],
+   "thanks": [
+    "Is that... It is! It is a duck! It squeaks! Listen. Listen. It did it again!",
+    "This is the best day. Yesterday was the best day too. This one is better.",
+    "Ask for me when you go down into the caves. I shake my mane and things go away. It is great fun."
+   ]
   },
   "hana": {
    "meet": [
@@ -1625,15 +1647,16 @@
    ],
    "ask": [
     "Do you know what I like best? Feathers. They float, and then you jump, and then they float again.",
-    "Bring me three and I will show you my pounce. Nobody pounces like a Chin."
+    "A dream catcher is the thing. A hoop of six sticks, and eight feathers hung from it. Bat one and they all swing.",
+    "You weave it yourself, from your bag. Bring it and I will show you my pounce. Nobody pounces like a Chin."
    ],
    "waiting": [
-    "Feathers turn up in the grass, by the trees. Three of them! I can wait. I am waiting very fast.",
+    "Feathers turn up in the grass, by the trees. Eight of them! And six sticks for the hoop. I can wait. I am waiting very fast.",
     "I practised my pounce on a leaf this morning. I missed. It was wonderful.",
-    "Three feathers. Not two. With two there is nothing left to look forward to."
+    "Eight feathers. Not seven. With seven there is one fewer to look forward to."
    ],
    "thanks": [
-    "One, two, three! Oh, they are perfect. Watch, watch.",
+    "Oh! Oh, they swing. All eight of them. They are perfect. Watch, watch.",
     "Did you see? Up, over, and down on top of it. That is the Chin pounce. Things nearby go quite dizzy.",
     "Take me down into your cave some time. I will pounce for the Jitters. They will not know which way is up."
    ],
@@ -1705,24 +1728,24 @@
   },
   "mochi": {
    "meet": [
-    "Oh. Hello. I am Mochi. I sit here, by the good bed. It is a nice place to wait.",
+    "Oh. Hello. I am Mochi. I sit out here, by the fire. It is a long way from the cave door. That is why.",
     "People go down into the caves, you know. Then I do not know where they are. I find that hard."
    ],
    "ask": [
     "Could you do something for me? When you come back up, come and tell me. Every time. Just for a while.",
-    "You need not stay long. Only say that you are back. Then I can stop listening for you."
+    "I know it is a long walk. You need not stay. Only say that you are back. Then I can stop listening for you."
    ],
    "waiting": [
     "You have not been down since we spoke. That is all right. I am in no hurry for you to go.",
-    "When you do go down, I will be here. By the bed. It is where you come back to.",
-    "I am listening to the stairs. It is quiet. I am getting better at quiet."
+    "When you do go down, I will be here. By the fire. You can see the smoke from a long way off.",
+    "I came out here so that I would not hear the cave. It turns out I listen anyway. I am getting better at quiet."
    ],
    "back_1": [
     "You are back. Oh, good. I counted the whole time. I got quite a long way.",
-    "Thank you for telling me. I know it is a small thing. It is not small to me."
+    "Thank you for walking all this way to tell me. It is not a small thing to me."
    ],
    "back_2": [
-    "Back again. Good. I only counted for a little while this time. Then I had a drink of water.",
+    "Back again. Good. I only counted for a little while this time. Then I watched the fire.",
     "You look well. A bit dusty. Thank you for coming to find me."
    ],
    "thanks": [
@@ -1732,26 +1755,26 @@
     "I will keep an eye on you. If you seem a little low, I will come and see. Ask for me."
    ],
    "day": [
-    "I like this spot. The bed is here, and you wake up in it. So I always know where you will be.",
+    "I like this spot. The fire is here, and somebody always comes back to a fire.",
     "I had my curls brushed. They went flat, and then they came back. They always come back.",
     "The old lookout can see the cave door from where he sits. He told me so. It helps.",
-    "Fluff came and sat with me this morning. Fluff did not say anything. Just sat, tongue out.",
-    "It is a good day. Everybody I know is up here in the sun. I like those days best."
+    "Fluff came all the way out here to sit with me once. Fluff did not say anything. Just sat, tongue out.",
+    "It is a good day. The smoke is going straight up. I like those days best."
    ],
    "night": [
-    "The lanterns are lit, and Gonpo has the gate. I heard him say so. I find that I believe him.",
-    "It is late. If you sleep in the good bed, I will be just here. I do not snore. I have been told.",
-    "At night I listen for the stairs. Tonight there is nothing on them. That is the right amount."
+    "The fire is lit, and Gonpo has the gate. I cannot hear him from here. I find that I believe him anyway.",
+    "It is late. The fire will last. I do not snore. I have been told.",
+    "At night I listen for the path. Tonight there is nothing on it. That is the right amount."
    ],
    "asleep": [
-    "Mochi is asleep beside the good bed, curled up small and white, with one ear turned to the door.",
+    "Mochi is asleep beside the fire, curled up small and white, with one ear turned to the path.",
     "Mochi is asleep. She sighs once, all the way out. In her dream, everybody has come home."
    ],
    "cave": [
     "Are you all right? You look all right. I will keep looking.",
     "I am here. I am just behind you. Carry on."
    ],
-   "where": "Somebody small and white waits beside the good bed in the courtyard."
+   "where": "Somebody small and white waits by a campfire, far out in the forest."
   },
   "kiko": {
    "meet": [
@@ -1760,16 +1783,17 @@
    ],
    "ask": [
     "The green eyes go from the ball, to you, to the ball. It is quite clear what is wanted.",
-    "Not this ball. This one is busy. Another one, to bat about under things, would do very well."
+    "Not this ball. This one is busy. Several, knotted into a sock so that they rattle, would do very well.",
+    "Five ping-pong balls and one sock. You knot it yourself, from your bag. Kiko has plainly thought about this."
    ],
    "waiting": [
-    "Kiko looks at your paws. No ball. Kiko looks at the table again. The table, at least, has one.",
-    "Kiko's tail goes left, then right, keeping time with a ball that is not there yet.",
+    "Kiko looks at your paws. No rattle sock. Kiko looks at the table again. The table, at least, has a ball.",
+    "Kiko's tail goes left, then right, keeping time with a rattle that is not there yet.",
     "Kiko blinks at you, slowly. It is friendly. It is also a reminder."
    ],
    "thanks": [
-    "Kiko pats the ball once. It rolls. Kiko watches it go, very seriously, and then is on it.",
-    "Under the bench, round the table leg and back again. The ball does not get a moment's peace.",
+    "Kiko pats the sock once. It rolls, and it rattles. Kiko watches it go, very seriously, and then is on it.",
+    "Under the bench, round the table leg and back again. The sock does not get a moment's peace.",
     "Then Kiko sits down beside you and blinks, slowly. In cat, that is a great deal."
    ],
    "day": [

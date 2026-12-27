@@ -26,8 +26,29 @@
   // Dogs (one solid tile each). at: the tile; alt: spare tiles, should something have been put on the first.
   var POSTS = {
     sam: { at: [21, 48] },                                           // open meadow, east of the yak, clear all round
-    mochi: { at: [35, 19], alt: [[35, 20], [34, 19], [34, 20]] },    // level with the good bed, two tiles from where you wake
+    // Fluff lies out on the lake shore, west of the beach towel. (world.spots still has the old place in the
+    // courtyard: taking that key out would move the valley's seeded scatter. `move` puts this table first.)
+    fluff: { at: [42, 55], alt: [[43, 55], [42, 54], [41, 55]], move: true },
+    // by the campfire, far out in the forest: as far from the cave door as she could get. North-east of the
+    // fire: the tile south-east of it is Noodle's, once Noodle is out of the bramble and home.
+    // (and no pine on the tile south of her, which would stand in front of her)
+    mochi: { at: [86, 50], alt: [[85, 53], [86, 53], [87, 53]] },
   };
+  // The bramble Noodle is caught in: [tx, ty], the first that is open ground with room either side.
+  // (each has open ground for two tiles south of it too: a pine standing there would hide the bush)
+  var BRAMBLE = { id: "noodle", tiles: [[89, 44], [89, 45], [87, 41], [86, 34]] };
+  function brambleSpot() {
+    var i, c, found = null;
+    play.bramble = null;
+    for (i = 0; i < BRAMBLE.tiles.length && !found; i++) {
+      c = BRAMBLE.tiles[i];
+      if (!world.isSolid(c[0], c[1]) && !world.isSolid(c[0] - 1, c[1]) && !world.isSolid(c[0] + 1, c[1])) found = c;
+    }
+    if (!found) return null;
+    clearScatter(found[0] - 1, found[1]); clearScatter(found[0], found[1]); clearScatter(found[0] + 1, found[1]);
+    play.bramble = { tx: found[0], ty: found[1], x: found[0] * T + 8, y: found[1] * T + 12 };
+    return { tx: found[0], ty: found[1] };
+  }
   // Cats (solid to nobody). spots: the tiles of a routine, home first. px: the exact place of a cat who stays put.
   var CATS = {
     kiko: { spots: [[65, 44], [61, 44], [66, 45], [60, 45]], homeBias: 0.6 },   // either end of the ping-pong table
@@ -84,8 +105,13 @@
       var spot = list && list[k % list.length];
       var dog = new TB.Dog({ id: def.id, name: def.name, coat: def.coat, markings: def.markings, age: def.age, x: 0, y: 0, mode: "home" });
       dog.def = def;
+      // Noodle is not at home: caught in the bramble at the far east edge of the forest, until somebody
+      // comes with shears (play.bramble; the gardener lends hers)
+      var ownSpot = spot;
+      if (def.id === BRAMBLE.id && spot && !st.pack[def.id]) spot = brambleSpot() || spot;
       if (spot) { dog.x = spot.tx * T + 8; dog.y = spot.ty * T + 11; dog.home = { x: dog.x, y: dog.y, r: 26 }; }
       dog.wild = !st.pack[def.id];
+      if (def.id === BRAMBLE.id && spot && play.bramble) { dog.tangled = dog.wild; dog.frozen = dog.wild; if (dog.wild) { dog.dir = "down"; dog.y = play.bramble.y; dog.home = { x: dog.x, y: dog.y, r: 0 }; dog.ownHome = { x: ownSpot.tx * T + 8, y: ownSpot.ty * T + 11, r: 26 }; } }
       // Jampa waits in the caves until he is brought up (if the caves never loaded, he waits by the door instead)
       // (he is at the door once The Grand Balloon has been shooed, or if an older save has met him there already)
       if (dog.wild && ((def.zone === "caves" && !game.bossBeaten("boss_balloon") && !st.met[def.id] && TB.delve && TB.delve.start) || !spot)) dog.hidden = dog.stowed = true;
@@ -1047,7 +1073,8 @@
         st.met[def.id] = { t: Date.now(), balloons: st.stats.balloons };
         // he wants to see a balloon chased off: one chased before this hello does not count, so send the next one soon
         if (def.want && def.want.deed === "balloon" && !TB.time.isNight()) play.balloonT = Math.min(play.balloonT, 25);
-        lines = (def.lines.meet || []).concat([one(def.lines.hint)]);
+        // the first hello says the whole of the wish: what it is made of, and that you make it yourself
+        lines = (def.lines.meet || []).concat(def.lines.hint || []);
         TB.say(lines, { who: who, onDone: function () { TB.toast(def.name + " wants: " + game.wantText(def), "items/bubble_question", 4.5); } });
         return;
       }
@@ -1055,6 +1082,7 @@
         TB.say((def.lines.thanks || ["I will come home."]).slice(), {
           who: TB.whoDog(dog, "happy"), onDone: function () {
             dog.wild = false;
+            if (dog.tangled) { dog.tangled = false; dog.frozen = false; if (dog.ownHome) dog.home = dog.ownHome; play.burst(dog.x, dog.y - 6, "nature/dust_0", 6); TB.sfx("dig"); }
             game.befriend(dog);
             if (def.fact) setTimeout(function () { TB.toast("Tibbie fact: " + def.fact, "items/book", 7); }, 2400);
           },
@@ -1079,7 +1107,7 @@
   // where a friend sits: world.spots for the four who were always there, the POSTS table for the rest
   function postFor(id) {
     var s = world.spots[id], p = POSTS[id], decor = TB.state.decor || [], i;
-    if (s && s.tx !== undefined) return { tx: s.tx, ty: s.ty };
+    if (s && s.tx !== undefined && !(p && p.move)) return { tx: s.tx, ty: s.ty };
     if (!p) return null;
     var list = [p.at].concat(p.alt || []);
     function taken(c) { return world.isSolid(c[0], c[1]) || decor.some(function (d) { return d.tx === c[0] && d.ty === c[1]; }); }
@@ -1637,7 +1665,13 @@
         st.flags.gardenerGift = 1;
         TB.inv.add("bean_seeds", 3);
         TB.say(["A new little lion! Here, three bean seeds to start you off.", "Plant them in the soil, water them, and wait. Beans are quick."], { who: who, onDone: function () { TB.toast("Got 3 × Bean seeds.", "items/bean_seeds"); } });
-      } else TB.say([one(lines || ["Beans like sun, water, and being talked to."])], { who: who });
+      } else if (st.met[BRAMBLE.id] && !st.pack[BRAMBLE.id] && !TB.inv.count("garden_shears")) {
+        // somebody is caught in the bramble: she lends her shears
+        TB.say((S("humans.gardener_shears", ["Tangled in the bramble? Take my shears. Bring them back sharp."]) || []).slice(), { who: who, onDone: function () {
+          TB.inv.add("garden_shears", 1); TB.sfx("pick"); TB.toast("Got the gardener's shears.", D.itemIcon("garden_shears"), 3.5);
+        } });
+      } else if (st.met[BRAMBLE.id] && !st.pack[BRAMBLE.id]) TB.say((S("humans.gardener_shears_out", ["You have my shears. Cut low."]) || []).slice(), { who: who });
+      else TB.say([one(lines || ["Beans like sun, water, and being talked to."])], { who: who });
     } else if (p.id === "monk") {
       var unmet = (D.roster || []).filter(function (d) { return !st.met[d.id] && !st.pack[d.id] && d.zone !== "caves" && world.zoneById[d.zone].need <= TB.packSize() && !(play.dogs[d.id] && play.dogs[d.id].hidden); });
       var l = [one(lines || ["The wall is glad of every lookout."])];
@@ -1843,8 +1877,13 @@
       if (a === pl || a.hidden) continue;
       var d = TB.dist(pl.x, pl.y, a.x, a.y);
       if (d >= (a.reach || 26)) continue; // 26, not 24: from a diagonal tile a person is 24.1 away, and that is where a tap walks you
-      // the dog you are facing wins; the pack trotting at your heels only counts when nothing else is near
-      var sc = d - ((a.x - pl.x) * fx + (a.y - pl.y) * fy > d * 0.6 ? 7 : 0) + (a.mode === "follow" ? 60 : 0);
+      var ahead = (a.x - pl.x) * fx + (a.y - pl.y) * fy;
+      // The pack at your heels is not what the action button is for while you are running about: whoever
+      // is following is only offered once you have stopped and turned to face them. (A tap on them still
+      // works from anywhere.)
+      if (a.mode === "follow" && (pl.moving || (play.stillT || 0) < 0.3 || ahead < d * 0.3)) continue;
+      // the dog you are facing wins; a follower only counts when nothing else is near
+      var sc = d - (ahead > d * 0.6 ? 7 : 0) + (a.mode === "follow" ? 60 : 0);
       // a cat settled against her big dog does not come between you and him: with both in reach he is the
       // one, unless she is plainly the nearer or the one you are facing
       if (a.cat && a.pal && a.withPal() && TB.dist(pl.x, pl.y, a.pal.x, a.pal.y) < (a.pal.reach || 26)) sc += 8;
@@ -1900,7 +1939,7 @@
     play.balloons.forEach(function (b) {
       if (b.fleeing) return;
       if (TB.dist(b.x, b.y, pl.x, pl.y) < 120) {
-        b.hp--; b.shake = 0.4; b.vx *= 1.25;
+        b.hp--; b.shake = 0.4; b.vx *= 1.14;   // (five barks now, so each one hurries it a little less)
         TB.sfx("balloon");
         if (b.hp <= 0) balloonFlee(b);
       }
@@ -2013,6 +2052,7 @@
       pl.stepT = (pl.stepT || 0) + dt;
       if (pl.stepT > (pl.running ? 0.17 : 0.26)) { pl.stepT = 0; TB.sfx("step"); }
     } else if (pl.state === "walk" || pl.state === "run") pl.setState("idle");
+    play.stillT = pl.moving ? 0 : (play.stillT || 0) + dt;   // how long you have stood still (findTarget)
 
     if (input.pressed("confirm")) { var t = findTarget(); if (t) play.interact(t); else if (pl.state === "sit") pl.setState("idle"); }
     if (input.pressed("bark")) play.bark();
@@ -2137,7 +2177,7 @@
     var fromLeft = Math.random() < 0.5;
     play.balloons.push({
       key: TB.pick(kinds), x: pl.x + (fromLeft ? -1 : 1) * (view.w / 2 + 50), y: pl.y - 10 + (Math.random() * 60 - 30),
-      vx: (fromLeft ? 1 : -1) * 11, alt: 64, hp: TB.hasTalent("barker") ? 2 : 3, t: 0, shake: 0, fleeing: false,
+      vx: (fromLeft ? 1 : -1) * 11, alt: 64, hp: TB.hasTalent("barker") ? 3 : 5, t: 0, shake: 0, fleeing: false,
     });
     TB.sfx("balloon");
     var line = one(S("francois.balloon_spotted", ["A balloon. Over MY valley. Bark at it!"]));
@@ -2294,6 +2334,10 @@
     if (live && lifeOk.paw) { stampPaws(pl, time); drawPaws(ctx, cam, time); }
     // holes, dig spots, flat things
     if (play.holes) play.holes.forEach(function (h) { TB.spr(ctx, "nature/hole", h.tx * T + 8 - cam.x, h.ty * T + 15 - cam.y, { alpha: Math.min(1, h.t / 4) }); });
+    // the marmots' burrows in the snow of the pass: there whether or not anybody is at home
+    if (live && lifeOk.burrow) world.life.marmots.forEach(function (m) {
+      if (m.need <= lifePack && m.x > cam.x - 10 && m.x < cam.x + view.w + 10 && m.y > cam.y - 4 && m.y < cam.y + view.h + 10) TB.spr(ctx, "nature/burrow", m.x - cam.x, m.y + 1 - cam.y);
+    });
     play.digSpots.forEach(function (s) {
       var near = TB.dist(pl.x, pl.y, s.tx * T + 8, s.ty * T + 8) < 34;
       if (s.reveal > 0 || near) {
@@ -2334,6 +2378,14 @@
     // the gatehouse front sorts at its foot line: a dog in the passage goes under it, a dog south of the door over it
     var gate = play.gate;
     if (gate && gate.x + 24 > cam.x && gate.x - 24 < cam.x + view.w && gate.y >= cam.y && gate.y - 64 < cam.y + view.h) sortables.push({ y: gate.y + 1, gate: gate });
+    // the bramble at the forest's edge: the bush behind whoever is in it, and its thorny front over them
+    // (only the bush, with its hollow, once Noodle is out)
+    var br = play.bramble;
+    if (br && TB.has("nature/bramble") && br.x > cam.x - 24 && br.x < cam.x + view.w + 24 && br.y > cam.y - 8 && br.y < cam.y + view.h + 30) {
+      var caught = play.dogs[BRAMBLE.id] && play.dogs[BRAMBLE.id].tangled;
+      sortables.push({ y: br.y - 2, bramble: "nature/bramble", x: br.x, yy: br.y + 3 });
+      if (caught) sortables.push({ y: br.y + 2, bramble: "nature/bramble_front", x: br.x, yy: br.y + 3 });
+    }
     // the birds on the parapet and the marmots of the pass stand on the ground like everybody else
     if (live) lifeSort(sortables, pl, time, dark);
     sortables.sort(function (m, n) { return m.y - n.y; });
@@ -2341,6 +2393,7 @@
       var q = sortables[i];
       if (q.a) q.a.draw(ctx, cam);
       else if (q.gate) TB.spr(ctx, "gatefront/front", q.gate.x - cam.x, q.gate.y - cam.y);
+      else if (q.bramble) TB.spr(ctx, q.bramble, q.x - cam.x, q.yy - cam.y);
       else if (q.life) drawCritter(ctx, q, cam, time);
       else if (q.crop) {
         TB.spr(ctx, q.crop.crop.sprite + q.crop.stage, q.p.tx * T + 8 - cam.x, q.p.ty * T + 14 - cam.y);
@@ -2479,7 +2532,7 @@
   function lifeReady(time) {
     if (!world.life) return false;
     if (!lifeOk) {
-      lifeOk = { bfly: TB.has(BFLY[2][1]), bird: TB.has("nature/bird_sit_1"), marmot: TB.has("nature/marmot_1"), smoke: TB.has(SMOKE[2]), fly: TB.has("nature/firefly"), paw: TB.has(PAW_SNOW[2]) };
+      lifeOk = { bfly: TB.has(BFLY[2][1]), bird: TB.has("nature/bird_sit_1"), marmot: TB.has("nature/marmot_1"), burrow: TB.has("nature/burrow_lip"), smoke: TB.has(SMOKE[2]), fly: TB.has("nature/firefly"), paw: TB.has(PAW_SNOW[2]) };
     }
     // which zones are still under the mist depends on how many are home: counted once a second, not per critter
     if (time < lifePackT || time - lifePackT > 1) { lifePackT = time; lifePack = TB.debugUnlock ? 99 : TB.packSize(); }
@@ -2528,12 +2581,24 @@
       if (time - b.t > 9 + b.ph * 2 && d > 70 && dark < 0.5) { b.state = "back"; b.t = time; }
     } else if (time - b.t > 1.2) { b.state = "sit"; b.t = time; }
   }
-  // A marmot stands up beside its rock. A dog within three tiles and it is down its hole, and stays down a while.
+  // A marmot stands up in the mouth of its burrow, beside its rock. A dog within three tiles and it drops
+  // down the hole (m.sink: how many pixels of it are under, 0 to 16), and stays down a while. When the coast
+  // is clear it puts its head out first, has a look, and only then stands up again.
+  var MARMOT_PEEK = 8;
   function marmotTick(m, pl, time, dark) {
-    if (time < m.seen) m.hideT = 0;
+    if (time < m.seen) { m.hideT = 0; m.sink = 0; }
+    var dt = TB.clamp(time - (m.seen || time), 0, 0.1);
     m.seen = time;
+    var was = m.sink || 0;
     if (TB.dist(pl.x, pl.y, m.x, m.y) < 46) m.hideT = time + 3 + m.ph * 0.5;
-    m.up = time > m.hideT && dark < 0.6 && m.need <= lifePack;
+    if (time <= m.hideT || dark >= 0.6) m.sink = Math.min(16, was + dt * 70);              // down, quick
+    else {
+      var to = time < m.hideT + 1.3 ? MARMOT_PEEK : 0;                                      // a look round, then up
+      m.sink = was > to ? Math.max(to, was - dt * 26) : Math.min(to, was + dt * 26);
+    }
+    // gone under this moment: a little snow is kicked up where it went
+    if (was < 15 && m.sink >= 15 && dt > 0 && play.fx) play.fx.push({ kind: "spr", key: DUST[0], x: m.x, y: m.y - 2, vx: 0, vy: -6, g: 0, life: 0.4, t: 0 });
+    m.up = m.sink < 15 && m.need <= lifePack;
   }
   function lifeSort(list, pl, time, dark) {
     var L = world.life, n;
@@ -2543,7 +2608,15 @@
   function drawCritter(ctx, q, cam, time) {
     var c = q.life;
     if (q.bird) spr2(ctx, (time * 0.9 + c.ph) % 5 < 0.35 ? "nature/bird_sit_1" : "nature/bird_sit_0", c.hx - cam.x, c.hy - cam.y, 1, Math.sin(time * 0.23 + c.ph * 2) > 0);
-    else spr2(ctx, time - c.hideT < 0.5 || Math.sin(time * 0.8 + c.ph) > 0.75 ? "nature/marmot_1" : "nature/marmot_0", c.x - cam.x, c.y - cam.y, 1, false);
+    else {
+      // the marmot stands in its burrow: whatever of it is below the mouth is not drawn, and the near lip
+      // of the hole goes over its feet
+      var f = TB.frame(c.sink > 0.5 || Math.sin(time * 0.8 + c.ph) > 0.75 ? "nature/marmot_1" : "nature/marmot_0");
+      var sink = Math.round(c.sink || 0), hh = f ? f.h - 1 - sink : 0, mx = Math.round(c.x - cam.x), my = Math.round(c.y - cam.y);
+      if (!lifeOk.burrow) { hh = sink ? 0 : f.h; }   // (no burrow art: as before, there or not there)
+      if (f && hh > 0) ctx.drawImage(f.img, f.x, f.y, f.w, hh, mx - f.ax, my - f.ay + sink, f.w, hh);
+      if (lifeOk.burrow) TB.spr(ctx, "nature/burrow_lip", mx, my + 1);
+    }
   }
   // a butterfly's shadow on the grass: drawn before whatever stands on the grass, so it never lies across
   // a tree, a dog or the yak (the same gates and the same wander as the butterfly itself, in drawLifeAir)

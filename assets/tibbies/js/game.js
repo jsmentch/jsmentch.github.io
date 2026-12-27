@@ -131,10 +131,7 @@
     if (!f) return "";
     var t = f.wantText || "";
     // something made out of finds: how far along the finding is, until the thing itself is in the bag
-    if (w && w.from && !TB.inv.count(w.item)) {
-      var have = Math.min(w.fromQty, TB.inv.count(w.from));
-      t += " (" + have + " / " + w.fromQty + (have >= w.fromQty ? ": bind them from your bag" : "") + ")";
-    }
+    if (w && w.item) t += game.madeNote(w.item);
     if (w && w.returns) t = t.replace(/,?\s*\d+ times\.?$/, "") + " (" + Math.min(w.returns, TB.state.flags[id + "_n"] || 0) + " / " + w.returns + ")";
     return t;
   };
@@ -176,7 +173,8 @@
     var w = def.want;
     if (def.friend) return game.friendWantText(def.id);
     if (!w) return "";
-    if (w.type === "item") return (w.qty > 1 ? w.qty + " × " : "") + ((D.items[w.item] || {}).name || w.item);
+    if (w.type === "item" && w.item === "garden_shears") return "Cut free with shears" + (TB.inv.count(w.item) ? "" : " (ask the gardener)");
+    if (w.type === "item") return (w.qty > 1 ? w.qty + " × " : "") + ((D.items[w.item] || {}).name || w.item) + game.madeNote(w.item);
     var deed = w.deed;
     if (deed === "balloon") return "See a balloon chased off";
     if (deed === "pingpong") return "Beat François at ping pong";
@@ -695,26 +693,43 @@
   };
 
   // ---------------------------------------------------------------- crafting and wearing
-  // how many of a find it takes to make the two things that are made by paw
-  game.CROWN_FLOWERS = 10;
-  game.GREAT_STICKS = 8;
-  game.weaveCrown = function () {
-    if (TB.inv.count("flower") < game.CROWN_FLOWERS) return false;
-    TB.inv.take("flower", game.CROWN_FLOWERS);
-    TB.inv.add("flower_crown", 1);
+  // Things made by paw (D.recipes). Most are somebody's wish, and are made in the Bag, from a row under
+  // any of the finds they take.
+  // is this one known about: its asker has been met and has not had it yet (a thing nobody asked for: always)
+  game.recipeKnown = function (id) {
+    var r = D.recipes[id], st = TB.state;
+    if (!r) return false;
+    if (!r.who || TB.debugUnlock) return true;
+    if ((D.friends || {})[r.who]) return (!!st.flags["friend_" + r.who] || game.friendStage(r.who) >= 1) && !game.friendIn(r.who);
+    return !!st.met[r.who] && !st.pack[r.who];
+  };
+  game.recipeParts = function (id) {
+    var r = D.recipes[id];
+    return Object.keys((r && r.from) || {}).map(function (k) { return { item: k, need: r.from[k], have: TB.inv.count(k) }; });
+  };
+  game.canCraft = function (id) { return !!D.recipes[id] && game.recipeParts(id).every(function (p) { return p.have >= p.need; }); };
+  // "Stick 3/6, Feather 8/8"
+  game.recipeProgress = function (id) {
+    return game.recipeParts(id).map(function (p) { return ((D.items[p.item] || {}).name || p.item) + " " + Math.min(p.have, p.need) + "/" + p.need; }).join(", ");
+  };
+  // for the To do list and the hints: what a wish that is made by paw still needs (nothing once it is in the bag)
+  game.madeNote = function (item) {
+    if (!D.recipes[item] || TB.inv.count(item)) return "";
+    return " (" + (game.canCraft(item) ? "all found: make it from your bag" : game.recipeProgress(item)) + ")";
+  };
+  game.craft = function (id) {
+    var r = D.recipes[id];
+    if (!r || !game.canCraft(id)) return false;
+    Object.keys(r.from).forEach(function (k) { TB.inv.take(k, r.from[k]); });
+    TB.inv.add(id, 1);
     TB.sfx("pick");
-    TB.toast("You wove a flower crown.", "items/flower_crown");
+    TB.toast(r.done, D.itemIcon(id));
     return true;
   };
-  // eight good sticks, bound into one: the stick Sam has been waiting for
-  game.bindStick = function () {
-    if (TB.inv.count("stick") < game.GREAT_STICKS) return false;
-    TB.inv.take("stick", game.GREAT_STICKS);
-    TB.inv.add("great_stick", 1);
-    TB.sfx("pick");
-    TB.toast("You bound a great stick.", D.itemIcon("great_stick"));
-    return true;
-  };
+  game.CROWN_FLOWERS = D.recipes.flower_crown.from.flower;
+  game.GREAT_STICKS = D.recipes.great_stick.from.stick;
+  game.weaveCrown = function () { return game.craft("flower_crown"); };
+  game.bindStick = function () { return game.craft("great_stick"); };
   game.wear = function (what) {
     var st = TB.state;
     st.flags.wearing = st.flags.wearing === what ? null : what;

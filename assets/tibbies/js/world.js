@@ -525,7 +525,7 @@
       if (o.ty < 8 && o.tx > 84 && o.tx < 93) continue;   // not under the stupa's string of flags
       var side = (TB.hash("m" + o.tx + "," + o.ty) & 1) ? 1 : -1, mx = o.tx + side;
       if (solid[idx(mx, o.ty)] || getT(mx, o.ty) !== SNOW) { mx = o.tx - side; if (solid[idx(mx, o.ty)] || getT(mx, o.ty) !== SNOW) continue; }
-      var m = { x: mx * T + 8 + (mx < o.tx ? 4 : -4), y: o.ty * T + 14, ph: (i * 1.7) % 6.28, hideT: 0, out: 0, need: world.zoneAt(mx, o.ty).need };
+      var m = { x: mx * T + 8 + (mx < o.tx ? 4 : -4), y: o.ty * T + 14, ph: (i * 1.7) % 6.28, hideT: 0, out: 0, sink: 0, need: world.zoneAt(mx, o.ty).need };
       m.item = { y: m.y, life: m, marmot: true };
       life.marmots.push(m);
     }

@@ -1343,6 +1343,90 @@ m1.alpha_composite(G(MARMOT_BODY), (0, 10))
 m1.alpha_composite(G(MARMOT_HEAD), (0, 2))
 sh.add_img("marmot_1", m1)
 
+# The marmot's burrow, in the snow beside its rock: a ring of dug earth round a dark mouth, wider than the
+# marmot, so that the earth shows either side of it. `burrow` lies on the ground; `burrow_lip` is its near edge alone, drawn again over the marmot so
+# that it stands in the mouth and drops down behind the lip.
+BURROW = """
+......VmmmmmmmmmmmmV....
+....VmmllllllllllllmmV..
+...VmlkooooooooooooklmV.
+..VmllkooooooooooookllmV
+..VmllkooooooooooookllmV
+..VmmllkkkkkkkkkkkkllmmV
+...VVmmmVmmmmmmmmVmmmVV.
+"""
+bw = blank(24, 16)
+bw.alpha_composite(G(BURROW), (0, 9))
+sh.add_img("burrow", bw)
+bl = blank(24, 16)
+bl.alpha_composite(G("\n".join(BURROW.strip("\n").split("\n")[5:])), (0, 14))
+sh.add_img("burrow_lip", bl)
+
+# The bramble at the far edge of the forest, with somebody caught in it. `bramble` is the bush, with a dark
+# hollow in the middle where a small dog fits; `bramble_front` is the thorny canes that cross in front of
+# whoever is in the hollow (drawn over them, and gone once they are cut).
+def _bramble():
+    import random
+    from PIL import ImageDraw
+    rnd = random.Random(11)
+    W_, H_ = 32, 24
+    K = {k: rgba(C[k]) for k in ("g0", "g1", "g2", "g3", "g4", "v0", "v1", "wd0", "wd1", "wd3", "outline")}
+    def outline(img):
+        px = img.load(); out = img.copy(); po = out.load()
+        for y in range(H_):
+            for x in range(W_):
+                if px[x, y][3]:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    xx, yy = x + dx, y + dy
+                    if 0 <= xx < W_ and 0 <= yy < H_ and px[xx, yy][3]:
+                        po[x, y] = K["outline"]; break
+        return out
+    bush = blank(W_, H_)
+    d = ImageDraw.Draw(bush)
+    blobs = [(2, 9, 13, 22), (8, 3, 22, 22), (18, 8, 29, 22)]
+    for b in blobs:
+        d.ellipse(b, fill=K["g1"])
+    for (x0, y0, x1, y1) in blobs:
+        d.ellipse((x0 + 1, y0 + 1, x1 - 3, y1 - 5), fill=K["g2"])
+    px = bush.load()
+    for _ in range(70):   # leaves catching the light, top and left
+        x, y = rnd.randrange(3, 29), rnd.randrange(3, 17)
+        if px[x, y][3] and px[x, y] == K["g2"]:
+            px[x, y] = K["g3"]
+            if rnd.random() < 0.3 and px[x - 1, y][3]:
+                px[x - 1, y] = K["g4"]
+    for (x, y) in ((6, 13), (24, 12), (12, 6), (19, 7), (27, 17), (4, 18)):   # blackberries
+        if px[x, y][3]:
+            px[x, y] = K["v1"]; px[x + 1, y] = K["v0"] if px[x + 1, y][3] else px[x + 1, y]
+    # the hollow
+    d.ellipse((10, 8, 21, 26), fill=K["outline"])
+    d.ellipse((11, 10, 20, 26), fill=K["wd1"])
+    for (x, y) in ((12, 12), (19, 14), (13, 17), (18, 19)):
+        px[x, y] = K["wd0"]
+    bush = outline(bush)
+    sh.add_img("bramble", bush)
+    front = blank(W_, H_)
+    fp = front.load()
+    def cane(pts, thorn):
+        for i in range(len(pts) - 1):
+            (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+            n = max(abs(x1 - x0), abs(y1 - y0), 1)
+            for k in range(n + 1):
+                x = round(x0 + (x1 - x0) * k / n); y = round(y0 + (y1 - y0) * k / n)
+                fp[x, y] = K["wd1"]
+                if y + 1 < H_ and not fp[x, y + 1][3]:
+                    fp[x, y + 1] = K["wd0"]
+                if thorn and k % 4 == 2 and y - 1 >= 0:
+                    fp[x, y - 1] = K["wd3"]
+    cane([(7, 22), (11, 17), (16, 15), (21, 16), (25, 21)], True)
+    cane([(9, 14), (13, 18), (18, 20), (23, 18)], True)
+    cane([(20, 12), (17, 16), (14, 21), (12, 23)], False)
+    for (x, y) in ((10, 16), (22, 15), (15, 19), (19, 21), (12, 21), (24, 19)):   # a leaf or two on the canes
+        fp[x, y] = K["g2"]; fp[x + 1, y] = K["g1"]
+    sh.add_img("bramble_front", front)
+_bramble()
+
 
 YAK_HEAD = """
 ....ooooo..
@@ -1466,6 +1550,8 @@ need("paw_sand_side paw_snow_side", 4, 4)
 need("firefly", 3, 3)
 need("yak_0 yak_1", 32, 24)
 need("marmot_0 marmot_1", 16, 16)
+need("burrow burrow_lip", 24, 16)
+need("bramble bramble_front", 32, 24)
 
 
 def check():
@@ -1491,7 +1577,7 @@ GROUPS = {
               "boulder", "yak_0", "yak_1"],
     "small": ["flower_red", "flower_blue", "flower_yellow", "flower_white", "flower_pink", "tallgrass_0",
               "tallgrass_1", "reeds_0", "reeds_1", "lilypad", "lilypad_flower", "mushroom", "pinecone_ground", "fern",
-              "marmot_0", "marmot_1", "dig_spot", "hole", "pawprints", "dust_0", "dust_1", "dust_2", "sparkle_0",
+              "marmot_0", "marmot_1", "burrow", "burrow_lip", "bramble", "bramble_front", "dig_spot", "hole", "pawprints", "dust_0", "dust_1", "dust_2", "sparkle_0",
               "sparkle_1", "sparkle_2", "sparkle_3", "butterfly_0", "butterfly_1", "bird_0", "bird_1", "firefly",
               "butterfly_w_0", "butterfly_w_1", "butterfly_b_0", "butterfly_b_1", "bird_sit_0", "bird_sit_1",
               "paw_sand_up", "paw_sand_down", "paw_sand_side", "paw_snow_up", "paw_snow_down", "paw_snow_side"],

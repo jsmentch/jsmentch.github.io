@@ -101,7 +101,7 @@
     "bio": "Lives on top of the trader's awning. Has never looked a stranger in the eye and sees no reason to start with you.",
     "zone": "village",
     "when": "any",
-    "want": {"type": "item", "item": "cheese", "qty": 2},
+    "want": {"type": "item", "item": "cheese_board", "qty": 1},
     "talent": "charmer",
     "power": "howl",
     "powerName": "Pointed Silence",
@@ -113,10 +113,11 @@
       ],
       "hint": [
         "I don't know you. I know the cheese from the café. We go back.",
-        "Someone who arrived with cheese would be less of a stranger. Twice, to be sure."
+        "Someone who arrived with a cheese board would be less of a stranger. Three wedges. Three apples, for the look of it.",
+        "You'd set it out yourself, from your bag. I wouldn't watch."
       ],
       "thanks": [
-        "Fine. You're no longer a stranger. You're an acquaintance with cheese.",
+        "Fine. You're no longer a stranger. You're an acquaintance with a cheese board.",
         "I'll come. I'll sit slightly apart. Don't read into it."
       ],
       "pack": [
@@ -147,7 +148,7 @@
     "bio": "Cannot be bought, borrowed or bribed. Can be given, with the proper scarf. Believes the valley's good luck is mostly his doing.",
     "zone": "village",
     "when": "any",
-    "want": {"type": "item", "item": "khata", "qty": 1},
+    "want": {"type": "item", "item": "wrapped_gift", "qty": 1},
     "talent": "lucky",
     "power": "bones",
     "powerName": "Lucky Bones",
@@ -158,11 +159,12 @@
         "We were given. To friends. With ceremony."
       ],
       "hint": [
-        "A proper gift comes with a white scarf. The trader keeps them on her top shelf.",
-        "I'm only saying. If a dog were to be given properly, there'd be a scarf involved."
+        "A proper gift comes wrapped in a white scarf. The trader keeps them on her top shelf.",
+        "And a scarf is wrapped round something. Two bones, say. Four flowers, tucked in. I'm only saying.",
+        "You'd fold it yourself, from your bag. If a dog were to be given properly."
       ],
       "thanks": [
-        "A khata. Correctly folded, even. Then I am given, and I accept.",
+        "A gift, in a khata. Correctly folded, even. Then I am given, and I accept.",
         "Tell François he's received a gift. He'll want to stand up for it."
       ],
       "pack": [
@@ -239,7 +241,7 @@
     "bio": "Named after the barley flour she has definitely never stolen. Found in the bean garden most days, near whatever is missing.",
     "zone": "garden",
     "when": "any",
-    "want": {"type": "item", "item": "carrot", "qty": 3},
+    "want": {"type": "item", "item": "garden_basket", "qty": 1},
     "talent": "gardener",
     "power": "zoomies",
     "powerName": "Clean Getaway",
@@ -250,11 +252,12 @@
         "The gardener and I have an understanding. She doesn't understand it yet."
       ],
       "hint": [
-        "If someone grew carrots on purpose and handed them over, that wouldn't be stealing.",
-        "Three would do. I'd like to try the honest life. Just to see how it tastes."
+        "If someone grew a whole basket on purpose and handed it over, that wouldn't be stealing.",
+        "Eight carrots. Six beans. I've counted what's in those beds often enough to know a basket when I see one.",
+        "You fill it yourself, from your bag. I'd like to try the honest life. Just to see how it tastes."
       ],
       "thanks": [
-        "Three carrots, freely given. So this is how it feels. Crunchy.",
+        "A whole basket, freely given. So this is how it feels. Crunchy.",
         "I'll come to the wall. Don't count the beans on your way out."
       ],
       "pack": [
@@ -333,7 +336,7 @@
     "bio": "Understands fetch perfectly and disagrees with the second half. Somewhere in the meadow is a spot with all the balls in it.",
     "zone": "meadow",
     "when": "any",
-    "want": {"type": "item", "item": "tennis_ball", "qty": 2},
+    "want": {"type": "item", "item": "round_things", "qty": 1},
     "talent": "speedy",
     "power": "fetch",
     "powerName": "Finders Keepers",
@@ -345,11 +348,12 @@
       ],
       "hint": [
         "I had a tennis ball. It's in my spot. It's happy there. Now I've nothing to chase.",
-        "Two would be right. One to keep, and one to also keep."
+        "Two tennis balls would be right. And two of the small white ones. And apples. And berries. Four each. They all roll.",
+        "Put them in one bag, from your bag. One to keep, and the rest to also keep."
       ],
       "thanks": [
-        "Two balls. You understand me. Nobody has understood me before.",
-        "I'll come. The balls come too. They're in my mouth. Both. Don't ask."
+        "A whole bag of round things. You understand me. Nobody has understood me before.",
+        "I'll come. The bag comes too. It's in my mouth. All of it. Don't ask."
       ],
       "pack": [
         "You want it back? Interesting. No.",
@@ -379,7 +383,7 @@
     "bio": "Sengé means lion, and he treats it as a job description. Stands on the tallest rock in the meadow, announcing things to nobody.",
     "zone": "meadow",
     "when": "any",
-    "want": {"type": "item", "item": "bell", "qty": 1},
+    "want": {"type": "item", "item": "bell_pole", "qty": 1},
     "talent": "barker",
     "power": "cone",
     "powerName": "The Announcement",
@@ -391,10 +395,11 @@
       ],
       "hint": [
         "In the old days we barked and the mastiffs came running. Now a cow looks up.",
-        "An alarm ought to carry. Something that rings. I've been doing it all by throat."
+        "An alarm ought to carry. One bell is a doorbell. Three bells, up on a stick, is an announcement.",
+        "You'd hang them yourself, from your bag. I've been doing it all by throat."
       ],
       "thanks": [
-        "A bell. Now when I say something, the whole valley will have to know.",
+        "A bell pole. Three bells. Now when I say something, the whole valley will have to know.",
         "To the wall, then. A real wall. I've been practising on a rock."
       ],
       "pack": [
@@ -471,7 +476,7 @@
     "bio": "Part dog, part cat, part monkey, and currently most of the way up a pine. Not stuck. Has never once been stuck.",
     "zone": "forest",
     "when": "any",
-    "want": {"type": "item", "item": "apple", "qty": 2},
+    "want": {"type": "item", "item": "apple_basket", "qty": 1},
     "talent": "forager",
     "power": "bones",
     "powerName": "Pinecone Orbit",
@@ -483,10 +488,11 @@
       ],
       "hint": [
         "There's an apple tree across the clearing. Good apples. Wrong tree.",
-        "I'm not coming down for less than two. It's a long way and I'd be giving up a view."
+        "I'm not coming down for less than a basket. Six apples. Four lots of berries. Four pinecones, for throwing.",
+        "Fill it from your bag. It's a long way down and I'd be giving up a view."
       ],
       "thanks": [
-        "Apples. Fine. Stand back. I'm coming down the fast way.",
+        "A basket. Fine. Stand back. I'm coming down the fast way.",
         "Does your monastery have a roof? A tall one? Don't tell François where I am."
       ],
       "pack": [
@@ -514,26 +520,27 @@
     "markings": {"mask": false, "socks": true, "bib": false},
     "age": "pup",
     "trait": "chaos with teeth",
-    "bio": "Eleven weeks old and already banned from the kitchen. Has finished one boot and is looking for a sequel.",
+    "bio": "Eleven weeks old and already banned from the kitchen. Followed a boot into a bramble at the far edge of the forest, and has been in it ever since.",
     "zone": "forest",
     "when": "any",
-    "want": {"type": "item", "item": "old_boot", "qty": 1},
+    "want": {"type": "item", "item": "garden_shears", "qty": 1},
     "talent": "digger",
     "power": "dig",
     "powerName": "Surprise Hole",
     "lines": {
       "meet": [
-        "HI. Hi. I ate a pinecone. Was that bad? It was bad. I'm fine. HI.",
-        "I'm Noodle! That's a stick! That's also a stick! Everything here is a stick!",
-        "Do you have a boot. I had a boot. I finished it."
+        "HI. Hi. I'm in a bush. The bush has me. Was that bad? It was bad. I'm fine. HI.",
+        "I'm Noodle! That's a thorn! That's also a thorn! Everything in here is a thorn!",
+        "I had a boot. The boot went in the bush. I went in after the boot. Now we both live here."
       ],
       "hint": [
-        "A boot has EVERYTHING. Laces. A tongue. A smell. Mine's all gone now.",
-        "Old ones are best. They're in the ground. I dug nine holes. No boots. Nine holes."
+        "I'm not stuck. I'm TANGLED. It's different. Stuck is when you can't move. I can move one ear.",
+        "Pulling doesn't work. I pulled. The bush pulled back. Somebody has to CUT it. With the snippy things.",
+        "The lady in the bean garden has snippy things. She snips ALL DAY. Ask her. I'll wait. I'm very good at waiting now."
       ],
       "thanks": [
-        "A BOOT. An OLD one. It smells like a whole person. I love you. I'm coming.",
-        "I'll carry it. It's bigger than me. I'll carry it. Don't help."
+        "SNIP. SNIP. I'M OUT. I can move BOTH ears. I love you. I'm coming.",
+        "The boot's out too. I'll carry it. It's bigger than me. I'll carry it. Don't help."
       ],
       "pack": [
         "I didn't do it. What was it? I did it.",
@@ -609,7 +616,7 @@
     "bio": "Nyima means sun, and she follows it across the beach all day like a small gold sundial. Complains formally about clouds.",
     "zone": "lake",
     "when": "day",
-    "want": {"type": "item", "item": "sunglasses", "qty": 1},
+    "want": {"type": "item", "item": "sun_kit", "qty": 1},
     "talent": "napper",
     "power": "sunbeam",
     "powerName": "Patch of Sun",
@@ -621,10 +628,11 @@
       ],
       "hint": [
         "It's the glare off the lake. I have to squint, and squinting is effort.",
-        "They say there are dark glasses down in those caves. The trader had a pair once, too. I'd go myself, but. The sun."
+        "They say there are dark glasses down in those caves. The trader had a pair once, too.",
+        "And a blanket to lie on. And a cold coffee. Pack it up as one kit, from your bag. I'd go myself, but. The sun."
       ],
       "thanks": [
-        "Oh, that's much better. I can look straight at it now. Hello, sun.",
+        "Oh, that's much better. Glasses on, blanket down, coffee within reach. Hello, sun.",
         "Does your wall face west? Then I'll take the evening shift. Lying down."
       ],
       "pack": [
@@ -655,7 +663,7 @@
     "bio": "A white dog who lives beside a lake and has never touched it. Grooms like a cat, on a high rock, where everyone can admire the result.",
     "zone": "lake",
     "when": "any",
-    "want": {"type": "item", "item": "river_stone", "qty": 3},
+    "want": {"type": "item", "item": "stone_seat", "qty": 1},
     "talent": "charmer",
     "power": "whirl",
     "powerName": "Plume Flourish",
@@ -666,11 +674,12 @@
         "I've just finished my left side. It took an hour. Don't shake near me."
       ],
       "hint": [
-        "The smooth stones in the shallows are very fine. Three would make a proper seat.",
-        "I won't be fetching them. They're in the wet. You look like you don't mind the wet."
+        "The smooth stones in the shallows are very fine. Twelve, stacked flat, would make a proper seat.",
+        "I won't be fetching them. They're in the wet. You look like you don't mind the wet.",
+        "Stack them yourself, from your bag. Dry. I shall know."
       ],
       "thanks": [
-        "Three stones, and you dried them. I didn't ask you to dry them. You may stay.",
+        "A stone seat, and you dried every one. I didn't ask you to dry them. You may stay.",
         "I'll walk up to your wall. On the path. Around the puddles. It may take a while."
       ],
       "pack": [
@@ -747,7 +756,7 @@
     "bio": "Says he is from Finland, where tibbies are very popular, and that this pass is 'a mild spring.' Only one of those claims has been checked.",
     "zone": "pass",
     "when": "any",
-    "want": {"type": "item", "item": "iced_coffee", "qty": 1},
+    "want": {"type": "item", "item": "snow_coffee", "qty": 1},
     "talent": "speedy",
     "power": "snowball",
     "powerName": "Finnish Summer",
@@ -759,10 +768,11 @@
       ],
       "hint": [
         "The one thing this mountain lacks is coffee. Cold coffee. A Finn runs on it.",
-        "The café in the village does one with ice. Ice, they charge for. Up here it's free."
+        "The café in the village does one with ice. Bring two. One is for now and one is for later.",
+        "Pack them in snowflakes for the climb. Eight should hold. You do that from your bag. Ice, they charge for. Up here it's free."
       ],
       "thanks": [
-        "Coffee. With ice. Carried up a mountain. Kindest thing since the sauna.",
+        "Coffee. Still cold. Carried up a mountain in its own snow. Kindest thing since the sauna.",
         "I'll come to your wall. I'll be too warm. I'll complain. That means I'm happy."
       ],
       "pack": [
@@ -793,7 +803,7 @@
     "bio": "Warmed one monk's bed for twelve winters and considers it skilled work. Now retired to a hut on the pass, where nobody warms hers.",
     "zone": "pass",
     "when": "any",
-    "want": {"type": "item", "item": "blanket", "qty": 1},
+    "want": {"type": "item", "item": "warm_nest", "qty": 1},
     "talent": "napper",
     "power": "lullaby",
     "powerName": "Warm Bed",
@@ -805,10 +815,11 @@
       ],
       "hint": [
         "All those years I was the warm thing in the bed. Nobody asks who warms the warm thing.",
-        "Something thick and woollen would. I've been nesting on a kitchen towel since autumn."
+        "A nest wants a blanket, thick and woollen. A cushion under it. A sock at each end, for the draught.",
+        "You make it up yourself, from your bag. I've been nesting on a kitchen towel since autumn."
       ],
       "thanks": [
-        "Wool. Thick. Oh, that'll take a nest. Turn round three times with me. Go on.",
+        "Wool. A cushion. Socks. Oh, that is a nest. Turn round three times with me. Go on.",
         "I'll come down. Your monks have beds, I take it? I'll want to inspect them."
       ],
       "pack": [
@@ -839,7 +850,7 @@
     "bio": "Watches the pass for snow leopards from a rock nobody can see her on. Meets every request with a slow count of five before ruling on it.",
     "zone": "pass",
     "when": "any",
-    "want": {"type": "item", "item": "momo", "qty": 3},
+    "want": {"type": "item", "item": "momo_lunch", "qty": 1},
     "talent": "lookout",
     "power": "cone",
     "powerName": "Final Count",
@@ -850,11 +861,12 @@
         "You didn't see me, did you? White dog, white snow. Neither will the leopard."
       ],
       "hint": [
-        "I had hot dumplings once. Somebody's lunch. I counted three. Then there were none.",
-        "I've counted to three every day since. It isn't the same without them."
+        "I had hot dumplings once. Somebody's lunch. I counted five. Then there were none.",
+        "Five dumplings, and two butter teas to go with them. Packed as a lunch. You pack it from your bag.",
+        "I've counted to five every day since. It isn't the same without them."
       ],
       "thanks": [
-        "One. Two. Three. All present. I'm counting whether to come. ...Five. Yes.",
+        "One. Two. Three. Four. Five. All present. I'm counting whether to come. ...Five. Yes.",
         "They used to say leopards took us off the rooftops. Not on my count."
       ],
       "pack": [
