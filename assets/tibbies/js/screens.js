@@ -185,7 +185,17 @@
   // what can be done with a thing in the bag, as menu rows (none for most finds)
   function itemActs(id) {
     var item = D.items[id], st = TB.state, acts = [];
-    if (id === "flower" && TB.inv.count("flower") >= 3) acts.push({ label: "Weave a flower crown (3 flowers)", onPick: function () { game.weaveCrown(); } });
+    // the two things made by paw: the row is always there, so the bag says how many it takes
+    if (id === "flower") {
+      var nf = TB.inv.count("flower"), needF = game.CROWN_FLOWERS;
+      acts.push(nf >= needF ? { label: "Weave a flower crown (" + needF + " flowers)", onPick: function () { game.weaveCrown(); } }
+        : { label: "Weave a flower crown (" + nf + " of " + needF + ")", disabled: true });
+    }
+    if (id === "stick") {
+      var ns = TB.inv.count("stick"), needS = game.GREAT_STICKS;
+      acts.push(ns >= needS ? { label: "Bind a great stick (" + needS + " sticks)", onPick: function () { game.bindStick(); } }
+        : { label: "Bind a great stick (" + ns + " of " + needS + ")", disabled: true });
+    }
     if (id === "flower_crown") acts.push({ label: st.flags.wearing === "crown" ? "Take it off" : "Wear it", onPick: function () { game.wear("crown"); } });
     if (id === "headphones") acts.push({ label: st.flags.wearing === "headphones" ? "Take them off" : "Wear them", onPick: function () { game.wear("headphones"); } });
     if (item.decor) acts.push({ label: "Place it in front of you", onPick: function () { ui.clear(); TB.play.placeDecor(id); } });

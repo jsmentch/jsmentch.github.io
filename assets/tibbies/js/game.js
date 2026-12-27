@@ -130,6 +130,11 @@
     var f = (D.friends || {})[id], w = f && f.want;
     if (!f) return "";
     var t = f.wantText || "";
+    // something made out of finds: how far along the finding is, until the thing itself is in the bag
+    if (w && w.from && !TB.inv.count(w.item)) {
+      var have = Math.min(w.fromQty, TB.inv.count(w.from));
+      t += " (" + have + " / " + w.fromQty + (have >= w.fromQty ? ": bind them from your bag" : "") + ")";
+    }
     if (w && w.returns) t = t.replace(/,?\s*\d+ times\.?$/, "") + " (" + Math.min(w.returns, TB.state.flags[id + "_n"] || 0) + " / " + w.returns + ")";
     return t;
   };
@@ -630,12 +635,18 @@
   };
 
   // ---------------------------------------------------------------- foraging, digging, wheels
+  // How many of a thing a forage or a dig turns up: one as a rule, two now and then, three rarely.
+  // Walking with a tibbie who has the knack (Forager, Digger) makes two and three a good deal likelier.
+  game.findCount = function (knack) {
+    var r = Math.random();
+    return knack ? (r < 0.12 ? 3 : r < 0.55 ? 2 : 1) : (r < 0.03 ? 3 : r < 0.2 ? 2 : 1);
+  };
   game.forageReady = function (act) { return (TB.state.forage[act.id] || 0) < TB.state.day; };
   game.forage = function (act) {
     var st = TB.state;
     if (!game.forageReady(act)) { TB.toast("Picked clean. It will be back tomorrow.", null, 2); return; }
     st.forage[act.id] = st.day;
-    var n = TB.hasTalent("forager") ? 2 : 1;
+    var n = game.findCount(TB.hasTalent("forager"));
     TB.inv.add(act.item, n);
     TB.sfx("pick");
     TB.toast("Found " + (n > 1 ? n + " × " : "") + D.items[act.item].name + ".", D.itemIcon(act.item), 2.2);
@@ -658,7 +669,7 @@
       var alt = D.rollLoot(spot.zone);
       if (lootWeight(spot.zone, alt) < lootWeight(spot.zone, item)) item = alt;
     }
-    var n = TB.hasTalent("digger") ? 2 : 1;
+    var n = game.findCount(TB.hasTalent("digger"));
     var coins = 2 + TB.randInt(5) + (lucky ? 3 : 0);
     TB.inv.add(item, n);
     game.earn(coins, false, spot.tx * T + 8, spot.ty * T);
@@ -684,12 +695,24 @@
   };
 
   // ---------------------------------------------------------------- crafting and wearing
+  // how many of a find it takes to make the two things that are made by paw
+  game.CROWN_FLOWERS = 10;
+  game.GREAT_STICKS = 8;
   game.weaveCrown = function () {
-    if (TB.inv.count("flower") < 3) return false;
-    TB.inv.take("flower", 3);
+    if (TB.inv.count("flower") < game.CROWN_FLOWERS) return false;
+    TB.inv.take("flower", game.CROWN_FLOWERS);
     TB.inv.add("flower_crown", 1);
     TB.sfx("pick");
     TB.toast("You wove a flower crown.", "items/flower_crown");
+    return true;
+  };
+  // eight good sticks, bound into one: the stick Sam has been waiting for
+  game.bindStick = function () {
+    if (TB.inv.count("stick") < game.GREAT_STICKS) return false;
+    TB.inv.take("stick", game.GREAT_STICKS);
+    TB.inv.add("great_stick", 1);
+    TB.sfx("pick");
+    TB.toast("You bound a great stick.", D.itemIcon("great_stick"));
     return true;
   };
   game.wear = function (what) {

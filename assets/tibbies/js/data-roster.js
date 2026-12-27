@@ -355,7 +355,8 @@
    ],
    "hint": [
     "An apology would be nice. A proper one. Woven. The kind that sits on the head.",
-    "The meadow's full of flowers. I'm not picking them myself. I'm sulking."
+    "The meadow's full of flowers. I'm not picking them myself. I'm sulking.",
+    "A proper crown takes ten flowers. I counted. From here. Lying down."
    ],
    "thanks": [
     "Oh. It's a crown. For me. I suppose I've been not speaking long enough.",
@@ -1667,16 +1668,17 @@
    ],
    "ask": [
     "I like to carry a stick. A good one. Long enough to stick out both sides.",
-    "Two would be best. One to carry and one to know about. Could you find me two?"
+    "No stick has been long enough yet. I have tried a lot of them. A great stick would be. Eight good sticks, bound into one.",
+    "Could you make me one? You bind them yourself, from your bag, once you have eight."
    ],
    "waiting": [
     "Sticks lie at the foot of the wall and the cliffs. The good ones are a bit heavy. You will know.",
-    "No sticks yet? That is fine. I am keeping a place for them. Here, and here.",
+    "Eight sticks make a great stick. Bind them from your bag when you have eight. I am keeping a place for it. Here.",
     "Everybody is where they were. You are a bit closer. Hello."
    ],
    "thanks": [
-    "Two! Those are good sticks. This one is for carrying. That one is for later.",
-    "Thank you. I mean it. I will keep them where I can see them.",
+    "Oh. That is a great stick. It sticks out both sides. It sticks out both sides of both of us.",
+    "Thank you. I mean it. I will keep it where I can see it.",
     "I will come down into the caves with you. I will know where everybody is. That helps, down there."
    ],
    "day": [
@@ -1849,16 +1851,16 @@
     "A look back over one shoulder. Sprinkles is there. Good. On, then.",
     "Two tabbies, one pounce each. Nobody saw which was which."
    ],
-   "hint_1": "Sprinkles was seen between the village and the bean garden.",
-   "hint_2": "Sprinkles was seen in the meadow, in the long grass.",
-   "hint_3": "Sprinkles was seen further off, on the west shore of the lake.",
+   "hint_1": "Sprinkles was seen a long way off, at the far west end of the meadow.",
+   "hint_2": "Sprinkles was seen right across the valley, at the top of the forest.",
+   "hint_3": "Sprinkles was seen deep in the forest, down in its far corner.",
    "hint_home": "Sprinkles is walking with you. Take him home to Leo.",
    "where": "Somebody sits by Granny's house in the village, looking down the road."
   },
   "sprinkles": {
    "seen_1": [
     "A brown tabby with a white chin and green eyes, very like Leo. This must be Sprinkles.",
-    "Sprinkles looks at you. He considers it. Then he is under the hedge and gone.",
+    "Sprinkles looks at you. He considers it. Then he is through the long grass and gone, a long way and fast.",
     "He was not afraid. He is just not ready."
    ],
    "seen_2": [

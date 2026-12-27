@@ -33,9 +33,10 @@
     kiko: { spots: [[65, 44], [61, 44], [66, 45], [60, 45]], homeBias: 0.6 },   // either end of the ping-pong table
     leo: { spots: [[36, 39]], px: { x: 580, y: 630 } },                          // Granny's step, by the road
   };
-  // Sprinkles is seen south of the bean garden (village ground: a pack of 1), in the meadow below the bench
-  // (a pack of 3) and on the west shore of the lake (a pack of 7). Home is the place Leo keeps beside him.
-  var SPRINKLES = { spots: [[37, 32], [27, 45], [35, 63]], home: { x: 568, y: 630 } };
+  // Sprinkles has gone a long way. He is seen at the far west end of the meadow (a pack of 3), then right
+  // across the valley at the top of the forest, and last in its far south-east corner (a pack of 5). He is
+  // nowhere at all until Leo has asked after him. Home is the place Leo keeps beside him.
+  var SPRINKLES = { spots: [[5, 55], [86, 34], [90, 62]], home: { x: 568, y: 630 } };
 
   // ---------------------------------------------------------------- setup
   play.enter = function () {
@@ -1299,8 +1300,10 @@
       fl.t += dt;
       // out of sight: off the screen, or into the mist
       if (sp.x < play.cam.x - 14 || sp.x > play.cam.x + view.w + 14 || sp.y < play.cam.y - 4 || sp.y > play.cam.y + view.h + 16 || world.locked(Math.floor(sp.x / T), Math.floor((sp.y - 2) / T))) fl.out += dt;
-      if (fl.t > 3.4) sp.alpha = Math.max(0, 1 - (fl.t - 3.4) / 0.6);   // chased all the way: he slips into the grass
-      if (fl.out > 0.25 || fl.t > 4 || sp.state !== "walk" || (st.flags.sprinkles || 0) > 2 || game.friendIn("leo")) {
+      // he runs a good way before he is gone: well past the edge of the screen, and for up to seven seconds
+      // when somebody keeps up with him
+      if (fl.t > 6.4) sp.alpha = Math.max(0, 1 - (fl.t - 6.4) / 0.6);   // chased all the way: he slips into the grass
+      if (fl.out > 0.6 || fl.t > 7 || sp.state !== "walk" || (st.flags.sprinkles || 0) > 2 || game.friendIn("leo")) {
         sp.fleeing = null; sp.alpha = 1; sp.where = null; sp.hidden = true; sp.pin();
         syncSprinkles();
       }
@@ -1737,12 +1740,13 @@
       title: view.w < 230 ? "Who comes?" : "Who comes down?", width: 220, descLines: view.w < 230 ? 7 : 5,
       titleRight: function () { return team.length + " of " + MAX; },
       sub: "Each one brings a move. Pick up to " + MAX + ".",
+      // the way down is one big button under the list, always in view: no scrolling back up to find it
+      button: {
+        label: function () { return team.length ? "Descend" : "Descend alone"; }, focus: true, onPick: go,
+        desc: function () { return team.length ? "With " + names() + ". You bark by yourself, and each of them uses their own move." : "Just you and your own bark. Pick somebody above to bring them along."; },
+      },
       items: function () {
-        var rows = [{
-          label: team.length ? "Go down" : "Go down alone", icon: "items/lantern",
-          desc: team.length ? "With " + names() + ". You bark by yourself, and each of them uses their own move." : "Just you and your own bark. Pick somebody below to bring them along.",
-          onPick: go,
-        }];
+        var rows = [];
         // a brave sticker marks whoever was at the bottom of the caves when The Cone was shooed
         var brave = (st.delve && st.delve.brave) || {}, stickArt = TB.has("delve2/sticker");
         all.forEach(function (id) {

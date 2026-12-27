@@ -110,7 +110,10 @@
       var t = TB.ui.top();
       if (!t || t.kind !== "menu") return "no menu";
       var items = typeof t.cfg.items === "function" ? t.cfg.items() : t.cfg.items;
-      for (var i = 0; i < items.length; i++) if (items[i].label.toLowerCase().indexOf(label.toLowerCase()) >= 0) { t.sel = i; TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return items[i].label; }
+      for (var i = 0; i < items.length; i++) if (items[i].label.toLowerCase().indexOf(label.toLowerCase()) >= 0) { t.onBtn = false; t.sel = i; TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return items[i].label; }
+      // the menu's big button (the team screen's Descend; "go down" still finds it)
+      var b = t.cfg.button, bl = b ? String(typeof b.label === "function" ? b.label() : b.label) : "";
+      if (b && (bl.toLowerCase().indexOf(label.toLowerCase()) >= 0 || /^go down/i.test(label))) { t.onBtn = true; TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return bl; }
       return "no item " + label;
     },
     talk: function (who) { var l = TB.debug.near(who); TB.input.press("confirm"); frame(1 / 60); frame(1 / 60); return l; },

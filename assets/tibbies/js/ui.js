@@ -492,7 +492,18 @@
       // tapped row, or one reached with the arrow keys). Only that row is chosen by the next tap: not a
       // row that slid under the finger when the one above it left the list, or that a drag carried along.
       armed: undefined,
-      arm: function () { var a = m.items()[m.sel]; m.armed = a ? String(a.label) : null; },
+      // cfg.button: one big button under the list, always in view however far the list has turned
+      // ({ label, desc, onPick, keep, focus }: label and desc may be functions; focus starts the menu on it).
+      // onBtn: the keys are on the button, not on a row. Down from the last row and up from the first reach it.
+      onBtn: !!(cfg.button && cfg.button.focus),
+      arm: function () { var a = m.items()[m.sel]; m.armed = a && !m.onBtn ? String(a.label) : null; },
+      pickBtn: function () {
+        var b = cfg.button;
+        if (!b) return;
+        TB.sfx("select");
+        if (!b.keep) ui.pop(m);
+        if (b.onPick) b.onPick(b, m);
+      },
       close: function () {},
       cancel: function () { TB.sfx("back"); ui.pop(m); if (cfg.onCancel) cfg.onCancel(); },
       pick: function (i) {
@@ -507,8 +518,10 @@
       tap: function (i) {
         var it = m.items()[i];
         if (!it) return;
+        var wasBtn = m.onBtn;
+        m.onBtn = false;
         if (m.armed === undefined) m.arm();
-        if ((m.sel !== i || m.armed !== String(it.label)) && (cfg.twoTap || (cfg.desc !== false && it.desc))) { m.sel = i; m.arm(); TB.sfx("move"); return; }
+        if ((wasBtn || m.sel !== i || m.armed !== String(it.label)) && (cfg.twoTap || (cfg.desc !== false && it.desc))) { m.sel = i; m.arm(); TB.sfx("move"); return; }
         m.sel = i;
         m.pick(i);
       },
@@ -517,9 +530,16 @@
         if (!n) { if (inp.pressed("cancel") || inp.pressed("confirm")) m.cancel(); return; }
         if (m.sel >= n) m.sel = n - 1;
         if (m.armed === undefined) m.arm();
-        if (inp.pressed("down")) { m.sel = (m.sel + 1) % n; m.arm(); TB.sfx("move"); }
-        if (inp.pressed("up")) { m.sel = (m.sel + n - 1) % n; m.arm(); TB.sfx("move"); }
-        if (inp.pressed("confirm")) { inp.consume("confirm"); m.pick(m.sel); }
+        var btn = cfg.button;
+        if (inp.pressed("down")) {
+          if (btn && m.onBtn) { m.onBtn = false; m.sel = 0; } else if (btn && m.sel === n - 1) m.onBtn = true; else m.sel = (m.sel + 1) % n;
+          m.arm(); TB.sfx("move");
+        }
+        if (inp.pressed("up")) {
+          if (btn && m.onBtn) { m.onBtn = false; m.sel = n - 1; } else if (btn && m.sel === 0) m.onBtn = true; else m.sel = (m.sel + n - 1) % n;
+          m.arm(); TB.sfx("move");
+        }
+        if (inp.pressed("confirm")) { inp.consume("confirm"); if (m.onBtn) m.pickBtn(); else m.pick(m.sel); }
         else if (inp.pressed("cancel") || inp.pressed("menu")) { inp.consume("cancel"); inp.consume("menu"); if (!cfg.noCancel) m.cancel(); }
       },
       tapOutside: function () { if (!cfg.noCancel) m.cancel(); },
@@ -561,10 +581,11 @@
         // the panel does not twitch as the selection moves), while three rows still fit above it
         var hasDesc = cfg.desc !== false, dw = w - 18;
         var hintH = touch && (hasDesc || cfg.twoTap) ? 10 : 0;
+        var btn = cfg.button, btnH = btn ? (touch ? 32 : 28) : 0;   // the big button and the gap above it
         if (hasDesc) {
           if (m.dcW !== dw) { m.dcW = dw; m.dc = {}; m.need = 0; }
-          for (var q = 0; q < n; q++) {
-            var dq = items[q].desc;
+          for (var q = 0; q < n + (btn ? 1 : 0); q++) {
+            var dq = q < n ? items[q].desc : btn.desc;
             if (!dq) continue;
             dq = String(typeof dq === "function" ? dq() : dq);
             var cnt = m.dc[dq];
@@ -572,11 +593,11 @@
             if (cnt > m.need) m.need = cnt;
           }
         }
-        var dMax = Math.max(1, Math.floor((view.h - 16 - titleH - subH - 10 - Math.min(Math.max(n, 1), 3) * rowH - 4 - hintH) / 10));
+        var dMax = Math.max(1, Math.floor((view.h - 16 - titleH - subH - 10 - btnH - Math.min(Math.max(n, 1), 3) * rowH - 4 - hintH) / 10));
         var dLines = hasDesc ? Math.min(Math.max(m.need, 1), dMax) : 0;
         var descH = hasDesc || hintH ? 4 + dLines * 10 + hintH : 0;
         // the list
-        var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - descH - subH - 10) / rowH));
+        var maxRows = Math.max(3, Math.floor((view.h - 16 - titleH - descH - subH - 10 - btnH) / rowH));
         if (cfg.maxRows) maxRows = Math.max(3, Math.min(maxRows, cfg.maxRows));
         var room = maxRows * rowH, gutter = 0;
         var L = menuLayout(items, w, rowH, 0);
@@ -591,7 +612,7 @@
         var rows = n ? m.vis(m.scroll) : 0;
         m.rows = rows;
         var listH = Math.min(L.total, room);
-        var h = titleH + subH + listH + descH + 10;
+        var h = titleH + subH + listH + descH + 10 + btnH;
         var x = cfg.x !== undefined ? cfg.x : Math.round((view.w - w) / 2);
         var y = cfg.y !== undefined ? cfg.y : Math.round((view.h - h) / 2);
         if (x + w > view.w - 4) x = view.w - 4 - w;
@@ -614,7 +635,7 @@
         var rw = w - 8 - gutter, ry = cy;
         for (var r = 0; r < rows; r++) {
           var i = m.scroll + r, it = items[i], row = L.rows[i], rh = L.hts[i];
-          if (i === m.sel && isTop) TB.hilite(ctx, x + 4, ry - 2, rw, rh + 1);
+          if (i === m.sel && isTop && !m.onBtn) TB.hilite(ctx, x + 4, ry - 2, rw, rh + 1);
           var lx = x + 10;
           if (it.icon) { TB.spr(ctx, it.icon, lx - 2 + (it.iconDx || 0), ry - 3 + pad + (it.iconDy || 0), { tl: true }); lx += 17; }
           var col = it.disabled ? TB.COL.dim : TB.COL.ink;
@@ -639,7 +660,7 @@
           if (dn) ui.hot(x + w - 19, cy + listH - 21, 22, 22, function () { page(1); });
         }
         if (descH) {
-          var cur = items[m.sel], d = hasDesc && cur && cur.desc;
+          var cur = m.onBtn ? btn : items[m.sel], d = hasDesc && cur && cur.desc;
           var dy = cy + listH + 3;
           ctx.fillStyle = "rgba(107,68,48,0.35)";
           ctx.fillRect(x + 8, dy - 2, w - 16, 1);
@@ -650,9 +671,15 @@
           }
           if (hintH && cur && isTop) {
             var hint = cur.hint !== undefined ? cur.hint : cur.disabled ? "" : (cfg.twoTap || d) ? "Tap again to choose" : "";
-            if (m.armed !== undefined && m.armed !== String(cur.label)) hint = "";   // not armed: this tap only selects
+            if (m.onBtn || (m.armed !== undefined && m.armed !== String(cur.label))) hint = "";   // not armed: this tap only selects (and the button needs no second tap)
             if (hint) TB.text(ctx, hint, x + w - 9, dy + 1 + dLines * 10, { align: "right", color: TB.COL.goldDark });
           }
+        }
+        if (btn) {
+          // one tap is enough: it is a button, and it says what it does
+          var bh = btnH - 6, bx = x + 8, bw = w - 16, by = y + h - 6 - bh;
+          if (m.onBtn && isTop) TB.hilite(ctx, bx - 2, by - 2, bw + 4, bh + 4);
+          TB.button(ctx, String(typeof btn.label === "function" ? btn.label() : btn.label), bx, by, bw, function () { m.onBtn = true; m.pickBtn(); }, { h: bh, font: "b" });
         }
         if (closable) ui.closeBox(ctx, x + w - 19, y + 5, m.cancel);
       },
@@ -738,7 +765,7 @@
     var h = (opts && opts.h) || 16;
     var down = ui.isPressed(x, y, w, h);
     TB.box(ctx, down ? "ui/button_down" : "ui/button", x, y, w, h);
-    TB.text(ctx, label, x + Math.floor(w / 2), y + 4 + Math.floor((h - 16) / 2) + (down ? 1 : 0), { align: "center", color: (opts && opts.color) || TB.COL.ink });
+    TB.text(ctx, label, x + Math.floor(w / 2), y + 4 + Math.floor((h - 16) / 2) + (down ? 1 : 0), { align: "center", color: (opts && opts.color) || TB.COL.ink, font: (opts && opts.font) || undefined });
     ui.hot(x, y, w, h, fn);
   };
 
