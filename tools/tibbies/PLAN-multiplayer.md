@@ -288,6 +288,10 @@ Optional, if somebody ever does pester it: give the Worker an address on the own
 Domains, for example `lions.jeffmentch.com`), turn `workers_dev` off, and add one rate limiting rule for that name
 under Security. Calls blocked there never reach the Worker. Check first that the rule is free on the plan.
 
+To fix or remove one entry: set a secret called `ADMIN` (16 letters or more) under the Worker's Settings,
+Variables and Secrets, then run `python3 tools/tibbies/board_admin.py list` (also `remove`, `rename`, `bar`, `unbar`).
+Without that secret the door answers "no such page" to everybody.
+
 To switch it off at any time: add a variable `OPEN` with the value `0` in the Worker's settings, or empty `TB.net.URL` and publish.
 
 Reference: Cloudflare's pages for Durable Objects pricing, limits and "Use WebSockets", and Workers Builds

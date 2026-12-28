@@ -1728,7 +1728,10 @@
   function doAct(a) {
     var st = TB.state, pl = TB.player;
     switch (a.type) {
-      case "sign": TB.say([S("signs." + a.id, "A signpost.")].concat(a.id === "courtyard" && TB.net && TB.net.available() ? ["Somebody has added, in smaller letters: The Far Meadow, through the great hall."] : [])); break;
+      case "sign":
+        if (a.id === "farmeadow") { TB.say(["The Far Meadow. Through the trees, under the flags. Other tibbies walk there, from other valleys."]); break; }
+        TB.say([S("signs." + a.id, "A signpost.")].concat(a.id === "courtyard" && TB.net && TB.net.available() ? ["Somebody has added, in smaller letters: The Far Meadow, north, behind the great hall."] : []));
+        break;
       case "wheel": game.spinWheel(a); break;
       case "plot": game.usePlot(a.plot); break;
       case "forage": game.forage(a); a.obj.key = a.emptyKey || null; a.obj.hidden = !a.obj.key; break;
@@ -1753,11 +1756,10 @@
       case "notice": TB.screens.todo(); break;
       case "towel": pl.setState("sploot"); pl.sat = true; TB.toast("A striped towel in the sun. Perfect for a sploot.", null, 3); break;
       case "yak": TB.say(["The yak looks at you for a long time. It has met tibbies before."]); break;
-      case "temple":
-        if (!(TB.net && TB.net.available())) { TB.say(["The great hall. Butter lamps flicker inside. It smells of juniper and old wood."]); break; }
-        TB.say(["The great hall. Butter lamps flicker inside. It smells of juniper and old wood.", "At the back a small door stands open. Past it there is grass, and a long way off, somebody barking."], { onDone: function () {
-          TB.confirm("Go through to the Far Meadow?", "Go through", "Not now", function (yes) { if (yes) TB.board.door(); });
-        } });
+      case "temple": TB.say(["The great hall. Butter lamps flicker inside. It smells of juniper and old wood."]); break;
+      case "farmeadow":
+        if (!(TB.net && TB.net.available())) { TB.say(["A lane into the trees, under a string of flags. It is quiet up there today."]); break; }
+        TB.confirm("Go through to the Far Meadow?", "Go through", "Not now", function (yes) { if (yes) TB.board.door(); });
         break;
       case "stupa": TB.say(["A white stupa. The wind turns the flags, and the whole valley is laid out below."]); break;
       case "campfire": TB.say(["Somebody keeps this fire going. It is very warm on the nose."]); break;
@@ -1976,7 +1978,7 @@
     var act = world.actNear(pl.x, pl.y - 3, 24); // a thing on a solid tile is 22.6 away from the diagonal tile
     if (act) {
       if (act.type === "forage" && !game.forageReady(act)) return null;
-      var labels = { sign: "Read", wheel: "Spin", plot: "Tend", forage: "Pick up", cave: "Enter", pingpong: "Ping pong", radio: "Listen", bed: "Rest", table: "Dine", well: "Drink", notice: "Read", towel: "Sploot", yak: "Greet", temple: TB.net && TB.net.available() ? "Enter" : "Look", stupa: "Look", campfire: "Warm up", snowtibbie: "Look", decor: "Pick up" };
+      var labels = { sign: "Read", wheel: "Spin", plot: "Tend", forage: "Pick up", cave: "Enter", pingpong: "Ping pong", radio: "Listen", bed: "Rest", table: "Dine", well: "Drink", notice: "Read", towel: "Sploot", yak: "Greet", temple: "Look", farmeadow: "Go through", stupa: "Look", campfire: "Warm up", snowtibbie: "Look", decor: "Pick up" };
       var lab = labels[act.type] || "Look";
       if (act.type === "plot") { var ps = game.plotState(act.plot.i); lab = !ps ? "Plant" : ps.ready ? "Harvest" : ps.wet ? "Check" : "Water"; }
       return { kind: "act", ref: act, x: act.tx * T + 8, y: act.ty * T - 6, label: lab };
@@ -2977,6 +2979,10 @@
     TB.box(ctx, "ui/panel_dark", rx, 3, cw, 15);
     TB.spr(ctx, TB.time.isNight() ? "ui/i_moon" : "ui/i_sun", rx + 5, 6, { tl: true });
     TB.text(ctx, label, rx + 16, 6, { color: TB.COL.cream });
+
+    // the lane to the Far Meadow has its name over it, for anybody near enough to wonder
+    var fg = world.farGate, fgx = fg.tx * 16 + 16 - play.cam.x, fgy = fg.ty * 16 + 30 - play.cam.y;
+    if (!busy && fgy > -12 && fgy < view.h && fgx > -60 && fgx < view.w + 60) TB.text(ctx, "The Far Meadow", Math.round(fgx), Math.round(Math.max(22, fgy)), { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
 
     if (play.banner) {
       var k = play.banner.t, alpha = k < 0.3 ? k / 0.3 : k > 2.4 ? Math.max(0, (3 - k) / 0.6) : 1;

@@ -72,6 +72,7 @@ async function shortText(request) {
 // remembered between calls, for as long as Cloudflare keeps this copy: when a closed Hall opens, and the board
 let restUntil = 0, shown = null, shownAt = 0;
 
+let wrong = 0;   // bad guesses at the owner's secret, since this copy of the Worker woke
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), from = request.headers.get("Origin"), origin = ORIGINS.includes(from) ? from : null;
@@ -80,6 +81,17 @@ export default {
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin || ORIGINS[0], "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" } });
     }
     const want = request.method + " " + url.pathname, socket = want === "GET /meadow";
+    // The owner's own door (tools/tibbies/board_admin.py): there only if a secret called ADMIN is set on the
+    // Worker, and it answers "no such page" to anybody who does not know it.
+    if (want === "POST /admin") {
+      const body = !from && typeof env.ADMIN === "string" && env.ADMIN.length >= 16 && wrong < 30 ? await shortText(request) : null;
+      let b = null;
+      try { b = JSON.parse(body); } catch (e) {}
+      if (!b || typeof b.secret !== "string" || (await hash("a:" + b.secret, 32)) !== (await hash("a:" + env.ADMIN, 32))) { if (body) wrong++; return answer({ ok: false }, 404); }
+      const res = await env.HALL.get(env.HALL.idFromName("hall-1")).fetch(new Request(request.url, { method: "POST", headers: { "X-Admin": "1" }, body: JSON.stringify({ do: b.do, id: b.id, name: b.name }) }));
+      shown = null;
+      return answer(await res.json(), res.status);
+    }
     if (!["GET /board", "POST /score", "POST /book", "POST /forget", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
     // a browser always says where it comes from when it opens a socket or posts
     if (want !== "GET /board" && !origin) return answer({ ok: false }, 403);
@@ -132,6 +144,7 @@ export class Hall {
     }
     ctx.blockConcurrencyWhile(async () => {
       for (const k of ["scores", "book", "visits"]) this[k] = new Map((await ctx.storage.get(k)) || []);
+      this.barred = new Set((await ctx.storage.get("barred")) || []);   // players the owner has shown out for good
       this.day = (await ctx.storage.get("day")) || null;
     });
   }
@@ -177,6 +190,7 @@ export class Hall {
 
   // ---- calls
   async fetch(request) {
+    if (request.headers.get("X-Admin") === "1" && new URL(request.url).pathname === "/admin") return this.admin(await request.json());
     if (this.spent()) { await this.rest(); return answer({ ok: false, resting: true, until: this.until() }); }
     const now = this.now(), a = await hash(this.today().salt + (request.headers.get("X-From") || "?"), 8);
     const minute = Math.floor(now / 60000), r = this.rate.get(a);
@@ -192,6 +206,7 @@ export class Hall {
     if (!b || typeof b !== "object" || !okKey(b.key)) return answer({ ok: false }, 400);
     const id = await idOf(b.key);
     if (path === "/forget") { await this.forget(id); return answer({ ok: true }); }
+    if (this.barred.has(id)) return answer({ ok: false }, 403);
     if (!okName(b.name) || !okLook(b.look)) return answer({ ok: false }, 400);
     if (path === "/score") {
       if (!whole(b.floor, LIMITS.floor + 1) || !whole(b.pong, LIMITS.pong + 1)) return answer({ ok: false }, 400);
@@ -233,6 +248,38 @@ export class Hall {
       for (const e of map) if (!old || e[1].t < old[1].t) old = e;
       map.delete(old[0]);
     }
+  }
+  // The owner's tools, by the first eight letters of a player's id (the board shows them):
+  // list (everything, with ids), remove (their rows; they may post again), rename, bar (remove, and never again), unbar.
+  async admin(b) {
+    const row = (e) => ({ id: e[0].slice(0, 8), name: e[1].n, floor: e[1].f, pong: e[1].p, note: e[1].w });
+    if (b.do === "list") {
+      return answer({ ok: true, scores: [...this.scores].map(row), book: [...this.book].map(row), meadow: this.people().map((e) => ({ id: e[1].id.slice(0, 8), name: e[1].n })),
+        naps: [...this.visits].map(row), barred: [...this.barred].map((i) => i.slice(0, 8)) });
+    }
+    if (typeof b.id !== "string" || !/^[0-9a-f]{8}$/.test(b.id)) return answer({ ok: false, why: "id" }, 400);
+    const ids = new Set();
+    for (const k of ["scores", "book", "visits"]) for (const i of this[k].keys()) if (i.startsWith(b.id)) ids.add(i);
+    for (const [, p] of this.people()) if (p.id.startsWith(b.id)) ids.add(p.id);
+    if (b.do === "unbar") {
+      let n = 0;
+      for (const i of [...this.barred]) if (i.startsWith(b.id)) { this.barred.delete(i); n++; }
+      if (n) await this.ctx.storage.put("barred", [...this.barred]);
+      return answer({ ok: true, changed: n });
+    }
+    if (b.do === "rename") {
+      if (typeof b.name !== "string" || !okName(b.name)) return answer({ ok: false, why: "name" }, 400);
+      for (const k of ["scores", "book", "visits"]) {
+        let any = false;
+        for (const i of ids) { const v = this[k].get(i); if (v) { v.n = b.name; any = true; } }
+        if (any) await this.keep(k);
+      }
+      return answer({ ok: true, changed: ids.size });
+    }
+    if (b.do !== "remove" && b.do !== "bar") return answer({ ok: false, why: "do" }, 400);
+    for (const i of ids) { await this.forget(i); if (b.do === "bar") this.barred.add(i); }
+    if (b.do === "bar" && ids.size) await this.ctx.storage.put("barred", [...this.barred]);
+    return answer({ ok: true, changed: ids.size });
   }
   async forget(id) {
     for (const [ws, p] of this.people()) if (p.id === id) this.shut(ws, p, 4000, null, true);
@@ -297,6 +344,7 @@ export class Hall {
       p.joining = 1; ws.serializeAttachment(p);
       const id = await idOf(m[1]), still = ws.deserializeAttachment();
       if (!still || still.out) return;
+      if (this.barred.has(id)) { this.shut(ws, still, 4000, null, true); return; }
       // the same player in another tab: that one steps out
       for (const [w2, q] of this.people()) if (q.id === id) this.shut(w2, q, 4005, null, true);
       let no = this.lastNo || 0;

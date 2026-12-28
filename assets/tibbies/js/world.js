@@ -359,6 +359,7 @@
 
     // ---- scatter nature
     scatter();
+    farGate();
 
     // edge of the world
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (x < 1 || y < 1 || x > W - 2 || y > H - 2) solid[idx(x, y)] = 1;
@@ -556,6 +557,29 @@
   }
 
   function zoneIdAt(x, y) { return ZONES[world.zone[idx(TB.clamp(x, 0, W - 1), TB.clamp(y, 0, H - 1))]].id; }
+
+  // The way to the Far Meadow: straight north from the courtyard, round the great hall, a lane through the
+  // trees with a string of flags over it. Cut after the scatter (and not by keeping trees out of it), so that
+  // every other tree and flower in the valley stays where it has always been.
+  world.farGate = { tx: 48, ty: 2 };
+  function farGate() {
+    var x, y, i, o;
+    for (i = world.objects.length - 1; i >= 0; i--) {
+      o = world.objects[i];
+      if (o.key && o.key.indexOf("nature/") === 0 && o.tx >= 46 && o.tx <= 51 && o.ty >= 0 && o.ty <= 9 && (o.tx >= 48 && o.tx <= 49 || o.ty <= 4)) {
+        world.objects.splice(i, 1);
+        if (o.act) world.acts.splice(world.acts.indexOf(o.act), 1);
+      }
+    }
+    for (y = 1; y <= 9; y++) for (x = 48; x <= 49; x++) { setT(x, y, DIRT); solid[idx(x, y)] = 0; reserved[idx(x, y)] = 1; firm[idx(x, y)] = 1; }
+    for (y = 1; y <= 4; y++) for (x = 46; x <= 51; x++) if (x < 48 || x > 49) solid[idx(x, y)] = 0;
+    obj("structures/flag_post", 47, 3, {});
+    obj("structures/flag_post", 50, 3, {});
+    obj("structures/flags_0", 48, 3, { layer: 2, ox: 16, oy: -20, solid: false, frames: ["structures/flags_0", "structures/flags_1"], fps: 3, act: { type: "farmeadow", tx: 48, ty: 2 } });
+    obj("structures/lantern_off", 47, 6, { id: "lantern", light: { r: 36 } });
+    obj("structures/lantern_off", 50, 6, { id: "lantern", light: { r: 36 } });
+    obj("structures/signpost", 51, 5, { act: { type: "sign", id: "farmeadow" } });
+  }
 
   function scatter() {
     var x, y;

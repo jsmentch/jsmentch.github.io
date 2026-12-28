@@ -12,7 +12,7 @@
       title: "Other tibbies", width: 180, hideUnder: true,
       items: function () {
         return [
-          { label: "The Far Meadow", icon: "items/flower", desc: "Walk about with whoever else is there today. The door at the back of the great hall leads there too.", onPick: function () { board.toMeadow(); } },
+          { label: "The Far Meadow", icon: "items/flower", desc: "Walk about with whoever else is there today. The lane north of the great hall leads there too.", onPick: function () { board.toMeadow(); } },
           { label: "Score board", icon: "items/star", keep: true, desc: "The deepest floors, and the most wins at ping-pong.", onPick: function () { board.show(0); } },
           { label: "Guest book", icon: "items/book", keep: true, desc: "Everybody who has signed it. You can too.", onPick: function () { board.show(2); } },
           { label: "Name on the boards", icon: "items/paw", desc: "You are " + net.myName() + ". Your tibbie's own name, unless you type another.", onPick: function () {
@@ -64,7 +64,7 @@
   }
 
 
-  // the door at the back of the great hall: open to everybody from the first day
+  // the lane north of the great hall (world.farGate): open to everybody from the first day
   board.door = function () { if (net.on()) board.toMeadow(); else invite(board.toMeadow); };
 
   board.toMeadow = function () {
