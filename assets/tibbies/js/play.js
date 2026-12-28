@@ -139,7 +139,7 @@
     Object.keys(play.posts || {}).forEach(function (id) { postSolid(play.posts[id], false); });
     play.posts = {};
     FRIENDS.forEach(function (f) {
-      if (f.cat) return;
+      if (f.cat || !game.friendHere(f.id)) return;
       var s = postFor(f.id);
       if (!s || !TB.has(TB.friendSpr(f, "sit_0"))) return;
       var wide = !f.small && !f.mid;
@@ -162,9 +162,11 @@
 
     // Calpurnia the cat: her places are near the cave and the garden, and the last of them is Braxton's side
     play.cat = null; play.cats = {};
-    if (TB.Cat && TB.has(TB.friendSpr("calpurnia", "sit_0"))) {
+    if (TB.Cat && game.friendHere("calpurnia") && TB.has(TB.friendSpr("calpurnia", "sit_0"))) {
       var bx = play.friends.braxton, places = [];
-      CAT_SPOTS.forEach(function (c) { var f = world.nearestFree(c[0], c[1], 3); if (f) places.push(f); });
+      // (never on a garden bed: she would be sitting on the carrots)
+      function onBed(f) { return (world.plots || []).some(function (p) { return p.tx === f.tx && p.ty === f.ty; }); }
+      CAT_SPOTS.forEach(function (c) { var f = world.nearestFree(c[0], c[1], 3); if (f && !onBed(f)) places.push(f); });
       // she settles against his left side, the far one from the path and the cave door: whoever comes up
       // the path finds Braxton first (if that tile is ever built on, by his right paw as before)
       var side = null;
@@ -183,7 +185,7 @@
     if (TB.Cat) {
       Object.keys(CATS).forEach(function (id) {
         var c = CATS[id], cdef = D.friends[id];
-        if (!cdef || !TB.has(TB.friendSpr(id, "sit_0"))) return;
+        if (!cdef || !game.friendHere(id) || !TB.has(TB.friendSpr(id, "sit_0"))) return;
         var kit = new TB.Cat({ id: id, name: cdef.name, voice: cdef.voice, naps: cdef.naps, homeBias: c.homeBias, quest: true, reach: 26, spots: c.spots.map(function (p) { return { tx: p[0], ty: p[1] }; }) });
         c.spots.forEach(function (p) { clearScatter(p[0], p[1]); });
         if (c.px) kit.pin(c.px.x, c.px.y);
@@ -579,7 +581,17 @@
     play.actQuiet = 0;
     if (st.flags.act === undefined && TB.packSize() > 0) { st.flags.act = game.actNumber(); return; }
     var news = game.actNews();
-    if (news) { TB.toast(news, "ui/i_star", 6); TB.sfx("unlock"); play.save(); }
+    if (news) { TB.toast(news, "ui/i_star", 6); TB.sfx("unlock"); play.save(); return; }
+    var set = game.newlyReady();
+    if (set.length) { TB.toast("You have everything for " + (set.length > 2 ? set.slice(0, 2).join(", ") + " and others" : set.join(" and ")) + ".", "ui/i_paw", 4); play.save(); return; }
+    // somebody new has turned up in the valley: said once, and they are at their place from the next time you come out
+    var came = game.friendArrivals();
+    if (came.length) {
+      var hint = { braxton: "Somebody big has come to keep the cave mouth.", fluff: "Somebody small is lying out on the lake shore.", hana: "Somebody small is waiting by the café.", sam: "Somebody has turned up in the meadow.", mochi: "Somebody small is by a campfire, a long way out in the forest.", kiko: "Somebody is watching the ping-pong table.", leo: "Somebody is sitting near Granny's house, looking down the road." };
+      // (a game from before the friends came one by one may find several at once: no need to announce a crowd)
+      if (came.length <= 2) came.forEach(function (id) { if (hint[id]) TB.toast("A new face in the valley. " + hint[id], "ui/i_paw", 6); });
+      play.save();
+    }
   }
 
   // ---- the sunset on the wall
@@ -1940,6 +1952,9 @@
     }
     // ... and that dog is greeted before any cat within reach is petted (a tap on the cat herself still pets her)
     if (best && best.cat && eager) best = eager;
+    // a cat sitting in the garden does not keep you from it: the bed you are standing at is tended first
+    // (step away from the soil, or tap her, and she is petted as before)
+    if (best && best.cat) { var bed = findThing(); if (bed && bed.ref && bed.ref.type === "plot") return bed; }
     if (best) best = targetOf(best);
     if (best && best.ref.mode !== "follow") return best;
     var other = findThing();

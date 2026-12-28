@@ -27,7 +27,7 @@
   look.dog = function (l) {
     var mk = {}, hat = look.HATS[l[4]];
     look.MARKS.forEach(function (m) { mk[m[0]] = !!(l[2] & m[1]); });
-    if (l[3] && !(look.COATS[l[1]] === "fox" && look.NECKS[l[3]].slice(0, 2) !== "b_")) mk.collar = look.NECKS[l[3]];   // (his collar is not sent, whatever a visitor claims)
+    if (l[3] && !(look.COATS[l[1]] === "fox" && look.NECKS[l[3]] === "green")) mk.collar = look.NECKS[l[3]];   // (his collar is not sent, whatever a visitor claims)
     if (hat === "crown") mk.crown = true; else if (hat && hat !== "headphones") mk.hat = hat;
     return { as: look.ANIMALS[l[0]] || null, coat: look.COATS[l[1]] || "cream", markings: mk, phones: hat === "headphones" };
   };
@@ -93,8 +93,8 @@
       if (v.face !== "silky") out.face = v.face;
       return { coat: v.coat, markings: out };
     }
-    // Anybody may be fox red. A collar on a fox red coat is François's, and his alone: a kerchief or nothing for the rest.
-    function his(neck) { return v.coat === "fox" && !!neck && neck.slice(0, 2) !== "b_"; }
+    // Anybody may be fox red. The green collar on a fox red coat is François's, and his alone; any other is fine.
+    function his(neck) { return v.coat === "fox" && neck === "green"; }
     function onlyHis() { if (his(v.neck)) v.neck = ""; }
     function turn(list, now, d) { return list[(list.indexOf(now) + d + list.length) % list.length]; }
     var hats = look.HATS.slice(0, HAT_NAMES.length);

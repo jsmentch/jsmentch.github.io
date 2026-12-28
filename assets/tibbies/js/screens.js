@@ -368,7 +368,8 @@
         if (!kn) {
           TB.text(ctx, "Not met yet", dx + 8, dy + 7, { font: "b", color: TB.COL.inkSoft });
           var zone = D.zoneNames[d.zone] || "the monastery";
-          var hint = d.friend ? "Not a tibbie. " + game.S("friends." + d.id + ".where", FRIEND_HINT[d.id] || "Somebody lives in the valley.")
+          var hint = d.friend && game.friendHere && !game.friendHere(d.id) ? "Not a tibbie, and not in the valley yet. Somebody new turns up now and then, as the pack grows."
+            : d.friend ? "Not a tibbie. " + game.S("friends." + d.id + ".where", FRIEND_HINT[d.id] || "Somebody lives in the valley.")
             : d.zone === "caves" ? "Lost somewhere in the Dream Caves." : "Lives somewhere in " + zone + ".";
           TB.wrap(hint, dw - 16).forEach(function (s, i2) { TB.text(ctx, s, dx + 8, dy + 24 + i2 * 10, { color: TB.COL.inkSoft }); });
           return;

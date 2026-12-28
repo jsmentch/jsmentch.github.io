@@ -628,36 +628,36 @@ FLUFF = {"W": "#fffbf2", "C": "#f1e3c8", "c": "#d6c2a2", "s": "#ad9880",     # t
 FLUFF_HEAD = G(half("""
     ......WWWWWW
     ....WWWWWWWW
-    ...EEWWWWWWW
-    ..EEECWeeWWW
-    ..EEFCWeeWgn
-    .EEFFCWWWgKK
-    .EFFGCCWWWKk
-    .FFGGoCCWWWW
-    ..GGooCCcooo
+    ...EWWWWWWWW
+    ...EECWeeWWW
+    ...EFCWeeWgn
+    ...EFCWWWgKK
+    ...FGCCWWWKk
+    ...FGoCCWWWW
+    ....GoCCcooo
 """), FLUFF, 24)
 FLUFF_HEAD_OPEN = dab(FLUFF_HEAD.copy(), [(11, 6, TONGUE), (12, 6, TONGUE), (11, 7, TONGUE), (12, 7, FLUFF["T"]),
                                           (10, 6, FLUFF["k"]), (13, 6, FLUFF["k"])])
 FLUFF_HEAD_LOOK = G("""
     .....WWWWWWWWWWW........
     ...WWWWWWWWWWWWWWW......
-    ..EEWWWWWWWWWWWWWEEE....
-    .EECWeeWWWWWeeWWWCEEEE..
-    .EFCWeegnnWWeeWWWCEFEE..
-    .FFCWWgKKKgWWWWWCCEFFE..
-    .FGECWWkttkWWWWCCEEFFE..
-    ..GEoCWWtTWWWWCCoEFGG...
-    ...ooCCooooCCCCCooGG....
+    ...EWWWWWWWWWWWWWEE.....
+    ..ECWeeWWWWWeeWWWCEE....
+    ..FCWeegnnWWeeWWWCEFE...
+    ..FCWWgKKKgWWWWWCCEFE...
+    ..GECWWkttkWWWWCCEEFE...
+    ...EoCWWtTWWWWCCoEFG....
+    ...ooCCooooCCCCCooG.....
 """, FLUFF, 24)
-# sitting: a narrow ruff under the chin, widening to the haunches (18 wide: he is fluffy, not wide), the two front paws together
+# sitting: a narrow ruff under the chin, widening to the haunches (16 wide under an 18 wide head: fluffy, not wide), the two front paws together
 FLUFF_BODY = G(half("""
     ......cCWWWW
-    .....cCCWWWW
-    ....ccCCCWWW
-    ....cCCCCWWW
-    ...scCCCcCWW
-    ...scCCccWWW
-    ...ssccsWWW.
+    ......cCWWWW
+    .....cCCCWWW
+    .....cCCCWWW
+    ....scCCcCWW
+    ....scCccWWW
+    ....sscsWWW.
 """), FLUFF, 24)
 # the plume, behind and to one side when sitting: two leans of it, for the wag
 FLUFF_TAIL = (G("""

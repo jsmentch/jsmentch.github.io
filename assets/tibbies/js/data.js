@@ -129,7 +129,15 @@
             for (var k = 0; k < deep; k++) if (at(ex, cy - s + k, f) > 1 && !(s === rise && k === 0)) dot(ex, cy - s + k, cc[s === rise || k ? 1 : 0]);
           });
           if (ker) {
-            for (y = deep; y < deep + 6; y++) for (x = ca + (y - deep) + 1; x <= cb - (y - deep) - 1; x++) if (at(x, cy + y, f) === 4) dot(x, cy + y, cc[x === ca + (y - deep) + 1 || x === cb - (y - deep) - 1 ? 1 : 0]);
+            // a kerchief: cloth folded cornerwise and tied behind. The fold is a rolled band with a lit top; below it the
+            // cloth hangs in a soft curve to a point on the chest, dark at the hem, with a pale stripe just inside it
+            var top = cy + deep, D = Math.min(7, f.y + f.h - 1 - top), mid = (ca + cb + 1) / 2, kw = Math.min((cb - ca + 1) / 2, D + 1), ka = Math.round(mid - kw), kb = Math.round(mid + kw) - 1, lt = mixHex(cc[0], "#ffffff", 0.5);
+            for (x = ca; x <= cb; x++) if (at(x, cy, f) === 4) dot(x, cy, x > ca && x < cb ? lt : cc[0]);
+            for (y = 0; y < D; y++) for (x = ka + y; x <= kb - y; x++) {
+              if (at(x, top + y, f) !== 4) continue;
+              var e = Math.min(x - ka, kb - x) - y;   // how far in from the hem
+              dot(x, top + y, e === 0 || (kb - ka - 2 * y < 3) ? cc[1] : e === 2 && y < D - 3 ? lt : cc[0]);
+            }
           } else {
             var mx = (ca + cb) >> 1;
             for (x = mx; x < mx + 2; x++) for (y = cy + deep; y < cy + deep + 2; y++) if (at(x, y, f) === 4) dot(x, y, TAG);
@@ -227,7 +235,7 @@
     for (i = 0; i < 3; i++) { v = Math.floor(p[i] + (q[i] - p[i]) * t + 0.5).toString(16); s += v.length < 2 ? "0" + v : v; }
     return s;
   }
-  D.faceMapping = function (coatId, markings) {
+  D.faceMapping = function (coatId, markings, old) {
     var sh = TB.sheets.faces, R = sh && sh.meta && sh.meta.roles, m = {};
     if (!R) return m;
     var c = D.coats[coatId] || D.coats.gold, mk = markings || {}, head = c.fhead || c.head || c.body, pt = c.paleT || [0.32, 0.58];   // (fhead: a dark coat is a step lighter close up, so the eyes show)
@@ -239,6 +247,11 @@
     var v = { A: c.body[0], B: c.body[1], D: c.body[2], l: bp[0], L: bp[1], H: head[0], I: head[1], J: head[2], p: hp[0], P: hp[1], K: K,
       q: mixHex(hp[1], e0, et * 0.6), Q: mixHex(hp[0], e0, et * 0.6), R: mixHex(head[0], e0, et), r: mixHex(head[1], e0, et), E: mixHex(head[2], e1, et), F: mixHex(K, e1, et),
       M: mz[0], N: mz[1], f: frost, u: chin[0], y: chin[1], W: bib[0], X: bib[1] };
+    if (old) {
+      // an old dog has gone grey round the mouth, in every mood: frost through the muzzle, a pale chin
+      var G = "#e2dcd8";
+      v.M = mixHex(v.M, G, 0.55); v.N = mixHex(v.N, G, 0.38); v.f = mixHex(v.f, "#ffffff", 0.4); v.u = mixHex(v.u, "#ffffff", 0.5); v.y = mixHex(v.y, G, 0.5);
+    }
     if (c.nose) v.n = c.nose;
     Object.keys(v).forEach(function (k) { if (R[k]) m[R[k]] = v[k]; });
     return m;
@@ -249,12 +262,12 @@
     return (def && def.face) || (def && def.markings && def.markings.face) || (def && def.id === "francois" ? "francois" : "silky");
   };
   var faceSheets = {};
-  TB.faceImage = function (coatId, markings) {
+  TB.faceImage = function (coatId, markings, old) {
     var mk = markings || {}, sh = TB.sheets.faces;
     if (!sh) return null;
-    var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (old ? "o" : "");
     if (faceSheets[k]) return faceSheets[k];
-    faceSheets[k] = TB.recolorImage(sh.img, D.faceMapping(coatId, mk));
+    faceSheets[k] = TB.recolorImage(sh.img, D.faceMapping(coatId, mk, old));
     if (mk.crown || mk.collar || mk.hat) paintWorn(faceSheets[k], mk, "faces");
     return faceSheets[k];
   };

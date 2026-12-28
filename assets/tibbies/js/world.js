@@ -333,7 +333,7 @@
       garden: [{ tx: 42, ty: 28 }],
       meadow: [{ tx: 22, ty: 41 }, { tx: 10, ty: 48 }, { tx: 26, ty: 55 }],
       forest: [{ tx: 83, ty: 38 }, { tx: 86, ty: 52 }, { tx: 73, ty: 50 }],
-      lake: [{ tx: 47, ty: 53 }, { tx: 57, ty: 54 }, { tx: 31, ty: 66 }],
+      lake: [{ tx: 47, ty: 53 }, { tx: 52, ty: 75 }, { tx: 31, ty: 66 }],   // (the middle one, Pema, is on the far shore: right round the water she will not touch)
       pass: [{ tx: 81, ty: 16 }, { tx: 88, ty: 9 }, { tx: 91, ty: 20 }],
       hilltop: [{ tx: 13, ty: 14 }],
       caves: [{ tx: 30, ty: 27 }],

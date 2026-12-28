@@ -85,6 +85,52 @@
   function stageId(id) { var f = (D.friends || {})[id]; return f && f.twinOf ? f.twinOf : id; }
   game.friendStage = function (id) { return TB.state.flags["fq_" + stageId(id)] || 0; };
   game.friendIn = function (id) { return game.friendStage(id) >= 2; };
+  // ---- who has turned up in the valley yet. The friends do not all stand waiting from the first morning:
+  // they arrive one by one as the pack grows, and the two by the cave only once Jampa is out of it.
+  // (Anybody already met stays: an old save loses nobody. Once here, always here: the flag "fa_<id>".)
+  var ARRIVES = { gonpo: 0, leo: 2, hana: 4, sam: 6, fluff: 8, kiko: 10 };   // by the size of the pack
+  game.friendHere = function (id) {
+    var st = TB.state, f = (D.friends || {})[id];
+    if (!f) return false;
+    if (f.twinOf) return game.friendHere(f.twinOf);
+    if (f.comesWith) return game.friendHere(f.comesWith);
+    if (st.flags["fa_" + id] || game.friendStage(id) > 0) return true;
+    var runs = (st.delve && st.delve.runs) || 0;
+    if (id === "braxton") return !!st.pack.jampa;                       // he comes to keep the cave mouth after Jampa is out
+    if (id === "mochi") return runs > 0 && TB.packSize() >= 6;          // she wants news of the caves: there has to be some
+    return TB.packSize() >= (ARRIVES[id] === undefined ? 0 : ARRIVES[id]);
+  };
+  // Whose wish has just become possible: everything asked for is in the bag, or all its parts are. Said once
+  // each (the flag "rd_<id>"), quietly, so nobody has to keep opening the To do list to find out.
+  game.newlyReady = function () {
+    var st = TB.state, out = [];
+    function check(id, name, item, ok) {
+      if (!item) return;
+      var k = "rd_" + id;
+      if (ok && !st.flags[k]) { st.flags[k] = 1; out.push(name); }
+      else if (!ok && st.flags[k]) delete st.flags[k];   // (the things were used for something else: it may be said again)
+    }
+    (D.roster || []).forEach(function (d) {
+      if (st.pack[d.id] || !st.met[d.id] || !d.want || d.want.type !== "item") return;
+      check(d.id, d.name, d.want.item, game.wantMet(d) || (D.recipes[d.want.item] && game.canCraft(d.want.item)));
+    });
+    (D.friendList || []).forEach(function (id) {
+      var f = D.friends[id];
+      if (game.friendStage(id) !== 1 || !f.want || !f.want.item) return;
+      check(id, f.name, f.want.item, game.friendWantMet(id) || (D.recipes[f.want.item] && game.canCraft(f.want.item)));
+    });
+    return out;
+  };
+  // the friends who have come since this was last asked (each is marked as here from now on)
+  game.friendArrivals = function () {
+    var st = TB.state, out = [];
+    (D.friendList || []).forEach(function (id) {
+      if (st.flags["fa_" + id] || !game.friendHere(id)) return;
+      st.flags["fa_" + id] = 1;
+      if (game.friendStage(id) === 0 && id !== "gonpo" && !D.friends[id].comesWith) out.push(id);
+    });
+    return out;
+  };
   // ---- the four big dreams at the bottom of each band of the caves
   // kind: "boss_balloon" | "boss_vacuum" | "boss_storm" | "boss_cone" (the "boss_" may be left off)
   game.bossBeaten = function (kind) {
@@ -174,7 +220,11 @@
     if (def.friend) return game.friendWantText(def.id);
     if (!w) return "";
     if (w.type === "item" && w.item === "garden_shears") return "Cut free with shears" + (TB.inv.count(w.item) ? "" : " (ask the gardener)");
-    if (w.type === "item") return (w.qty > 1 ? w.qty + " × " : "") + ((D.items[w.item] || {}).name || w.item) + game.madeNote(w.item);
+    if (w.type === "item") {
+      // (how many are in the bag so far, for a plain thing wanted in numbers: a made thing says its own parts)
+      var have = TB.inv.count(w.item), some = w.qty > 1 && !D.recipes[w.item] && have > 0 && have < w.qty ? " (" + have + " so far)" : "";
+      return (w.qty > 1 ? w.qty + " × " : "") + ((D.items[w.item] || {}).name || w.item) + some + game.madeNote(w.item);
+    }
     var deed = w.deed;
     if (deed === "balloon") return "See a balloon chased off";
     if (deed === "pingpong") return "Beat François at ping pong";

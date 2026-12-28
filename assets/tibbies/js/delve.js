@@ -67,7 +67,7 @@
   var TUNE = {
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
     hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
-    hpD: 0.07, hpVet: 2.5, hpLoop: 0.15, hpStep: 1.2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
+    hpD: 0.08, hpVet: 2.5, hpLoop: 0.16, hpStep: 1.2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
     spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5)
     capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
@@ -304,7 +304,7 @@
   }
 
   // ---------------------------------------------------------------- effects, floating text
-  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7, FX_FW = 8;
+  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7, FX_FW = 8, FX_GOLD = 9;
 
   function addFx(type, x, y, life, a, b, c, key) {
     var fx = R.fx;
@@ -2397,14 +2397,32 @@
     },
   };
 
+  var MASTER = 5;
+  function goldEcho(p) {
+    var o = p.o;
+    if (!o || o.hidden || R.en.length === 0) return;
+    addFx(FX_GOLD, o.x, o.y - 4, 0.5, p.pid, 34, 0);
+    burst(o.x, o.y, 34, 5 * p.mult, 150);
+  }
+
   function updatePowers(dt) {
     var ps = R.powers;
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], def = POW[p.id];
+      // A move taken all the way to level 5 is mastered: it hits harder, comes round sooner, and every time
+      // it goes off a ring of gold goes out from whoever did it and shoos what is close (see goldEcho).
+      if (p.lvl >= MASTER && !p.master && !p.gear && p.id !== "bark") { p.master = true; p.mult *= 1.2; }
       if (def.tick) def.tick(p, dt);
       if (def.cd) {
         p.cd -= R.boost.bone > 0 ? dt * 2 : dt;
-        if (p.cd <= 0) p.cd = def.fire(p) ? def.cd(p.lvl) : 0.2;
+        if (p.cd <= 0) {
+          if (def.fire(p)) { p.cd = def.cd(p.lvl) * (p.master ? 0.85 : 1); if (p.master) goldEcho(p); }
+          else p.cd = 0.2;
+        }
+      } else if (p.master) {
+        // a move that is always on has no moment it goes off: its gold comes round every few seconds
+        p.gold = (p.gold === undefined ? 1 : p.gold) - dt;
+        if (p.gold <= 0) { p.gold = 3; goldEcho(p); }
       }
     }
     // slowing holes
@@ -3064,7 +3082,7 @@
   function movesMenu() {
     var GD = TB.data && TB.data.gear;
     var items = R.powers.map(function (p) {
-      var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = "Lv " + p.lvl;
+      var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = p.master || (p.lvl >= MASTER && !p.gear && p.id !== "bark") ? "Master" : "Lv " + p.lvl;
       if (p.id === "bark") d = "Your own bark, at whatever is nearest. Bigger Bark makes it reach further and shoo harder.";
       else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
       else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.mult > 1 ? " His is twice as loud." : "");
@@ -3264,7 +3282,7 @@
     R.pendingLevels--;
     for (i = 0; i < R.powers.length; i++) {
       var p = R.powers[i];
-      if (p.id !== "bark" && !p.gear && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1), desc: POW[p.id].desc, dog: p.o });
+      if (p.id !== "bark" && !p.gear && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "Mastered: it hits harder, comes round sooner, and goes off with a ring of gold." : POW[p.id].desc, dog: p.o });
     }
     for (id in GENERIC) {
       g = GENERIC[id];
@@ -3692,6 +3710,17 @@
         case FX_POP:
           if (f.c === 2) sprS(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y + 6, 2, false, null, 1);
           else { O.alpha = f.c === 1 ? 0.7 : null; TB.spr(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y, O); O.alpha = null; }
+          break;
+        case FX_GOLD:
+          // a mastered move: a ring of gold and white sparks, turning as it opens
+          r = f.b * (1 - (1 - k) * (1 - k));
+          ctx.globalAlpha = clamp(1.3 - k * 1.3, 0, 1);
+          for (var gi = 0; gi < 14; gi++) {
+            var ga = gi * TAU / 14 + f.a + k * 1.6, gs = gi % 2 ? 1 : 2;
+            ctx.fillStyle = gi % 2 ? "#fff6d0" : "#f8c838";
+            ctx.fillRect(Math.round(x + Math.cos(ga) * r) - 1, Math.round(y + Math.sin(ga) * r * 0.82) - 1, gs, gs);
+          }
+          ctx.globalAlpha = 1;
           break;
         case FX_RING:
           r = f.b * (1 - (1 - k) * (1 - k));

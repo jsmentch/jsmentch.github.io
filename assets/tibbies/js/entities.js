@@ -755,11 +755,11 @@
       TB.spr(ctx, "tibbie/sit_down", x + 16, y + 28, { img: TB.coatImage(coat, markings) });
       return;
     }
-    TB.spr(ctx, key, x, y, { tl: true, img: TB.faceImage(coat, markings) });
+    TB.spr(ctx, key, x, y, { tl: true, img: TB.faceImage(coat, markings, age === "elder" && style !== "francois") });
   };
 
-  // A small face (16 by 16, top-left at x,y) for a list: the 32 by 32 portrait at half size, each pixel the
-  // average of four so the eyes are not lost. id: a tibbie, François, a friend or a cat. Made once each and
+  // A small face (16 by 16, top-left at x,y) for a list: the head of their small sprite, or failing that the
+  // 32 by 32 portrait at half size. id: a tibbie, François, a friend or a cat. Made once each and
   // kept. Returns false, having drawn nothing, for somebody with no portrait.
   var FACES = {};
   TB.drawFace = function (ctx, id, x, y) {
@@ -767,7 +767,21 @@
     if (c === undefined) {
       c = null;
       var def = TB.game && TB.game.dogDef ? TB.game.dogDef(id) : null, key = def && def.friend ? TB.friendSpr(id, "portrait") : null;
-      if (def && (key ? TB.has(key) : !def.friend && TB.has("faces/silky_neutral"))) {
+      // first choice: the head of their own small sitting sprite, pixel for pixel, so it is as crisp as the rest
+      var small = !def ? null : def.friend ? ["sit_0", "sit", "look"].map(function (f) { return TB.friendSpr(id, f); }).filter(function (k) { return k && TB.has(k); })[0] : "tibbie/" + (def.age === "pup" ? "pup_sit" : "sit_down");
+      if (small && TB.has(small)) {
+        var sf = TB.frame(small), sc = document.createElement("canvas"), sx, sy, top = -1, lo = 99, hi = -1;
+        sc.width = sf.w; sc.height = sf.h;
+        var sg = sc.getContext("2d");
+        TB.spr(sg, small, 0, 0, { tl: true, img: def.friend ? undefined : TB.coatImage(def.coat, def.markings) });
+        var px = sg.getImageData(0, 0, sf.w, sf.h).data;
+        for (sy = 0; sy < sf.h && (top < 0 || sy < top + 6); sy++) for (sx = 0; sx < sf.w; sx++) if (px[(sy * sf.w + sx) * 4 + 3] > 0) { if (top < 0) top = sy; if (sx < lo) lo = sx; if (sx > hi) hi = sx; }
+        if (top >= 0) {
+          c = document.createElement("canvas"); c.width = c.height = 16;
+          c.getContext("2d").drawImage(sc, Math.max(0, Math.min(sf.w - 16, Math.round((lo + hi + 1) / 2) - 8)), Math.max(0, Math.min(sf.h - 16, top - 1)), 16, 16, 0, 0, 16, 16);
+        }
+      }
+      if (!c && def && (key ? TB.has(key) : !def.friend && TB.has("faces/silky_neutral"))) {
         var big = document.createElement("canvas"), bc;
         big.width = big.height = 32; bc = big.getContext("2d");
         if (key) TB.spr(bc, key, 0, 0, { tl: true });
