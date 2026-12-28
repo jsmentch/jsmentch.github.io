@@ -44,22 +44,29 @@
   var CHARM_IDS = Object.keys(CHARMS);
   var CHARM_MAX = 5;
   function ch(id) { var c = TB.state.delve.charms; return (c && c[id]) || 0; }
+  // A charm's first level is worth the most. Five full ones used to carry a run by themselves.
+  delve.charmWorth = [0, 1, 1.7, 2.3, 2.7, 3];
+  function cw(id) { return delve.charmWorth[Math.min(ch(id), CHARM_MAX)]; }
 
   // How far along a general card is: its levels, and whatever its colours added (see RARITY).
   function eff(id) { return (R.up[id] || 0) + (R.boon[id] || 0); }
+  var HEARTS = 8;
   function recalc() {
-    var s = R.s, u = { bark: eff("bark"), paws: eff("paws"), nose: eff("nose"), lucky: eff("lucky"), heart: R.up.heart };
-    s.barkSize = 1 + 0.12 * u.bark + 0.05 * ch("charm_bell");
+    var s = R.s, u = { bark: eff("bark"), paws: eff("paws"), nose: eff("nose"), lucky: eff("lucky"), heart: eff("heart") };
+    s.barkSize = 1 + 0.12 * u.bark + 0.05 * cw("charm_bell");
     s.barkDmg = (9 + 2.5 * u.bark) * (R.bm.little ? 1.2 * (1 + 0.08 * R.bp.little) : 1);
-    s.speed0 = 64 * (1 + 0.07 * u.paws + 0.03 * ch("collar_red"));
+    s.speed0 = 64 * (1 + 0.07 * u.paws + 0.03 * cw("collar_red"));
     s.speed = s.speed0 * (R.boost && R.boost.tea > 0 ? 1.35 : 1);
-    s.pickup = 26 * (1 + 0.3 * u.nose + 0.12 * ch("collar_blue"));
-    s.xp = 1 + 0.08 * ch("charm_moon");
-    s.dmg = 1 + 0.07 * ch("charm_sun");
-    s.slow = 1 - 0.04 * ch("charm_snow");
-    s.bisc = 1 + 0.1 * u.lucky + 0.06 * ch("collar_gold");
+    s.pickup = 26 * (1 + 0.3 * u.nose + 0.12 * cw("collar_blue"));
+    s.xp = 1 + 0.08 * cw("charm_moon");
+    s.dmg = 1 + 0.07 * cw("charm_sun");
+    s.slow = 1 - 0.04 * cw("charm_snow");
+    s.bisc = 1 + 0.1 * u.lucky + 0.06 * cw("collar_gold");
     var lion = ch("charm_lion");
-    var mh = 2 * (5 + u.heart + (lion >= 2 ? 1 : 0) + (lion >= 4 ? 1 : 0));
+    // Eight hearts is all there is room for. Whatever comes after that is armor, over the last of them.
+    var all = 5 + u.heart + (lion >= 2 ? 1 : 0) + (lion >= 4 ? 1 : 0), mh = 2 * Math.min(HEARTS, all), ma = Math.min(HEARTS, Math.max(0, all - HEARTS));
+    R.armor = clamp((R.armor || 0) + Math.max(0, ma - (R.maxArmor || 0)), 0, ma); // a new plate arrives whole
+    R.maxArmor = ma;
     if (mh > R.maxHp) R.hp += mh - R.maxHp; // a new heart arrives full
     R.maxHp = mh;
     if (R.hp > mh) R.hp = mh;
@@ -70,7 +77,7 @@
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
     deepXp: 0.04, deepXpMax: 2.5,           // from floor 6: a quiet floor gives this much of a level per floor of depth (see clearFloor)
     hp: 1, hpA: 0.15, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
-    hpD: 0.12, hpVet: 2.5, hpLoop: 0.6, hpStep: 2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
+    hpD: 0.12, hpVet: 4.8, hpLoop: 0.6, hpStep: 2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
     spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5)
     capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
@@ -79,7 +86,7 @@
     // How kind a band of floors is, one number each for floors 1 to 5, 6 to 10, 11 to 15, 16 to 20 and past the
     // bottom (see kindOf). Floors 1 to 5 are as they always were. Below them a pack that is still learning to
     // dodge was losing three or four hearts a floor and finding one: these give it room to learn.
-    safe: [1.2, 2, 2, 1.4, 1.2],              // seconds nothing can bump the pup after a bump (it blinks all the while)
+    safe: 2,                                // seconds nothing can bump the pup after a bump (it blinks all the while). The same on every floor, always
     rest: [0, 2, 2, 2, 2],                    // half-hearts that come back when a floor goes quiet
     heartP: [0.015, 0.03, 0.045, 0.015, 0.015], // odds that a shooed Jitter leaves a heart behind, when one is missing
     // Jitters tire. From floor 6 down, a floor that has gone on this many seconds (a boss floor: tireBoss) starts
@@ -97,6 +104,9 @@
     grit: 0.6,                                // each step they shrug off shoves and wake from being stopped that much sooner
     hurt: [2, 2, 3, 3, 4],                    // half-hearts a bump costs, by step (the last one from there on)
   };
+  // From the Waiting Room down it is meant to be dangerous, not long: quicker Jitters, more of them at once,
+  // sturdier (hpVet), and the big waves closer together. The pup's own rules (see safe) do not change with depth.
+  TUNE.deep = { from: 16, spd: 1.35, cap: 26, wave: 20, every: 4 };
   function stepOf(f) { return f <= 20 ? -1 : Math.floor((f - 21) / 5); }
   delve.tune = TUNE;
 
@@ -107,7 +117,7 @@
   function themeFloor(f) { return ((f - 1) % 20) + 1; }
   function isVet(f) { return themeFloor(f) >= 16; }
   function isBoss(f) { return f % 5 === 0; }
-  function kindOf(f) { return f <= 5 ? 0 : f <= 10 ? 1 : f <= 15 ? 2 : f <= 20 ? 3 : 4; } // which of TUNE's five bands a floor is in (see safe, rest, heartP)
+  function kindOf(f) { return f <= 5 ? 0 : f <= 10 ? 1 : f <= 15 ? 2 : f <= 20 ? 3 : 4; } // which of TUNE's five bands a floor is in (see rest, heartP)
   // A boss met again, the second and third time the dream comes round, is a new colour, quicker, and takes more
   // shooing still than the floor alone would ask (round(f): 0 the first time down).
   function round(f) { return Math.floor((f - 1) / 20); }
@@ -942,7 +952,8 @@
     if (e.dead) return false;
     dmg *= R.s.dmg;
     if (R.boost.cheese > 0) dmg *= 1.6;
-    if (R.rally > R.time) dmg *= 1.35; // François has just danced (POW.f_dance)
+    if (R.dance > R.time) dmg *= Math.max(R.danceK, R.rally > R.time ? 1.35 : 1); // François has just danced (POW.f_dance)
+    else if (R.rally > R.time) dmg *= 1.35; // the Big Bark, once it has learned to rally
     if (e.lull > 0) dmg *= 1.2;
     if (e.dizzy > R.time) dmg *= 1.3;
     if (e.blinkT > R.time) dmg *= 1.25; // under Kiko's slow blink: easier still
@@ -1278,7 +1289,7 @@
   function takeGood(id) {
     var g = GOOD[id], pl = R.pl, st = TB.state, en = R.en, i;
     if (!g) return;
-    if (g.secs) R.boost[id] = g.secs;
+    if (g.secs) R.boost[id] = Math.max(R.boost[id] || 0, g.secs);   // (a crumb does not cut a whole card of it short)
     else if (id === "blanket") R.blanket = true;
     else {
       for (i = 0; i < en.length; i++) {
@@ -1653,7 +1664,7 @@
 
   // Yak: seldom, and enormous
   POW.ring = {
-    desc: "An enormous bark that rolls out a long way all round you, but not often.",
+    desc: "One huge bark. It goes far, all around you.",
     best: "Good when they come from everywhere.",
     v: { rad: 56, radL: 9, dmg: 8, dmgL: 3, kb: 170, grow: 0.42 },
     cd: function (l) { return 4.3 - 0.3 * l; },
@@ -1693,7 +1704,7 @@
   };
   // Tsering: soft, close and often
   kin("prayer", "ring", {
-    desc: "A soft ring in five colours turns outwards from you, close by and often.",
+    desc: "A rainbow ring grows around you. It shoos Jitters close by.",
     best: "Good for whatever gets close.",
     v: { rad: 34, radL: 5, dmg: 6, dmgL: 2.6, kb: 100, grow: 0.3, flags: ["#5b8fd6", "#fff4dc", "#d9574a", "#6fbf5f", "#f2c040"] },
     cd: function (l) { return 2.2 - 0.18 * l; },
@@ -1701,7 +1712,7 @@
 
   // Sengé: short and broad, and often
   POW.cone = {
-    desc: "A short, broad bark at the nearest Jitter and everybody beside it.",
+    desc: "A short, wide bark at the closest Jitters.",
     best: "Good for a crowd in front.",
     v: { range: 58, rangeL: 8, half: 0.72, halfL: 0.04, dmg: 11, dmgL: 4.5, kb: 190, size: 2.3, life: 0.3 },
     cd: function (l) { return 2.3 - 0.17 * l; },
@@ -1732,7 +1743,7 @@
   var COUNTS = ["", "One", "Two", "Three", "Four"];
   // Brenda: long and narrow, and she counts
   kin("count", "cone", {
-    desc: "A long, narrow bark down the whole line. Every fifth one is much louder.",
+    desc: "A long bark in a straight line. Every fifth bark is extra loud.",
     best: "Good from far off.",
     v: { range: 94, rangeL: 13, half: 0.3, halfL: 0, dmg: 13, dmgL: 5.5, kb: 210, size: 1.2, life: 0.38, counts: true },
     cd: function (l) { return 2.7 - 0.2 * l; },
@@ -1740,7 +1751,7 @@
 
   // Tashi: bones, close in and quick
   POW.bones = {
-    desc: "Bones circle close to you, quickly, and never rest.",
+    desc: "Bones spin fast around you. They never stop.",
     best: "Good for keeping a small space clear.",
     v: { n: 1, rad: 27, spin: 4.1, dmg: 6, dmgL: 2, size: 6.5, kb: 80, again: 0.4, key: "delve/bone_spin_", fps: 12 },
     tick: function (p, dt) {
@@ -1748,7 +1759,7 @@
       p.ang += v.spin * fast(p) * dt;
       for (var b = 0; b < n; b++) {
         var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * v.rad * far(p), by = pl.y - 3 + Math.sin(a) * v.rad * far(p) * 0.82;
-        var m = queryCircle(bx, by, v.size);
+        var m = queryCircle(bx, by, v.size * (1 + p.sz));
         for (var i = 0; i < m; i++) {
           var e = Q[i];
           if (now < e.it[p.pid]) continue;
@@ -1769,19 +1780,19 @@
       }
       for (var b = 0; b < n; b++) {
         var a = p.ang + b * TAU / n;
-        TB.spr(ctx, f, pl.x + Math.cos(a) * v.rad * far(p) - cx, pl.y - 3 + Math.sin(a) * v.rad * far(p) * 0.82 - cy + 5, O);
+        sprS(ctx, f, pl.x + Math.cos(a) * v.rad * far(p) - cx, pl.y - 3 + Math.sin(a) * v.rad * far(p) * 0.82 - cy + 5 + 6 * p.sz, 1 + p.sz);   // (about its middle)
       }
     },
   };
   // Pickle: pinecones, further out, slower and heavier, and the other way round
   kin("pinecones", "bones", {
-    desc: "Pinecones swing round you, wide and slow, and land harder than bones.",
+    desc: "Pinecones swing around you. They are slow, but they hit hard.",
     best: "Good for keeping them away.",
     v: { n: 1, rad: 45, spin: -2.3, dmg: 8, dmgL: 3.6, size: 7, kb: 150, again: 0.6, key: "delve/pinecone_spin_", fps: 7 },
   });
 
   POW.zoomies = {
-    desc: "Runs straight through the thickest crowd and throws it aside.",
+    desc: "Zooms right through the biggest crowd.",
     best: "Good for opening a way out.",
     cd: function (l) { return 4.4 - 0.35 * l; },
     fire: function (p) {
@@ -1818,7 +1829,7 @@
   };
 
   POW.dig = {
-    desc: "Pops up under the thickest crowd with a thump, and leaves a hole that slows whatever crosses it.",
+    desc: "Pops up under a crowd. The hole slows Jitters down.",
     best: "Good for big crowds.",
     cd: function (l) { return 5.4 - 0.4 * l; },
     fire: function (p) {
@@ -1851,7 +1862,7 @@
 
   // Waffles: quick swipes, close in
   POW.whirl = {
-    desc: "Quick swipes of the paws at everything close to this tibbie. Light, but very often.",
+    desc: "Quick little paw swipes at Jitters close by.",
     best: "Good for making room.",
     v: { rad: 26, radL: 3.5, dmg: 6, dmgL: 2.5, kb: 230, show: 0.34, hop: 0.2 },
     cd: function (l) { return 2.1 - 0.17 * l; },
@@ -1882,7 +1893,7 @@
   };
   // Pema: one great sweep of the plume, seldom
   kin("plume", "whirl", {
-    desc: "One long sweep of a very fine tail. Not often, but wide, and everything goes flying.",
+    desc: "One big tail swish. It sends Jitters flying!",
     best: "Good for a big crowd.",
     v: { rad: 40, radL: 5, dmg: 9, dmgL: 3.6, kb: 320, show: 0.62, hop: 0.25, plume: true },
     cd: function (l) { return 3.6 - 0.25 * l; },
@@ -1890,7 +1901,7 @@
 
   // Gary: close by, short, and often. He says nothing at all
   POW.howl = {
-    desc: "A pointed silence. Jitters close to Gary stop, not for long, but often.",
+    desc: "Gary goes quiet. Jitters near him stop.",
     best: "Good for small breathers.",
     v: { rad: 46, radL: 5, dur: 1.0, durL: 0.12, dmg: 1.4, show: 1.1 },
     cd: function (l) { return 5.6 - 0.35 * l; },
@@ -1939,14 +1950,14 @@
   };
   // Dawa: everybody on the screen, for a good while, and seldom
   kin("moonsong", "howl", {
-    desc: "A small moon comes up and every Jitter on screen stops to listen, for a good while.",
+    desc: "A little moon comes up. Every Jitter you can see stops to listen.",
     best: "Good for a proper breather.",
     v: { rad: 0, radL: 0, dur: 1.9, durL: 0.25, dmg: 2, show: 1.7, moon: true },
     cd: function (l) { return 10.6 - 0.5 * l; },
   });
 
   POW.snowball = {
-    desc: "Rolls a snowball through the line. It grows as it goes, and what it hits stays slow for a while.",
+    desc: "Rolls a snowball. It gets bigger, and it slows Jitters down.",
     best: "Good for long lines of Jitters.",
     cd: function (l) { return 3.7 - 0.3 * l; },
     fire: function (p) {
@@ -1999,7 +2010,7 @@
 
   // Metok: everything on one Jitter, which wilts
   POW.sunbeam = {
-    desc: "One hard glare at the toughest Jitter in sight, which wilts and slows.",
+    desc: "A hard stare at the toughest Jitter. It slows down.",
     best: "Good for big ones and bosses.",
     v: { dmg: 38, dmgL: 18, wide: 7, wideL: 1.5, splash: 0.4, wilt: 2.2, col: "rgba(236,130,170," },
     cd: function (l) { return 2.9 - 0.28 * l; },
@@ -2056,7 +2067,7 @@
   };
   // Nyima: a warm patch on the floor that stays
   kin("sunpatch", "sunbeam", {
-    desc: "A warm patch of sun lands on the thickest crowd, or a boss, and stays a while.",
+    desc: "A warm patch of sun lands on a crowd and shoos it.",
     best: "Good for crowds.",
     v: { dmg: 14, dmgL: 6, wide: 18, wideL: 3, splash: 0.5, wilt: 0, col: "rgba(255,226,120,", patch: 2, r: 22, rL: 2, warm: 3, warmL: 1.3 },
     cd: function (l) { return 4.4 - 0.28 * l; },
@@ -2064,7 +2075,7 @@
 
   // Norbu: a small blue bubble that is soon back
   POW.shield = {
-    desc: "A blue bubble that takes one bump for you and is soon back.",
+    desc: "A blue bubble. It blocks one bump and pushes Jitters back.",
     best: "Good for staying on your paws.",
     v: { push: 36, dmg: 5, dmgL: 5, kb: 240, col: "#9ad0f2" },
     init: function (p) { p.charge = true; p.cd = 0; },
@@ -2077,14 +2088,14 @@
   };
   // Jampa: a big rose one that takes longer, and that goes off like a hug
   kin("company", "shield", {
-    desc: "A big rose bubble. It takes one bump, pushes everything well back and is slow to return.",
+    desc: "A big pink bubble. It blocks one bump and pushes Jitters away.",
     best: "Good when surrounded.",
     v: { push: 58, pushL: 5, dmg: 8, dmgL: 6, kb: 300, stun: 1.2, col: "#f2a0b4" },
     recharge: function (l) { return 17 - 1.7 * l; },
   });
 
   POW.fetch = {
-    desc: "Now and then brings you every pickup on the floor, and half a heart if you need one.",
+    desc: "Brings you everything on the floor. Brings half a heart if you are hurt.",
     best: "Good for long dreams.",
     cd: function (l) { return 13 - 1.2 * l; },
     init: function (p) { p.cd = 6; },
@@ -2101,7 +2112,7 @@
 
   // Dolma: a small circle, and nothing in it gets far
   POW.lullaby = {
-    desc: "Jitters close to Dolma go at half speed or less, shrink, and are easier to shoo.",
+    desc: "Jitters near Dolma slow down and shrink. They are easier to shoo.",
     best: "Good for helping every other move.",
     v: { rad: 28, radL: 5, k: 0.5, kL: 0.05, dots: 18, spin: 0.9, col: "rgba(150,226,190,0.7)" },
     tick: function (p, dt) {
@@ -2126,26 +2137,27 @@
   };
   // Lhamo: a wide, warm bed of a circle, and everything in it is drowsy
   kin("warmbed", "lullaby", {
-    desc: "Jitters in a wide, warm circle grow drowsy: a little slower, and easier to shoo.",
+    desc: "Jitters in a big circle get sleepy. They slow down and are easier to shoo.",
     best: "Good for a whole crowd.",
     v: { rad: 50, radL: 9, k: 0.8, kL: 0.05, dots: 34, spin: 0.25, col: "rgba(246,176,110,0.6)", bed: true },
   });
 
   // François's own move. He gets up on his hind legs and dances, which he rarely does, and everybody takes
   // heart: every other move in the team is ready again at once, all of you shoo harder for a few seconds
-  // (R.rally, read in hit()), and the Jitters close by stop where they are to watch.
+  // (R.dance, read in hit()), and the Jitters close by stop where they are to watch.
+  function cheer(p) { return 0.35 * (1 + p.pw) * (p.master ? 1.2 : 1); }
   POW.f_dance = {
-    desc: "François gets up on his hind legs and dances. Every other move is ready at once, you all shoo harder, and Jitters close by stop to watch.",
+    desc: "François dances! Everyone is stronger, and your other moves are ready right away.",
     best: "Good in a bad moment.",
     cd: function (l) { return 15 - l; },
     init: function (p) { p.cd = 5; },
     fire: function (p) {
-      var o = p.o, pl = R.pl, rad = 60 * far(p), i;
+      var o = p.o, pl = R.pl, rad = 60, i;
       if (o.busy || o.hidden || R.falling || !nearest(pl.x, pl.y, 96)) return false;
       var dur = 1.65;
       o.busy = "dance"; p.bt = dur; p.rad = rad; o.moving = false;
       pose(o, "dance", dur);
-      R.rally = R.time + 3.6 * lasts(p);
+      R.dance = R.time + 3.6 * lasts(p); R.danceK = 1 + cheer(p);
       // everybody else's move comes round again, one after another
       var ps = R.powers, k = 0;
       for (i = 0; i < ps.length; i++) {
@@ -2176,7 +2188,7 @@
 
   // ---- the friends' moves
   POW.f_guard = {
-    desc: "One enormous, low bark. Every Jitter near him is thrown right back and stands there stunned.",
+    desc: "One huge, deep bark. It knocks Jitters back and stuns them.",
     best: "Good for when you are surrounded.",
     cd: function (l) { return 5.4 - 0.35 * l; },
     fire: function (p) {
@@ -2195,7 +2207,7 @@
   };
 
   POW.f_wall = {
-    desc: "He is a wall that walks behind you. Jitters that come up against him are sent back.",
+    desc: "He walks behind you like a wall. Jitters bounce off him.",
     best: "Good for keeping your back covered.",
     tick: function (p, dt) {
       var o = p.o, rad = 27 * far(p), dmg = 9 * p.mult, now = R.time;
@@ -2221,7 +2233,7 @@
   };
 
   POW.f_mane = {
-    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo what they pass through.",
+    desc: "A big shake! Fluff flies out all around and shoos Jitters.",
     best: "Good for all directions at once.",
     cd: function (l) { return 3.4 - 0.2 * l; },
     init: function (p) { p.tufts = []; },
@@ -2263,7 +2275,7 @@
 
   // Hana's move: straight up, and down on the same spot. What it does to the Jitters happens as she lands.
   POW.f_pounce = {
-    desc: "A high hop, straight up and down. Jitters nearby stop, dizzy, and are easier to shoo.",
+    desc: "A big, high hop. Jitters close by get dizzy and stop.",
     best: "Good for setting up every other move.",
     cd: function (l) { return 6.2 - 0.4 * l; },
     fire: function (p) {
@@ -2295,7 +2307,7 @@
 
   // Sam's move. Sam turns on the spot, very fast, and whatever is close goes round with the turn.
   POW.f_round = {
-    desc: "Sam turns on the spot, very fast. Jitters close by are swept round and sent outward, a little shooed and dizzy.",
+    desc: "Sam spins very fast. Jitters close by get dizzy and fly away.",
     best: "Good for making room.",
     cd: function (l) { return 6.4 - 0.4 * l; },
     fire: function (p) {
@@ -2345,7 +2357,7 @@
   // every(l): seconds between visits that gave half a heart. A visit that found you at full courage uses
   // nothing up, and the next one comes after 35% of that.
   POW.f_check = {
-    desc: "Mochi trots up to see that you are all right, and brings half a heart if you need it.",
+    desc: "Mochi comes to check on you. Brings half a heart if you are hurt.",
     best: "Good for long dreams.",
     every: function (l) { return 22 - 2.2 * l; },
     init: function (p) { p.wait = 9; },
@@ -2386,7 +2398,7 @@
 
   // Kiko's move: a long, slow blink, a short rest with eyes open, and again
   POW.f_blink = {
-    desc: "A long, slow blink. Jitters near Kiko slow right down, shrink, and are easier to shoo.",
+    desc: "A long, slow blink. Jitters near Kiko slow down and shrink.",
     best: "Good against a crowd.",
     tick: function (p, dt) {
       var o = p.o, rad = 46 * far(p), k = slowTo(p, 0.37), hold = 2.5 * lasts(p);
@@ -2435,7 +2447,7 @@
     p.jumps.push({ c: c, sx: c.x, sy: c.y, tx: e.x, ty: e.y, ux: dx / d, uy: dy / d, t: 0, T: T });
   }
   POW.f_twins = {
-    desc: "Leo and Sprinkles each pounce the nearest Jitter, from two places at once.",
+    desc: "Leo and Sprinkles both pounce at the same time!",
     best: "Good for picking them off one by one.",
     cd: function (l) { return 3 - 0.2 * l; },
     init: function (p) { p.jumps = []; },
@@ -2469,26 +2481,33 @@
 
   // Calpurnia's move: she looks at the biggest Jitter near her, and it thinks better of moving
   POW.f_look = {
-    desc: "Calpurnia looks at the biggest Jitter nearby. It stops for a good while (a boss, less) and is easier to shoo.",
+    desc: "Calpurnia stares at the biggest Jitters. They stop and are easier to shoo.",
     best: "Good for big ones.",
     cd: function (l) { return 7 - 0.5 * l; },
     fire: function (p) {
-      var o = p.o, en = R.en, reach = 80 * far(p), r2 = reach * reach, best = null, bh = 0;
+      var o = p.o, en = R.en, found = [], i, e;
       if (o.busy) return false;
-      for (var i = 0; i < en.length; i++) {
-        var e = en[i];
+      for (i = 0; i < en.length; i++) {
+        e = en[i];
         if (e.dead || e.spawnT > 0.2 || e.stun > 0.6) continue; // not one that is already standing still
         var dx = e.x - o.x, dy = e.y - o.y;
-        if (dx * dx + dy * dy > r2) continue;
-        var h = e.mhp + (e.k.boss ? 1e6 : 0);
-        if (h > bh) { bh = h; best = e; }
+        if (dx * dx + dy * dy <= 6400) found.push(e);
       }
-      if (!best) return false;
-      var dur = 3 * lasts(p) * (best.k.boss ? 0.2 : 1);
-      if (best.stun < dur) best.stun = dur;
-      if (best.dizzy < R.time + dur + 1) best.dizzy = R.time + dur + 1;
-      p.tx = best.x; p.ty = best.y - (best.k.cy || 6) - (best.k.hover || 0); p.show = 0.7;
-      addFx(FX_CIRC, best.x, best.y - 4, 0.5, 0, best.r + 9, 0, "#e8e4f0");
+      if (!found.length) return false;
+      // the biggest first, and as many of them as she has learned to look at
+      found.sort(function (a, b) { return b.mhp + (b.k.boss ? 1e6 : 0) - a.mhp - (a.k.boss ? 1e6 : 0); });
+      if (found.length > 1 + p.ct) found.length = 1 + p.ct;
+      var best = found[0];
+      p.at = []; p.show = 0.7;
+      for (i = 0; i < found.length; i++) {
+        e = found[i];
+        var dur = 3 * lasts(p) * (e.k.boss ? 0.2 : 1);
+        if (e.stun < dur) e.stun = dur;
+        if (e.dizzy < R.time + dur + 1) e.dizzy = R.time + dur + 1;
+        p.at.push(e.x, e.y - (e.k.cy || 6) - (e.k.hover || 0));
+        addFx(FX_CIRC, e.x, e.y - 4, 0.5, 0, e.r + 9, 0, "#e8e4f0");
+      }
+      p.tx = p.at[0]; p.ty = p.at[1];
       faceAngle(o, Math.atan2(best.y - o.y, best.x - o.x));
       pose(o, "sit", 0.7);
       sfx("heart", 0.9, 0.22);
@@ -2498,10 +2517,12 @@
     draw: function (p, ctx, cx, cy) {
       if (!(p.show > 0)) return;
       // a thin dotted line from her eyes to what she is looking at
-      var o = p.o, x0 = o.x - cx, y0 = o.y - 11 - cy, x1 = p.tx - cx, y1 = p.ty - cy;
-      var n = Math.floor(Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 5);
+      var o = p.o, x0 = o.x - cx, y0 = o.y - 11 - cy;
       ctx.fillStyle = "rgba(232,228,240," + (clamp(p.show / 0.3, 0, 1) * 0.75).toFixed(2) + ")";
-      for (var i = 1; i < n; i++) ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1);
+      for (var j = 0; j < p.at.length; j += 2) {
+        var x1 = p.at[j] - cx, y1 = p.at[j + 1] - cy, n = Math.floor(Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 5);
+        for (var i = 1; i < n; i++) ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1);
+      }
     },
   };
 
@@ -2513,17 +2534,32 @@
     speed: { name: "Speed", key: "sp", by: 0.4, col: 0.66, top: 3 },
     longer: { name: "Longer", key: "lo", by: 0.35, col: 0.6, top: 2 },
     deeper: { name: "Slower Jitters", key: "dp", by: 0.15, col: 0.3, top: 0.5 },
+    size: { name: "Size", key: "sz", by: 0.55, col: 0.8, top: 3 },   // (bones: the bigger, the more it touches at once)
+    cheer: { name: "Cheer", key: "pw", by: 0.6, col: 1 },
     more: { name: "More", key: "ct", by: 1, col: 0, top: 8 },
   };
   var CAN = {
-    ring: ["power", "range", "speed"], cone: ["power", "range", "speed"], bones: ["power", "range", "speed", "more"],
+    ring: ["power", "range", "speed"], cone: ["power", "range", "speed"], bones: ["power", "size", "range", "speed", "more"],
     zoomies: ["power", "range", "speed"], dig: ["power", "range", "speed", "longer"], whirl: ["power", "range", "speed"],
     howl: ["range", "speed", "longer"], snowball: ["power", "range", "speed"], sunbeam: ["power", "range", "speed"],
-    shield: ["range", "speed"], fetch: ["speed"], lullaby: ["range", "deeper"], f_dance: ["range", "speed", "longer"],
+    shield: ["range", "speed"], fetch: ["speed"], lullaby: ["range", "deeper"], f_dance: ["cheer", "speed", "longer"],
     f_guard: ["power", "range", "speed", "longer"], f_wall: ["power", "range", "speed"], f_mane: ["power", "range", "speed", "more"],
     f_pounce: ["range", "speed", "longer"], f_round: ["power", "range", "speed"], f_check: ["speed"],
-    f_blink: ["range", "deeper", "longer"], f_twins: ["power", "range", "speed"], f_look: ["range", "speed", "longer"],
+    f_blink: ["range", "deeper", "longer"], f_twins: ["power", "range", "speed"], f_look: ["more", "speed", "longer"],
   };
+  // where a move's range is really the size of something, its card says so
+  function wayName(p, w) { var k = moveKind(p); return w === "range" && (k === "snowball" || k === "sunbeam") ? "Size" : WAYS[w].name; }
+  // and where it is not plain what the raise is good for, the card says that instead of what the move does
+  var GOOD_FOR = {
+    bones: { size: "Bigger bones hit more Jitters at once.", range: "The bones spin farther out." },
+    pinecones: { size: "Bigger pinecones hit more Jitters at once.", range: "The pinecones spin farther out." },
+    f_dance: { cheer: "After the dance, everyone is even stronger.", longer: "Everyone stays strong for longer." },
+    f_look: { more: "She can stop more Jitters at once." },
+    snowball: { range: "A bigger snowball hits more Jitters." },
+    sunbeam: { range: "A bigger splash hits more Jitters nearby." },
+    sunpatch: { range: "A bigger sunny spot warms more Jitters." },
+  };
+  function wayDesc(p, w) { return (GOOD_FOR[p.id] && GOOD_FOR[p.id][w]) || POW[p.id].desc; }
   function ways(p, past) {
     var l = CAN[moveKind(p)] || ["speed"];
     if (p.id === "sunpatch") l = l.concat("longer");
@@ -2566,7 +2602,7 @@
   // ---- the moment a move is mastered: everything holds its breath, a light comes down on whoever it is, and
   // then it goes out as one big gold ring that sends whatever is close a good way off.
   // The two barks are mastered by learning five of their own tricks (they have no levels: see GENERIC).
-  var LITTLE = ["quick", "wide", "twice", "startle"], BIG = ["echo", "breath", "still", "rally"], TRICKS = 5;
+  var LITTLE = ["quick", "wide", "twice", "startle"], BIG = ["echo", "breath", "still", "rally"], NEED = { little: 5, big: 6 };
   function tricks(list) { var n = 0; for (var i = 0; i < list.length; i++) n += R.up[list[i]] || 0; return n; }
   function mastered(name, o, line) { R.mastQ.push({ t: 0, name: name, o: o, line: line }); }
   function beginMast() {
@@ -2614,10 +2650,14 @@
     plain();
   }
 
+  // (as soon as the last trick is learned, so that a card already waiting behind it counts from there)
+  function masterBarks() {
+    if (!R.bm.little && tricks(LITTLE) >= NEED.little) { R.bm.little = true; recalc(); mastered("Your Bark", R.pl, "Stronger, sooner, and every third one is golden."); }
+    if (!R.bm.big && tricks(BIG) >= NEED.big) { R.bm.big = true; mastered("Big Bark", R.pl, "The little lion. Bigger, stronger, and ready sooner."); }
+  }
   function updatePowers(dt) {
     var ps = R.powers;
-    if (!R.bm.little && tricks(LITTLE) >= TRICKS) { R.bm.little = true; recalc(); mastered("Your Bark", R.pl, "Stronger, sooner, and every third one is golden."); }
-    if (!R.bm.big && tricks(BIG) >= TRICKS) { R.bm.big = true; mastered("Big Bark", R.pl, "The little lion. Bigger, stronger, and ready sooner."); }
+    masterBarks();
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], def = POW[p.id];
       // A move taken all the way to level 5 is mastered: it hits harder, comes round sooner, and every time
@@ -2709,7 +2749,7 @@
     if (!POW[id]) return null;
     var slot = 0;
     for (var i = 0; i < R.powers.length; i++) if (R.powers[i].id === id) slot++;
-    var p = { id: id, lvl: 1, mult: mult || 1, base: mult || 1, pw: 0, rg: 0, sp: 0, lo: 0, dp: 0, ct: 0, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
+    var p = { id: id, lvl: 1, mult: mult || 1, base: mult || 1, pw: 0, rg: 0, sp: 0, lo: 0, dp: 0, ct: 0, sz: 0, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
     p.cd = POW[id].cd ? 0.6 + R.powers.length * 0.35 : 0;
     if (POW[id].init) POW[id].init(p);
     R.powers.push(p);
@@ -2752,8 +2792,18 @@
       addText(R.coat ? "the coat took it" : "the coat took it. That was the last.", pl.x, pl.y - 24, TB.COL.cream);
       return;
     }
+    if (R.armor > 0) {
+      // a plate of armor takes a whole bump, however hard, and is gone until the next big dream is shooed
+      R.armor--; R.armorT = 0.5;
+      pl.inv = TUNE.safe; shake(2);
+      burst(pl.x, pl.y, 36, 0, 220);
+      sfx("clank", 1, 1);
+      addText("armor!", pl.x, pl.y - 24, "#c9d6ea");
+      shower(R.sparks, pl.x, pl.y - 8, 10, 90, ["#c9d6ea", "#ffffff", "#8a97b4"], 60, 0.5, 200);
+      return;
+    }
     R.hp -= R.bump || 2; R.hits++;
-    pl.inv = TUNE.safe[kindOf(R.floor)]; pl.hurtT = 0.35; R.redFlash = 0.25;
+    pl.inv = TUNE.safe; pl.hurtT = 0.35; R.redFlash = 0.25;
     shake(3.5);
     sfx("hurt", 1, 1);
     burst(pl.x, pl.y, 36, 0, 220);
@@ -2878,7 +2928,7 @@
       zones: [], texts: [], dl: [],
       s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0, echo: 0, breath: 0, still: 0, rally: 0, quick: 0, wide: 0, twice: 0, startle: 0 }, bigCdMax: 3.5, bigEcho: null,
       boon: {}, bm: { little: false, big: false }, bp: { little: 0, big: 0 }, sparks: [], cardSparks: [], cardOut: null, mast: null, mastQ: [], promise: 0,
-      hp: 10, maxHp: 10, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
+      hp: 10, maxHp: 10, armor: 0, maxArmor: 0, armorT: 0, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
       biscuits: 0, items: [], charmsGot: [], rescued: null, treats: 0, triumph: false,
       boost: { cheese: 0, tea: 0, bone: 0 }, blanket: false, goodCd: 6,
       kills: 0, quota: 0, shooed: 0, hits: 0, cleared: false, boss: null,
@@ -2980,6 +3030,7 @@
     R.spdMult = TUNE.spd * Math.min(TUNE.spdMax, 1 + TUNE.spdF * (Math.min(n, 5) - 1));
     var step = stepOf(n), LP = TUNE.loop;
     if (step > 0) R.spdMult = Math.min(TUNE.spd * LP.spdMax, R.spdMult + TUNE.spd * LP.spd * step);
+    if (n >= TUNE.deep.from) R.spdMult = Math.min(TUNE.spd * LP.spdMax, R.spdMult * TUNE.deep.spd);
     R.grit = step > 0 ? 1 + LP.grit * step : 1;
     R.bump = step < 0 ? 2 : LP.hurt[Math.min(step, LP.hurt.length - 1)];
     R.bossMult = hpMult(n) / hpMult(themeFloor(n));
@@ -3015,6 +3066,10 @@
       if (step >= 0) {
         S.waveSize = Math.round(TUNE.waveA + TUNE.waveB * (LP.wave + LP.waveK * step));
         S.cap = Math.min(LP.capMax, LP.cap + LP.capK * step);
+      }
+      if (n >= TUNE.deep.from) {
+        S.waveSize += TUNE.deep.wave; S.waveEvery = TUNE.deep.every;
+        S.cap = Math.min(LP.capMax, S.cap + TUNE.deep.cap);
       }
     }
     snapCam();
@@ -3126,6 +3181,7 @@
     for (i = 0; i < 6; i++) dropPick(1, e.x + rr(-14, 14), e.y + rr(-10, 10), 1 + ((R.floor / 10) | 0));
     shake(6);
     sfx("boss", 1.4, 1);
+    if (R.armor < R.maxArmor) { R.armor = R.maxArmor; R.armorT = 0.5; addText("armor mended", R.pl.x, R.pl.y - 34, "#c9d6ea"); }
     var x = e.x, y = e.y, kind = e.kind;
     // An old dream is quiet, and stays quiet: this is kept at once, whatever becomes of the rest of the run.
     var D = st.delve, tally = D.bosses || (D.bosses = {}), first = !(tally[kind] > 0);
@@ -3191,7 +3247,7 @@
       } else gainBiscuits(10, c.x, c.y - 26);
     }
     if (boss && themeFloor(R.floor) >= 10) { R.items.push("star"); TB.toast("A fallen star, still warm.", "items/star", 3.5); }
-    if (boss) R.promise = 1;   // (the next cards are Rare at least)
+    if (boss) R.promise = 1;   // (the next cards are Great at least)
     // moonstones: every boss chest holds some (more the deeper it is), a plain chest now and then
     var stones = boss ? Math.max(1, Math.ceil(themeFloor(R.floor) / 5)) : R.floor >= 3 && rnd() < 0.2 ? 1 : 0;
     if (stones) {
@@ -3345,10 +3401,10 @@
 
   // what everybody's move does: to read before a dream, or in the middle of one
   function pct(b) { return Math.round(b * 100) + "%"; }
-  function barkRight(w) { return R.bm[w] ? "Master" + (R.bp[w] ? " +" + R.bp[w] : "") : tricks(w === "big" ? BIG : LITTLE) + " of " + TRICKS; }
+  function barkRight(w) { return R.bm[w] ? "Master" + (R.bp[w] ? " +" + R.bp[w] : "") : tricks(w === "big" ? BIG : LITTLE) + " of " + NEED[w]; }
   function barkSays(w) {
     var a = w === "big" ? "The one you press: it shoos everything close to you, all round." : "Your own bark, at whatever is nearest.";
-    return a + (R.bm[w] ? (w === "big" ? " Mastered." : " Mastered: every third one is golden.") : " Learn five of its tricks from the cards to master it.");
+    return a + (R.bm[w] ? (w === "big" ? " Mastered." : " Mastered: every third one is golden.") : " Learn " + (w === "big" ? "all six" : "five") + " of its tricks from the cards to master it.");
   }
   function movesMenu() {
     var GD = TB.data && TB.data.gear;
@@ -3539,41 +3595,46 @@
   }
 
   // ---------------------------------------------------------------- level-up cards
+  var CHEESE_SECS = 45;   // how long a card of cheese lasts (the crumbs on the floor: GOOD.cheese)
   var GENERIC = {
-    bark: { title: "Bigger Bark", desc: "Your bark reaches further and shoos harder.", icon: "delve/bark_cone", max: 6, w: 2 },
+    bark: { title: "Bigger Bark", desc: "A bigger, stronger bark.", icon: "delve/bark_cone", max: 6, w: 2 },
     // the bark you do by yourself has four tricks to learn (barkCone, POW.bark)
     quick: { title: "Bark: Quick Bark", desc: "You bark more often.", icon: "delve/bark_cone", max: 3, w: 1.3 },
-    wide: { title: "Bark: Wide Bark", desc: "Your bark opens out wider, and catches more of them at once.", icon: "delve/bark_cone", max: 2, w: 1.3 },
-    twice: { title: "Bark: Double Bark", desc: "Every bark is two: a second one straight after, a little softer.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Second bark: 60% power", fix: 3 },
-    startle: { title: "Bark: Startling Bark", desc: "Whatever your bark catches is dizzy for a moment, and easier to shoo.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+30% power for 1.4s", fix: 2 },
+    wide: { title: "Bark: Wide Bark", desc: "Your bark is wider. It hits more Jitters.", icon: "delve/bark_cone", max: 2, w: 1.3 },
+    twice: { title: "Bark: Double Bark", desc: "You bark two times in a row!", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Second bark: 60% power", fix: 2 },
+    startle: { title: "Bark: Startling Bark", desc: "Your bark makes Jitters dizzy.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+30% power for 1.4s", fix: 2 },
     // the Big Bark (Space, B, the red button) has tricks of its own to learn
-    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Echo: 50% power, +45% range", fix: 3, big: true },
-    breath: { title: "Big Bark: Deep Breath", desc: "Your Big Bark is ready again sooner.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
-    still: { title: "Big Bark: Stopping Bark", desc: "Whatever your Big Bark reaches stands still for a moment.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
-    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+35% power for 2.5s", fix: 2, big: true },
-    paws: { title: "Quick Paws", desc: "The whole pack moves a little faster.", icon: "items/paw", max: 5, w: 1.6 },
-    nose: { title: "Good Nose", desc: "Pick things up from further away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
-    heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6, fix: 2 },
-    lucky: { title: "Lucky Tail", desc: "More biscuits from everything, and better luck with the cards.", icon: "items/biscuit", max: 5, w: 1.2 },
-    wind: { title: "Second Wind", desc: "A green bean break. Two hearts back.", icon: "items/green_bean", w: 1 },
-    turkey: { title: "Turkey Dinner", desc: "Every heart back. All meats are good meats.", icon: "items/turkey", w: 0.5, fix: 3 },
-    cheese: { title: "A Bit of Cheese", desc: "Worth ten biscuits. Possibly more to some.", icon: "items/cheese", w: 0.5 },
+    echo: { title: "Big Bark: Echo", desc: "Your Big Bark bounces back and hits again.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Echo: 50% power, +45% range", fix: 2, big: true },
+    breath: { title: "Big Bark: Deep Breath", desc: "You can use your Big Bark more.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
+    still: { title: "Big Bark: Stopping Bark", desc: "Your Big Bark makes Jitters freeze.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
+    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark, the whole pack is stronger.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+35% power for 2.5s", fix: 2, big: true },
+    paws: { title: "Quick Paws", desc: "The whole pack runs faster.", icon: "items/paw", max: 5, w: 1.6 },
+    nose: { title: "Good Nose", desc: "Grab things from farther away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
+    heart: { title: "Brave Heart", desc: "Now you can take more bumps.", icon: "items/heart", max: 6, w: 1.6 },
+    lucky: { title: "Lucky Tail", desc: "Find more biscuits. Get better cards.", icon: "items/biscuit", max: 5, w: 1.2 },
+    wind: { title: "Second Wind", desc: "Green bean snack! Get two hearts back.", icon: "items/green_bean", w: 1 },
+    turkey: { title: "Turkey Dinner", desc: "Yum! Get all your hearts back.", icon: "items/turkey", w: 0.5, fix: 2 },
+    cheese: { title: "A Bit of Cheese", desc: "Yum! The whole pack gets much stronger for a while.", icon: "items/cheese", w: 0.5 },
   };
 
   // How good a card came up. Its colour says how much it adds on top of what it always does: strength to a
   // move that shoos, and so on (see setMult), or part of a level to a general card. up: that part.
   // Lucky Tail and the depth of the floor both make the colours likelier, and the first card after a big dream
-  // is shooed is Rare at least. fix (GENERIC): a card that has only one of itself to give is always the same colour.
+  // is shooed is Great at least. fix (GENERIC): a card that has only one of itself to give is always the same colour.
   var RARITY = [
     { name: "", col: "#d9c79a", w: 60, luck: 0, add: 0, up: 0 },
-    { name: "Fine", col: "#5fae52", dark: "#3f7d3a", w: 26, luck: 0.3, add: 0.08, up: 0.25 },
-    { name: "Rare", col: "#4f8fdc", dark: "#2f62a4", w: 10, luck: 0.8, add: 0.16, up: 0.5 },
-    { name: "Wonderful", col: "#a06ad8", dark: "#7443aa", w: 3.2, luck: 1.3, add: 0.28, up: 0.75 },
+    { name: "Good", col: "#5fae52", dark: "#3f7d3a", w: 26, luck: 0.3, add: 0.08, up: 0.25 },
+    { name: "Great", col: "#4f8fdc", dark: "#2f62a4", w: 10, luck: 0.8, add: 0.16, up: 0.5 },
+    { name: "Super", col: "#a06ad8", dark: "#7443aa", w: 3.2, luck: 1.3, add: 0.28, up: 0.75 },
     { name: "Golden", col: "#f2b820", dark: "#9a6a10", w: 0.8, luck: 2, add: 0.45, up: 1 },
   ];
   var ROLLS = { bark: 1, quick: 1, wide: 1, breath: 1, still: 1, paws: 1, nose: 1, lucky: 1 };
   function luckNow() { return 0.35 * eff("lucky") + Math.min(1.5, R.floor / 25); }
   function rareOdds() { var l = luckNow(), t = 0, g = 0; for (var i = 0; i < RARITY.length; i++) { var w = RARITY[i].w * (1 + RARITY[i].luck * l); t += w; if (i >= 2) g += w; } return 100 * g / t; }
+  // Brave Heart: one heart, or two (Super), or three (Golden). There is no half of a heart to give, so it is
+  // never Good or Great.
+  function heartsOf(rar) { return rar > 3 ? 3 : rar > 2 ? 2 : 1; }
+  function rollHeart() { var l = luckNow(), w = function (i) { return RARITY[i].w * (1 + RARITY[i].luck * l); }, r = rnd() * (w(0) + w(1) + w(2) + w(3) + w(4)); return r < w(4) ? 4 : r < w(4) + w(3) ? 3 : 0; }
   function rollRarity(least) {
     var luck = luckNow(), total = 0, i, r;
     for (i = least; i < RARITY.length; i++) total += RARITY[i].w * (1 + RARITY[i].luck * luck);
@@ -3588,16 +3649,16 @@
   var STATS = {
     ring: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.rad + v.radL]]; },
     cone: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.range + v.rangeL]]; },
-    bones: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Hits every", v.again / fast(p), "s"], ["Range", v.rad], [p.id === "bones" ? "Bones" : "Pinecones", v.n + 1 + p.ct]]; },
+    bones: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Hits every", v.again / fast(p), "s"], ["Size", v.size * (1 + p.sz)], ["Range", v.rad], [p.id === "bones" ? "Bones" : "Pinecones", v.n + 1 + p.ct]]; },
     zoomies: function () { return [["Power", 17], ["Range", 146]]; },
     dig: function (p) { return [["Power", 22], ["Range", 26], ["Hole lasts", 4.6 * lasts(p), "s"]]; },
     whirl: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.rad + v.radL]]; },
     howl: function (p, v) { return [["Stops for", (v.dur + v.durL) * lasts(p), "s"], v.rad ? ["Range", v.rad + v.radL] : null]; },
     snowball: function (p) { return [["Power", 13], ["Size", 13 * far(p)]]; },
-    sunbeam: function (p, v) { return [["Power", (v.dmg + v.dmgL) * (1 + v.splash)], ["Range", v.patch ? v.r + v.rL : 16], v.patch ? ["Lasts", (v.patch + 0.3) * lasts(p), "s"] : null]; },
+    sunbeam: function (p, v) { return [["Power", (v.dmg + v.dmgL) * (1 + v.splash)], [v.patch ? "Size" : "Splash", (v.patch ? v.r + v.rL : 16) * far(p)], v.patch ? ["Lasts", (v.patch + 0.3) * lasts(p), "s"] : null]; },
     shield: function (p, v) { return [["Back in", POW[p.id].recharge(1) / fast(p), "s"], ["Range", v.push + (v.pushL || 0)]]; },
     lullaby: function (p, v) { return [["Slows by", 100 * (1 - slowTo(p, v.k - v.kL)), "%"], ["Range", v.rad + v.radL]]; },
-    f_dance: function (p) { return [["Cheers for", 3.6 * lasts(p), "s"], ["Range", 60]]; },
+    f_dance: function (p) { return [["Cheer", 100 * cheer(p), "%"], ["Lasts", 3.6 * lasts(p), "s"]]; },
     f_guard: function (p) { return [["Power", 17], ["Range", 60], ["Stuns for", lasts(p), "s"]]; },
     f_wall: function (p) { return [["Power", 9], ["Hits every", 0.55 / fast(p), "s"], ["Range", 27]]; },
     f_mane: function (p) { return [["Power", 11.5], ["Range", 63], ["Tufts", 8 + 2 * p.ct]]; },
@@ -3606,7 +3667,7 @@
     f_check: function (p) { return [["Every", POW.f_check.every(1) / fast(p), "s"]]; },
     f_blink: function (p) { return [["Slows by", 100 * (1 - slowTo(p, 0.37)), "%"], ["Range", 46], ["Lasts", 2.5 * lasts(p), "s"]]; },
     f_twins: function () { return [["Power", 18.5], ["Range", 66]]; },
-    f_look: function (p) { return [["Stops for", 3 * lasts(p), "s"], ["Range", 80]]; },
+    f_look: function (p) { return [["Stops for", 3 * lasts(p), "s"], ["Looks at", 1 + p.ct]]; },
   };
   function moveStats(p) {
     var def = POW[p.id], f = STATS[moveKind(p)], out = f ? f(p, def.v || {}).filter(Boolean) : [];
@@ -3621,45 +3682,50 @@
     return [
       ["Power", s.barkDmg * s.dmg], ["Every", POW.bark.cd(1), "s"], ["Range", 44 * s.barkSize], ["Opens", Math.min(1.9, 0.66 + 0.24 * eff("wide")) * 360 / Math.PI, "\u00b0"],
       ["Big Bark", b.dmg * s.dmg], ["Big range", b.rad], ["Ready in", b.cd, "s"], ["Stops for", b.hold, "s"],
-      ["Speed", s.speed0], ["Pick up from", s.pickup], ["Biscuits", 100 * s.bisc, "%"], ["Rare or better", rareOdds(), "%"], ["Hearts", R.maxHp / 2],
+      ["Speed", s.speed0], ["Pick up from", s.pickup], ["Biscuits", 100 * s.bisc, "%"], ["Great cards", rareOdds(), "%"], ["Hearts", R.maxHp / 2], ["Armor", R.maxArmor || 0],
     ];
   }
   delve.packStats = packStats;
   function num(v, u) { return (v >= 20 ? String(Math.round(v)) : String(+v.toFixed(u === "s" ? 2 : 1))) + (u || ""); }
+  var COUNTED = { Hearts: 1, Armor: 1, Bones: 1, Pinecones: 1, Tufts: 1, "Looks at": 1 };
   // Try a card on, read everything before and after, and take it off again. Only what changed is worth saying.
   function gains(c) {
     var g = GENERIC[c.kind];
     if (c.kind === "wind" || c.kind === "turkey") return ["Hearts +" + Math.min(c.kind === "wind" ? 2 : 99, (R.maxHp - R.hp) / 2)];
-    if (c.kind === "cheese") return ["Biscuits +10"];
+    if (c.kind === "cheese") return ["+60% power for " + CHEESE_SECS + "s", "Biscuits +10"];
     var p = c.p, read = function () { return p ? moveStats(p) : packStats(); }, was = read(), now, out = [], k;
-    var keep = { up: R.up, boon: R.boon, bm: R.bm, bp: R.bp, hp: R.hp, maxHp: R.maxHp }, pk = p && { lvl: p.lvl, plus: p.plus, mult: p.mult, master: p.master, pw: p.pw, rg: p.rg, sp: p.sp, lo: p.lo, dp: p.dp, ct: p.ct };
+    var keep = { up: R.up, boon: R.boon, bm: R.bm, bp: R.bp, hp: R.hp, maxHp: R.maxHp, armor: R.armor, maxArmor: R.maxArmor }, pk = p && { lvl: p.lvl, plus: p.plus, mult: p.mult, master: p.master, pw: p.pw, rg: p.rg, sp: p.sp, lo: p.lo, dp: p.dp, ct: p.ct, sz: p.sz };
     ["up", "boon", "bm", "bp"].forEach(function (n) { var o = {}; for (var q in keep[n]) o[q] = keep[n][q]; R[n] = o; });
     learn(c);
     if (p && p.lvl >= MASTER) { p.master = true; setMult(p); }
-    if (tricks(LITTLE) >= TRICKS) R.bm.little = true;
-    if (tricks(BIG) >= TRICKS) R.bm.big = true;
+    if (tricks(LITTLE) >= NEED.little) R.bm.little = true;
+    if (tricks(BIG) >= NEED.big) R.bm.big = true;
     recalc();
     now = read();
     for (k in keep) R[k] = keep[k];
     if (p) for (k in pk) p[k] = pk[k];
     recalc();
-    R.hp = keep.hp;
+    R.hp = keep.hp; R.armor = keep.armor;
+    c.raw = [];
     now.forEach(function (n, i) {
       var a = was[i][1], b = n[1];
-      if (Math.abs(b - a) < 1e-6) return;
-      var d = n[2] === "%" || !a ? "" : n[0] === "Hearts" || n[0] === "Bones" || n[0] === "Pinecones" || n[0] === "Tufts" ? "" : " (" + (b > a ? "+" : "-") + Math.round(Math.abs(b / a - 1) * 100) + "%)";
-      out.push(a ? n[0] + " " + num(a, n[2]) + " > " + num(b, n[2]) + d : n[0] + " " + num(b, n[2]));
+      if (Math.abs(b - a) > 1e-6) c.raw.push([n[0], a, b, n[2] || ""]);
     });
+    c.raw.forEach(function (q) {
+      var n = q[0], a = q[1], b = q[2], u = q[3];
+      // (hearts, bones and other things one can count need no percentage, and neither does a percentage)
+      var d = u === "%" || !a || COUNTED[n] || c.way === "speed" && u === "s" ? "" : " (" + (b > a ? "+" : "-") + Math.round(Math.abs(n === "Speed" ? (b - a) / 64 : b / a - 1) * 100) + "%)";   // (your paws: so much of the speed you began with)
+      out.push(a ? n + " " + num(a, u) + " > " + num(b, u) + d : n + " " + num(b, u));
+    });
+    if (c.way === "speed") out.unshift("Speed +" + Math.round(wayBy(c) * 100) + "%");   // what the card adds, and then what that does to the wait
     if (g && g.say) out.unshift(g.say);
     return out.slice(0, 3);
   }
   function dress(c, least) {
     var rolls = c.kind === "power" || c.kind === "plus" || c.kind === "barkplus" || ROLLS[c.kind];
-    c.rar = rolls ? rollRarity(least) : (GENERIC[c.kind] && GENERIC[c.kind].fix) || 0;
-    var q = RARITY[c.rar];
-    // what the colour is worth: so much on top for a move, so many times the usual for a general card
-    c.extra = !c.rar || !rolls || c.p ? "" : c.kind === "barkplus" ? "+" + pct(Math.round(q.add / 0.08) * 0.08) + " extra" : "x" + (1 + q.up);
+    c.rar = c.kind === "heart" ? rollHeart() : rolls ? rollRarity(least) : (GENERIC[c.kind] && GENERIC[c.kind].fix) || 0;
     c.gain = gains(c);
+    if (c.kind === "heart" && c.raw.some(function (q) { return q[0] === "Armor"; })) { c.armor = true; c.title = "Brave Heart: Armor"; c.desc = "Armor blocks one whole bump. Shoo a boss to fix it."; }
   }
 
   function openLevelCards() {
@@ -3672,24 +3738,25 @@
       if (p.id === "bark" || p.gear) continue;
       var wl = ways(p, p.master);
       for (g = 0; g < wl.length; g++) {
-        var wn = WAYS[wl[g]].name;
-        if (p.master) pool.push({ kind: "plus", way: wl[g], p: p, w: 1.5 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Master" + (p.plus ? " +" + p.plus : "") + " > +" + ((p.plus || 0) + 1), desc: "Already mastered, and a little better again.", dog: p.o });
-        else if (p.lvl < MASTER) pool.push({ kind: "power", way: wl[g], p: p, w: 3 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "Mastered: it hits harder, comes round sooner, and goes off with a ring of gold." : POW[p.id].desc, dog: p.o });
+        var wn = wayName(p, wl[g]);
+        if (p.master) pool.push({ kind: "plus", way: wl[g], p: p, w: 1.5 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Master +" + ((p.plus || 0) + 1), desc: "A Master move gets even better.", dog: p.o });
+        else if (p.lvl < MASTER) pool.push({ kind: "power", way: wl[g], p: p, w: 3 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "The top level! Better in every way, with a gold ring." : wayDesc(p, wl[g]), dog: p.o });
       }
     }
     for (id in GENERIC) {
       g = GENERIC[id];
       var w = g.w, missing = R.maxHp - R.hp;
       if (g.max && R.up[id] >= g.max) continue;
+      if (id === "heart" && R.maxHp >= 2 * HEARTS) w = 0.9;   // (armor is a treat, not something to live on)
       if (id === "wind") { if (missing < 2) continue; w = 0.8 + missing * 0.35; }
       if (id === "turkey") { if (missing < 5) continue; }
       // a bark somebody has begun to teach is worth finishing
       var tl = LITTLE.indexOf(id) >= 0 ? "little" : BIG.indexOf(id) >= 0 ? "big" : null, tn = tl ? tricks(tl === "big" ? BIG : LITTLE) : 0;
       if (tl && tn >= 2 && !R.bm[tl]) w *= 1.6;
-      pool.push({ kind: id, w: w, title: g.title, sub: tl && !R.bm[tl] ? (tn + 1 >= TRICKS ? "Master!" : "Trick " + (tn + 1) + " of " + TRICKS) : g.max ? "Lv " + R.up[id] + " > " + (R.up[id] + 1) : "", desc: g.desc, icon: g.icon === "items/turkey" && !(TB.sheets.items && TB.sheets.items.frames.turkey) ? art2("turkey", "items/momo") : g.icon });
+      pool.push({ kind: id, w: w, title: g.title, sub: tl && !R.bm[tl] ? (tn + 1 >= NEED[tl] ? "Master!" : "Trick " + (tn + 1) + " of " + NEED[tl]) : g.max ? "Lv " + R.up[id] + " > " + (R.up[id] + 1) : "", desc: g.desc, icon: g.icon === "items/turkey" && !(TB.sheets.items && TB.sheets.items.frames.turkey) ? art2("turkey", "items/momo") : g.icon });
     }
     ["little", "big"].forEach(function (w) {
-      if (R.bm[w]) pool.push({ kind: "barkplus", which: w, w: 1.5, title: w === "big" ? "Big Bark" : "Your Bark", sub: "Master" + (R.bp[w] ? " +" + R.bp[w] : "") + " > Master +" + (R.bp[w] + 1), desc: "Already mastered. A little stronger again.", icon: "delve/bark_cone" });
+      if (R.bm[w]) pool.push({ kind: "barkplus", which: w, w: 1.5, title: w === "big" ? "Big Bark" : "Your Bark", sub: "Master +" + (R.bp[w] + 1), desc: "A Master bark gets even stronger.", icon: "delve/bark_cone" });
     });
     var out = [], least = R.promise > 0 ? 2 : 0;
     if (R.promise > 0) R.promise--;
@@ -3722,6 +3789,7 @@
     } else if (c.kind === "barkplus") R.bp[c.which] += 1 + Math.round(q.add / 0.08);   // (its colour is worth so many steps more)
     else if (R.up[c.kind] !== undefined) {
       R.up[c.kind]++;
+      if (c.kind === "heart") R.boon.heart = (R.boon.heart || 0) + heartsOf(c.rar) - 1;
       if (ROLLS[c.kind]) R.boon[c.kind] = (R.boon[c.kind] || 0) + q.up;
     }
   }
@@ -3729,19 +3797,18 @@
     var c = R.cards && R.cards[i], pl = R.pl;
     if (!c) return;
     var q = RARITY[c.rar || 0];
-    learn(c);
+    learn(c); masterBarks();
     if (c.kind === "power") { c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
     else if (c.kind === "plus") { c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
     else if (c.kind === "wind") heal(4);
     else if (c.kind === "turkey") heal(99);
-    else if (c.kind === "cheese") gainBiscuits(10, pl.x, pl.y - 20);
+    else if (c.kind === "cheese") { gainBiscuits(10, pl.x, pl.y - 20); R.boost.cheese = (R.boost.cheese || 0) + CHEESE_SECS; }
     recalc();
     // the one you took stays a moment and goes off in its own colour, and the others fall away
     if (!delve.autoPick) R.cardOut = { cards: R.cards, i: i, t: 0, life: R.grant > 0 || R.pendingLevels > 0 ? 0.24 : 0.36 };
     R.cards = null;
     if (pl.inv < 0.7) pl.inv = 0.7;
-    sfx("select", 1 + 0.08 * (c.rar || 0), 1);
-    if (c.rar >= 2) sfx("rare", 0.9 + 0.1 * c.rar, 0.6);
+    sfx(c.rar ? "card" + c.rar : "select", 1, 1);   // each colour has a sound of its own
     // and on the floor it goes into whoever it was for
     var to = c.p ? c.p.o : pl, col = c.rar ? q.col : GOLD;
     addFx(FX_PILLAR, to.x, to.y, 0.5, 0, 5 + 2 * (c.rar || 0), 0, col);
@@ -3832,6 +3899,7 @@
     if (R.redFlash > 0) R.redFlash -= dt;
     if (R.biscPulse > 0) R.biscPulse -= dt;
     if (R.healPulse > 0) R.healPulse -= dt;
+    if (R.armorT > 0) R.armorT -= dt;
     if (R.banner) { R.banner.t += dt; if (R.banner.t > (R.banner.small ? 2.2 : 2.6)) R.banner = null; }
     if (R.quip) { R.quip.t += dt; if (R.quip.t > 4.2) R.quip = null; }
     if (R.pl.hop > 0) R.pl.hop -= dt;
@@ -4368,6 +4436,11 @@
   }
 
   // ---------------------------------------------------------------- HUD
+  // a plate of armor over a small heart: steel round the edge, a glint, and the heart still showing in the middle
+  var PLATE = [".oo..oo.", "oSsoosdo", "oSrssrdo", "osrrrrdo", ".osrrdo.", "..osdo..", "...oo...", "........"], STEEL = { o: "#3a3f55", s: "#a9b6cf", S: "#ffffff", d: "#74819e", r: "#d9574a" };
+  function plate(ctx, x, y, z) {
+    for (var j = 0; j < 8; j++) for (var i = 0; i < 8; i++) { var c = STEEL[PLATE[j].charAt(i)]; if (c) { ctx.fillStyle = c; ctx.fillRect(x + i * z, y + j * z, z, z); } }
+  }
   function drawHud(ctx) {
     var narrow = view.w < 300, i, live = R.phase === "play" && !R.cards && !R.cardOut && !R.mast && !ui.busy() && !R.falling && R.fadeOut <= 0;
     ctx.fillStyle = "rgba(43,29,42,0.6)";
@@ -4380,6 +4453,8 @@
       TB.spr(ctx, v >= 2 ? "ui/i_heart" : "ui/i_heart_empty", x, y, O);
       if (v === 1) { var f = TB.frame("ui/i_heart"); if (f) ctx.drawImage(f.img, f.x, f.y, 4, f.h, x, y, 4, f.h); }
     }
+    // armor, over the last of the hearts that are left
+    if (R.armor > 0) { var a0 = Math.max(0, Math.min(n, Math.ceil(R.hp / 2)) - R.armor); for (i = 0; i < R.armor; i++) plate(ctx, 3 + (a0 + i) * 9, 3 - (R.armorT > 0 && ((R.tick >> 2) & 1) ? 1 : 0), 1); }
     // cave gear, under the hearts: what is carried, what is worn and how much of it is left
     var bossUp = isBoss(R.floor) && R.boss && !R.boss.dead; // the boss's name and bar hang where these would go
     var gy = bossUp ? (narrow ? 52 : 38) : narrow ? 28 : 16, gx = 3;
@@ -4678,6 +4753,13 @@
     TB.button(ctx, "Back", x + 20 + 2 * bw, cy, bw, back);
   }
 
+  // one star for Good, up to four for Golden, so nobody has to know which word is better
+  var STAR = ["..#..", "#####", ".###.", "##.##"];
+  function stars(ctx, x, y, n, col) {
+    ctx.fillStyle = col;
+    for (var k = 0; k < n; k++) for (var j = 0; j < STAR.length; j++) for (var i = 0; i < 5; i++) if (STAR[j].charAt(i) === "#") ctx.fillRect(x + k * 7 + i, y + 2 + j, 1, 1);
+  }
+
   // how tall a level-up card is: side by side (horiz) the picture is above the words, stacked it is beside them
   function cardH(c, horiz) {
     var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.rl ? c.rl.length * 10 : 0) + (c.sub ? 10 : 0) + (c.gl ? c.gl.length * 10 : 0) + c.dn * 10 + 7;
@@ -4688,8 +4770,8 @@
     ctx.fillStyle = "rgba(28,20,32," + (0.6 * (out ? 1 - ok2 : Math.min(1, R.cardT / 0.15))).toFixed(2) + ")";
     ctx.fillRect(0, 0, view.w, view.h);
     var cw = Math.floor((view.w - 12 - (n - 1) * 4) / n), horiz = cw >= 86 && view.h < 300;
-    if (horiz) cw = Math.min(cw, 108); else cw = Math.min(view.w - 10, 214);
-    var tw = horiz ? cw - 13 : cw - 46, hs = R.cardHs || (R.cardHs = []), maxH = 0, c, hh;
+    if (horiz) cw = Math.min(cw, 112); else cw = Math.min(view.w - 10, 214);
+    var tw = horiz ? cw - 16 : cw - 46, hs = R.cardHs || (R.cardHs = []), maxH = 0, c, hh;
     // The text is laid out once for this size of screen (c.dn: how many lines of the description are shown).
     // Three long descriptions, one above the other, are taller than a small phone: then the tallest cards lose
     // their last lines and end in an ellipsis, until all three fit. Every move is told in full under "The pack's
@@ -4697,7 +4779,7 @@
     var fitKey = (tw * 4096 + view.h) * (horiz ? -1 : 1);
     if (cards.fit !== fitKey) {
       cards.fit = fitKey;
-      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.rl = c.rar ? TB.wrap(RARITY[c.rar].name + (c.extra ? ": " + c.extra : ""), tw) : null; c.dn = c.dl.length; c.dcut = null;
+      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.rl = c.rar ? [RARITY[c.rar].name] : null; c.dn = c.dl.length; c.dcut = null;
         c.gl = []; for (j = 0; j < c.gain.length; j++) c.gl = c.gl.concat(TB.wrap(c.gain[j], tw)); }
       for (var room = view.h - 28, tries = 0; tries < 40; tries++) {
         var all = 0, tall = -1, tallH = 0;
@@ -4731,7 +4813,7 @@
       if (cd.rar >= 4 && !out) rays(ctx, mx2, my2, Math.min(cw, ch2) * 0.4, Math.max(cw, ch2) * 0.5 + 22, 16, R.cardT * 0.5, q.col);
       TB.box(ctx, sel ? "ui/panel_light" : "ui/panel", x, y, cw, ch2);
       if (cd.rar) {
-        // its colour: a wash, a border two pixels thick, and from Wonderful up a gleam that goes across
+        // its colour: a wash, a border two pixels thick, and from Super up a gleam that goes across
         ctx.globalAlpha = 0.13; ctx.fillStyle = q.col; ctx.fillRect(x + 3, y + 3, cw - 6, ch2 - 6); ctx.globalAlpha = 1;
         frame1(ctx, x + 1, y + 1, cw - 2, ch2 - 2, q.col); frame1(ctx, x + 2, y + 2, cw - 4, ch2 - 4, q.col);
         if (cd.rar >= 3) {
@@ -4756,10 +4838,10 @@
         else { O.img = cd.dog.img; TB.spr(ctx, dkey, ix, iy, O); }
         plain();
       }
-      else { var fr = TB.frame(cd.icon); plain(); if (fr) TB.spr(ctx, cd.icon, ix, iy - 4 - Math.floor((16 - fr.h) / 2), O); }
-      var tx = horiz ? x + 6 : x + 38, ty = horiz ? y + 32 : y + 5;
+      else { var fr = TB.frame(cd.icon); plain(); if (cd.armor) plate(ctx, ix - 7, iy - 20, 2); else if (fr) TB.spr(ctx, cd.icon, ix, iy - 4 - Math.floor((16 - fr.h) / 2), O); }
+      var tx = horiz ? x + 8 : x + 38, ty = horiz ? y + 32 : y + 5;
       for (j = 0; j < cd.tl.length; j++) { TB.text(ctx, cd.tl[j], tx, ty, { font: "b" }); ty += 12; }
-      if (cd.rl) for (j = 0; j < cd.rl.length; j++) { TB.text(ctx, cd.rl[j], tx, ty, { color: q.dark }); ty += 10; }
+      if (cd.rl) for (j = 0; j < cd.rl.length; j++) { TB.text(ctx, cd.rl[j], tx, ty, { color: q.dark }); stars(ctx, tx + TB.measure(cd.rl[j]) + 4, ty + 1, cd.rar, q.dark); ty += 10; }
       if (cd.sub) { TB.text(ctx, cd.sub, tx, ty, { color: TB.COL.goldDark }); ty += 10; }
       for (j = 0; j < cd.gl.length; j++) { TB.text(ctx, cd.gl[j], tx, ty, { color: "#2f6b33" }); ty += 10; }
       for (j = 0; j < cd.dn; j++) { TB.text(ctx, cd.dcut && j === cd.dn - 1 ? cd.dcut : cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }

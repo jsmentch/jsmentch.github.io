@@ -38,10 +38,18 @@
       Array.isArray(r.g) && r.g.length === 4 && within(r.g[0], gs) && within(r.g[1], 4) && within(r.g[2], gs) && within(r.g[3], 4) &&
       Array.isArray(r.u) && r.u.length <= 16 && r.u.every(function (v) { return within(v, 10); });
   };
-  net.board = function (r) {   // -> { floors, pong, book }, only the rows that make sense
+  // causes anybody can give biscuits to: only their number goes out (new ones go on the end, and LIMITS.causes with them)
+  net.CAUSES = ["Prayers for François", "Tibbies who need a home", "Dogs we miss"];
+  net.CAUSE_ICONS = ["items/heart", "items/paw", "items/flower"];
+  // the causes stand on the board among the players, by what they have been given
+  function given(list, sums) {
+    (Array.isArray(sums) ? sums : []).forEach(function (v, i) { if (net.CAUSES[i] && within(v, 1e9 + 1) && v > 0) list.push({ cause: i, v: v }); });
+    return list.sort(function (a, b) { return b.v - a.v; });
+  }
+  net.board = function (r) {   // -> { floors, pong, given, book }, only the rows that make sense
     function rows(a, k, max) { return (Array.isArray(a) ? a : []).filter(function (e) { return net.good(e) && within(e[k], max); }); }
     (Array.isArray(r.floors) ? r.floors : []).forEach(function (e) { if (e && e.r !== undefined && !net.goodRun(e.r)) delete e.r; });
-    return { floors: rows(r.floors, "v", 1e6), pong: rows(r.pong, "v", 1e6), book: rows(r.book, "w", net.NOTES.length) };
+    return { floors: rows(r.floors, "v", 1e6), pong: rows(r.pong, "v", 1e6), given: given(rows(r.given, "v", 1e6), r.causes), book: rows(r.book, "w", net.NOTES.length) };
   };
   function later(until) { var t = Date.now(); net.restUntil = Math.min(+until > t ? +until : t + 3600000, t + 26 * 3600000); }
 
@@ -61,19 +69,19 @@
   // the name others see: the tibbie's own, from the save, unless another was typed for the boards
   net.myName = function () { var own = load().on && typeof me.name === "string" ? TB.cleanName(me.name) : ""; return own || TB.cleanName(TB.state && TB.state.name) || "Pup"; };
   net.setName = function (v) { if (!load().on) return; me.name = TB.cleanName(v) || undefined; store(); };
-  // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong once
-  // (the wins then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
-  net.want = null; net.noPong = false;
-  function mine() { var st = TB.state; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, (st && st.stats && st.stats.pingpongWins) || 0)]; }
+  // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong and
+  // biscuits given once (they then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
+  net.want = null; net.noPong = false; net.noGiven = false;
+  function mine() { var st = TB.state; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, (st && st.stats && st.stats.pingpongWins) || 0), Math.min(999999, (st && st.given) || 0)]; }
   net.due = function (kind) {
     var st = TB.state, v = mine();
     if (!net.available() || !st || (st.flags && st.flags.testOpen && net.URL)) return false;
     load();
-    return kind === "floor" ? v[0] > (me.okF || 0) : kind === "pong" ? v[1] > 0 && !me.okP && !net.noPong : false;
+    return kind === "floor" ? v[0] > (me.okF || 0) : kind === "pong" ? v[1] > 0 && !me.okP && !net.noPong : kind === "given" ? v[2] > 0 && !me.okG && !net.noGiven : false;
   };
   net.approve = function (kind, name) {
     net.join(); net.setName(name);
-    if (kind === "floor") me.okF = mine()[0]; else me.okP = true;
+    if (kind === "floor") me.okF = mine()[0]; else if (kind === "given") me.okG = true; else me.okP = true;
     store();
   };
   net.join = function () {
@@ -81,7 +89,7 @@
     if (load().on) return;
     (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
     for (var i = 0; i < 16; i++) k += (a[i] < 16 ? "0" : "") + a[i].toString(16);
-    me = { on: true, key: k, sent: [0, 0] };
+    me = { on: true, key: k, sent: [0, 0, 0] };
     store();
   };
   net.leave = function (cb) {
@@ -128,19 +136,37 @@
   };
   net.trouble = function (why) { return why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
 
-  // best floor and ping-pong wins, as far as their owner has agreed (net.approve), sent when they have gone up
+  // best floor, ping-pong wins and biscuits given, as far as their owner has agreed (net.approve), sent when they have gone up
   net.score = function (cb) {
     var st = TB.state;
     if (!net.on() || !st || (st.flags && st.flags.testOpen && net.URL)) { if (cb) cb(null); return; }
-    var f = Math.min(mine()[0], me.okF || 0), p = me.okP ? mine()[1] : 0, was = me.sent || [0, 0];
+    var f = Math.min(mine()[0], me.okF || 0), p = me.okP ? mine()[1] : 0, g = me.okG ? mine()[2] : 0, was = me.sent || [0, 0, 0], wasG = was[2] || 0;
     // the team and loadout of the deepest trip go with its floor (delve.js keeps them in the save)
     var br = st.delve && st.delve.bestRun, run = br && br.f === f && net.goodRun(br) ? { t: br.t, g: br.g, u: br.u } : undefined;
     if (run && br.a) run.a = br.a;
-    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), net.myName(), TB.look.of(st), run || 0]);
-    if (me.sum === sum || (!f && !p)) { if (cb) cb(null); return; }
-    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, run: run }, function (r) {
-      if (r.ok) { me.sent = [Math.max(f, was[0]), Math.max(p, was[1])]; me.sum = sum; store(); }
+    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.of(st), run || 0]);
+    if (me.sum === sum || (!f && !p && !g)) { if (cb) cb(null); return; }
+    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, given: g, run: run }, function (r) {
+      if (r.ok) { me.sent = [Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG)]; if (!g || (r.rank && r.rank.given)) me.sum = sum; store(); }   // (an older server says nothing of what was given: ask it again later)
       if (cb) cb(r);
+    });
+  };
+
+  // Biscuits for somebody else. A player: cb(answer), and the biscuits are only spent on an ok.
+  net.give = function (to, n, cb) { net.call("/give", { key: me.key, name: net.myName(), look: TB.look.of(TB.state), to: to, n: n }, cb); };
+  // A cause: kept in the save (owed) until the others can be told, which is once this player has joined them.
+  var telling = false;
+  net.tell = function (cb) {
+    var st = TB.state, o = st && st.owed, i, n;
+    function done() { if (cb) cb(); }
+    if (telling || !net.on() || !o || (st.flags && st.flags.testOpen && net.URL)) { done(); return; }
+    for (i = 0; i < net.CAUSES.length && !(o[i] > 0); i++);
+    if (i >= net.CAUSES.length) { done(); return; }
+    n = Math.min(10000, o[i]); telling = true;
+    net.give(i, n, function (r) {
+      telling = false;
+      if (!r.ok) { done(); return; }
+      o[i] -= n; TB.store.write(); net.tell(cb);
     });
   };
 

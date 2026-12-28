@@ -366,6 +366,7 @@
   play.newDay = function () {
     var st = TB.state;
     play.digSpots = world.digSpotsFor(st.day).filter(function (s) { return !st.dug[s.id]; });
+    if (world.offering) world.offering.key = game.offeringKey();
     world.forage.forEach(function (o) { o.key = game.forageReady(o.act) ? o.act.fullKey : (o.act.emptyKey || null); o.hidden = !o.key; });
   };
 
@@ -1757,6 +1758,11 @@
       case "towel": pl.setState("sploot"); pl.sat = true; TB.toast("A striped towel in the sun. Perfect for a sploot.", null, 3); break;
       case "yak": TB.say(["The yak looks at you for a long time. It has met tibbies before."]); break;
       case "temple": TB.say(["The great hall. Butter lamps flicker inside. It smells of juniper and old wood."]); break;
+      case "offering":
+        if (st.flags.offerTold) { game.offering(); break; }
+        st.flags.offerTold = 1;
+        TB.say(["A brass bowl for offerings. You can leave biscuits here, for somebody or something you care about.", "They are gone once they are given. The bowl remembers how many."], { onDone: game.offering });
+        break;
       case "farmeadow":
         if (!(TB.net && TB.net.available())) { TB.say(["A lane into the trees, under a string of flags. It is quiet up there today."]); break; }
         TB.confirm("Go through to the Far Meadow?", "Go through", "Not now", function (yes) { if (yes) TB.board.door(); });
@@ -1978,7 +1984,7 @@
     var act = world.actNear(pl.x, pl.y - 3, 24); // a thing on a solid tile is 22.6 away from the diagonal tile
     if (act) {
       if (act.type === "forage" && !game.forageReady(act)) return null;
-      var labels = { sign: "Read", wheel: "Spin", plot: "Tend", forage: "Pick up", cave: "Enter", pingpong: "Ping pong", radio: "Listen", bed: "Rest", table: "Dine", well: "Drink", notice: "Read", towel: "Sploot", yak: "Greet", temple: "Look", farmeadow: "Go through", stupa: "Look", campfire: "Warm up", snowtibbie: "Look", decor: "Pick up" };
+      var labels = { sign: "Read", wheel: "Spin", plot: "Tend", forage: "Pick up", cave: "Enter", pingpong: "Ping pong", radio: "Listen", bed: "Rest", table: "Dine", well: "Drink", notice: "Read", towel: "Sploot", yak: "Greet", temple: "Look", offering: "Give", farmeadow: "Go through", stupa: "Look", campfire: "Warm up", snowtibbie: "Look", decor: "Pick up" };
       var lab = labels[act.type] || "Look";
       if (act.type === "plot") { var ps = game.plotState(act.plot.i); lab = !ps ? "Plant" : ps.ready ? "Harvest" : ps.wet ? "Check" : "Water"; }
       return { kind: "act", ref: act, x: act.tx * T + 8, y: act.ty * T - 6, label: lab };

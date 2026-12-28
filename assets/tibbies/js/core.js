@@ -441,6 +441,7 @@
       markings: { mask: true, socks: false, bib: true },
       x: 0, y: 0, dir: "down",
       biscuits: 0,
+      given: 0, gave: 0, owed: [],       // left in the offering bowl: in your own name, altogether, and for causes not yet told to the others
       inv: {},
       pack: {},          // id -> {hearts, joined}
       met: {},           // id -> timestamp of first meeting

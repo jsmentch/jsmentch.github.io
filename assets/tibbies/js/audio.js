@@ -802,6 +802,37 @@
       for (i = 0; i < 3; i++) blip(E, "sine", t + 0.05 + i * 0.06, ns[i] * p, 0.35, 0.09 * v, { a: 0.004, hold: 0.05 });
       blip(E, "triangle", t + 0.23, NOTE.C6 * 2 * p, 0.5, 0.05 * v, { a: 0.006, hold: 0.1, vib: 0.004 });
     } },
+    // a plate of armor takes a bump: a small bright clank
+    clank: { gap: 0.1, jit: 0.02, len: 0.35, fn: function (t, p, v) {
+      blip(D, "square", t, 1480 * p, 0.05, 0.06 * v, { to: 1180 * p });
+      blip(E, "triangle", t, 2210 * p, 0.22, 0.09 * v, { a: 0.002 });
+      hiss(D, t, 0.03, 0.12 * v, { f: 3200, q: 1.4, a: 0.002 });
+    } },
+    // taking a card, by its colour. Good: a soft pop with a note on it
+    card1: { gap: 0.1, jit: 0.01, len: 0.3, snap: "key", fn: function (t, p, v) {
+      blip(D, "sine", t, 300 * p, 0.09, 0.2 * v, { to: 620 * p, slide: 0.05 });
+      blip(D, "triangle", t + 0.05, NOTE.G5 * p, 0.16, 0.12 * v, { a: 0.006 });
+    } },
+    // Great: two notes of a chime, left to ring
+    card2: { gap: 0.1, jit: 0, len: 0.8, snap: "key", fn: function (t, p, v) {
+      blip(E, "sine", t, NOTE.C6 * p, 0.5, 0.13 * v, { a: 0.004, hold: 0.04 });
+      blip(E, "sine", t + 0.1, NOTE.G5 * 2 * p, 0.6, 0.12 * v, { a: 0.004, hold: 0.06 });
+      blip(E, "triangle", t + 0.1, NOTE.C5 * p, 0.4, 0.08 * v, { a: 0.01 });
+    } },
+    // Super: a run of little bells, quick, going up
+    card3: { gap: 0.1, jit: 0, len: 1.1, snap: "key", fn: function (t, p, v) {
+      var ns = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6, NOTE.G5 * 2, NOTE.C6 * 2], i;
+      for (i = 0; i < ns.length; i++) blip(E, "sine", t + i * 0.045, ns[i] * p, 0.3 + i * 0.05, 0.09 * v, { a: 0.003, hold: 0.03 });
+      blip(E, "triangle", t + 0.3, NOTE.C6 * p, 0.6, 0.06 * v, { a: 0.01, hold: 0.15, vib: 0.004 });
+    } },
+    // Golden: a small fanfare. Ta, ta, ta, taa, and bells over the top of it
+    card4: { gap: 0.1, jit: 0, len: 1.8, snap: "key", fn: function (t, p, v) {
+      var i, last = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6];
+      for (i = 0; i < 3; i++) { blip(E, "pulse", t + i * 0.1, NOTE.G5 * p, 0.08, 0.09 * v); blip(E, "triangle", t + i * 0.1, NOTE.C5 * p, 0.08, 0.1 * v); }
+      for (i = 0; i < 4; i++) blip(E, i & 1 ? "triangle" : "pulse", t + 0.32, last[i] * p, 0.9, 0.06 * v, { a: 0.01, hold: 0.4, vib: 0.004 });
+      blip(E, "triangle", t + 0.32, NOTE.C5 / 2 * p, 1, 0.12 * v, { a: 0.01, hold: 0.4 });
+      for (i = 0; i < 3; i++) blip(E, "sine", t + 0.5 + i * 0.07, [NOTE.E6, NOTE.G5 * 2, NOTE.C6 * 2][i] * p, 0.4, 0.06 * v, { a: 0.003, hold: 0.04 });
+    } },
     // a move is mastered: a low note underneath, a climb, and a chord that stays
     master: { gap: 0.4, jit: 0, len: 2, snap: "key", fn: function (t, p, v) {
       var ns = [NOTE.C5, NOTE.G5, NOTE.C6, NOTE.E6], i;

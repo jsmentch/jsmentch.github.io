@@ -100,9 +100,10 @@ export async function start() {
 async function pretend(ask, connect) {
   const R = (n) => Math.floor(Math.random() * n), key = (i) => ("" + i).padStart(32, "a");
   const look = (i) => (i % 5 === 4 ? [1 + (i % (LIMITS.animals - 1)), 0, 0, 0, 0] : [0, (i * 3) % LIMITS.coats, (i * 5) % 16, (i * 2) % LIMITS.necks, i % LIMITS.hats]);
+  for (let c = 0; c < LIMITS.causes; c++) await ask("/give", { key: key(20), name: [1, 1], look: look(1), to: c, n: 900 - 250 * c }, "c" + c);
   for (let i = 0; i < 14; i++) {
     const who = { key: key(i), name: [(i * 7 + 3) % LIMITS.names, (i * 5) % LIMITS.titles], look: look(i) };
-    await ask("/score", { ...who, floor: 4 + ((i * 11) % 33), pong: (i * 5) % 19 }, "p" + i);
+    await ask("/score", { ...who, floor: 4 + ((i * 11) % 33), pong: (i * 5) % 19, given: (i * 370) % 2900 }, "p" + i);
     await ask("/book", { ...who, note: (i * 3) % LIMITS.notes }, "p" + i);
     if (i < 9) {
       const c = await connect("p" + i, () => {});

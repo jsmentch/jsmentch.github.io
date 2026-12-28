@@ -7,10 +7,10 @@
  *
  * It closes itself for the rest of the day (UTC) when it has done a day's work (BUDGET, well inside Cloudflare's
  * free limits). Everything is in one Durable Object, the Hall, which sleeps when nobody is about and forgets
- * whatever is not in storage: so its storage is four values (day, scores, book, visits), four rows to wake up. */
+ * whatever is not in storage: so its storage is five values (day, scores, book, visits, causes), five rows to wake up. */
 
 // How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000, who: 64, gear: 16 };
+const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
 const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
@@ -101,11 +101,11 @@ export default {
       let b = null;
       try { b = JSON.parse(body); } catch (e) {}
       if (!b || typeof b.secret !== "string" || (await hash("a:" + b.secret, 32)) !== (await hash("a:" + env.ADMIN, 32))) { if (body) wrong++; return answer({ ok: false }, 404); }
-      const res = await env.HALL.get(env.HALL.idFromName("hall-1")).fetch(new Request(request.url, { method: "POST", headers: { "X-Admin": "1" }, body: JSON.stringify({ do: b.do, id: b.id, name: b.name }) }));
+      const res = await env.HALL.get(env.HALL.idFromName("hall-1")).fetch(new Request(request.url, { method: "POST", headers: { "X-Admin": "1" }, body: JSON.stringify({ do: b.do, id: b.id, name: b.name, cause: b.cause, n: b.n }) }));
       shown = null;
       return answer(await res.json(), res.status);
     }
-    if (!["GET /board", "POST /score", "POST /book", "POST /forget", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
+    if (!["GET /board", "POST /score", "POST /book", "POST /give", "POST /forget", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
     // a browser always says where it comes from when it opens a socket or posts
     if (want !== "GET /board" && !origin) return answer({ ok: false }, 403);
     if (socket && (request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return answer({ ok: false }, 426, origin);
@@ -157,6 +157,8 @@ export class Hall {
     }
     ctx.blockConcurrencyWhile(async () => {
       for (const k of ["scores", "book", "visits"]) this[k] = new Map((await ctx.storage.get(k)) || []);
+      const c = await ctx.storage.get("causes");   // biscuits given to each of the game's causes, by everybody together
+      this.causes = Array.from({ length: LIMITS.causes }, (_, i) => (Array.isArray(c) && c[i]) || 0);
       this.barred = new Set((await ctx.storage.get("barred")) || []);   // players the owner has shown out for good
       this.day = (await ctx.storage.get("day")) || null;
     });
@@ -223,15 +225,35 @@ export class Hall {
     if (!okName(b.name) || !okLook(b.look)) return answer({ ok: false }, 400);
     if (path === "/score") {
       if (!whole(b.floor, LIMITS.floor + 1) || !whole(b.pong, LIMITS.pong + 1)) return answer({ ok: false }, 400);
+      const given = b.given === undefined ? 0 : b.given;   // (a game from before the offering bowl says nothing of it)
+      if (!whole(given, LIMITS.given + 1)) return answer({ ok: false }, 400);
       if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
-      const had = this.scores.get(id), was = had || { f: 0, p: 0, ft: now, pt: now };
+      const had = this.scores.get(id), was = had || { f: 0, p: 0, ft: now, pt: now }, wasG = was.g || 0;
       if (b.run !== undefined && !okRun(b.run)) return answer({ ok: false }, 400);
-      const v = { n: b.name, l: b.look, f: Math.max(was.f, b.floor), p: Math.max(was.p, b.pong), ft: b.floor > was.f ? now : was.ft, pt: b.pong > was.p ? now : was.pt };
+      const v = { n: b.name, l: b.look, ...(was.x ? { x: was.x } : {}), f: Math.max(was.f, b.floor), p: Math.max(was.p, b.pong), ft: b.floor > was.f ? now : was.ft, pt: b.pong > was.p ? now : was.pt };
+      if (given > wasG) { v.g = given; v.gt = now; } else { if (wasG) v.g = wasG; if (was.gt) v.gt = was.gt; }
       // the trip that made the floor stays with it: a new one only with a floor at least as deep
       const r = b.run && b.floor >= was.f ? okRun(b.run) : b.floor > was.f ? null : was.r;
       if (r) v.r = r;
       if (JSON.stringify(v) !== JSON.stringify(had)) { this.scores.set(id, v); this.trimScores(); await this.keep("scores"); }
-      return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id) }, board: this.board() });
+      return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id), given: this.rank("g", id) }, board: this.board() });
+    }
+    // Biscuits for somebody else: a cause (by number), or a player on the boards (by the first letters of their id).
+    // They are added up here, for nobody else could; what a player gives in their own name comes with /score.
+    if (path === "/give") {
+      if (!whole(b.n, LIMITS.gift + 1) || b.n < 1) return answer({ ok: false }, 400);
+      if (whole(b.to, LIMITS.causes)) {
+        this.causes[b.to] = Math.min(1e9, this.causes[b.to] + b.n);
+        this.today().rows++; this.later(); await this.ctx.storage.put("causes", this.causes);
+        return answer({ ok: true, board: this.board() });
+      }
+      if (typeof b.to !== "string" || !/^[0-9a-f]{8}$/.test(b.to) || id.startsWith(b.to)) return answer({ ok: false }, 400);
+      const to = [...this.scores.keys()].find((i) => i.startsWith(b.to));
+      if (!to) return answer({ ok: false, gone: true });
+      const v = this.scores.get(to);
+      v.x = Math.min(LIMITS.given, (v.x || 0) + b.n); v.gt = now;
+      await this.keep("scores");
+      return answer({ ok: true, board: this.board() });
     }
     if (!whole(b.note, LIMITS.notes)) return answer({ ok: false }, 400);
     if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
@@ -242,19 +264,21 @@ export class Hall {
     return answer({ ok: true, board: this.board() });
   }
 
-  best(k) { return [...this.scores].filter((e) => e[1][k] > 0).sort((a, b) => b[1][k] - a[1][k] || a[1][k + "t"] - b[1][k + "t"]); }
+  // f: floor, p: ping-pong wins, g: biscuits (g: given in their own name, x: given to them by others)
+  worth(v, k) { return k === "g" ? Math.min(LIMITS.given, (v.g || 0) + (v.x || 0)) : v[k]; }
+  best(k) { return [...this.scores].filter((e) => this.worth(e[1], k) > 0).sort((a, b) => this.worth(b[1], k) - this.worth(a[1], k) || a[1][k + "t"] - b[1][k + "t"]); }
   rank(k, id) { return this.best(k).findIndex((e) => e[0] === id) + 1; }
   // nobody's id goes out whole: the first eight letters are enough for the game to mark your own row
   board() {
-    const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: e[1][k], ...(k === "f" && e[1].r ? { r: e[1].r } : {}) }));
+    const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: this.worth(e[1], k), ...(k === "f" && e[1].r ? { r: e[1].r } : {}) }));
     const book = [...this.book].sort((a, b) => b[1].t - a[1].t).slice(0, 60).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, w: e[1].w }));
-    return { ok: true, floors: top("f"), pong: top("p"), book: book, here: this.people().length };
+    return { ok: true, floors: top("f"), pong: top("p"), given: top("g"), causes: this.causes, book: book, here: this.people().length };
   }
   trimScores() {
     if (this.scores.size <= KEEP.scores) return;
-    // whoever is furthest from the top of both lists goes
+    // whoever is furthest from the top of every list goes
     const place = new Map([...this.scores.keys()].map((id) => [id, 1e9]));
-    for (const k of ["f", "p"]) this.best(k).forEach((e, i) => place.set(e[0], Math.min(place.get(e[0]), i)));
+    for (const k of ["f", "p", "g"]) this.best(k).forEach((e, i) => place.set(e[0], Math.min(place.get(e[0]), i)));
     let last = null;
     for (const e of place) if (!last || e[1] > last[1]) last = e;
     this.scores.delete(last[0]);
@@ -267,12 +291,17 @@ export class Hall {
     }
   }
   // The owner's tools, by the first eight letters of a player's id (the board shows them):
-  // list (everything, with ids), remove (their rows; they may post again), rename, bar (remove, and never again), unbar.
+  // list (everything, with ids), cause (set a cause's total), remove (their rows; they may post again), rename, bar (remove, and never again), unbar.
   async admin(b) {
-    const row = (e) => ({ id: e[0].slice(0, 8), name: e[1].n, floor: e[1].f, pong: e[1].p, note: e[1].w });
+    const row = (e) => ({ id: e[0].slice(0, 8), name: e[1].n, floor: e[1].f, pong: e[1].p, given: e[1].g || e[1].x ? this.worth(e[1], "g") : undefined, note: e[1].w });
     if (b.do === "list") {
       return answer({ ok: true, scores: [...this.scores].map(row), book: [...this.book].map(row), meadow: this.people().map((e) => ({ id: e[1].id.slice(0, 8), name: e[1].n })),
-        naps: [...this.visits].map(row), barred: [...this.barred].map((i) => i.slice(0, 8)) });
+        naps: [...this.visits].map(row), barred: [...this.barred].map((i) => i.slice(0, 8)), causes: this.causes });
+    }
+    if (b.do === "cause") {   // put a cause's total right
+      if (!whole(b.cause, LIMITS.causes) || !whole(b.n, 1e9)) return answer({ ok: false, why: "cause" }, 400);
+      this.causes[b.cause] = b.n; await this.ctx.storage.put("causes", this.causes);
+      return answer({ ok: true, changed: 1 });
     }
     if (typeof b.id !== "string" || !/^[0-9a-f]{8}$/.test(b.id)) return answer({ ok: false, why: "id" }, 400);
     const ids = new Set();

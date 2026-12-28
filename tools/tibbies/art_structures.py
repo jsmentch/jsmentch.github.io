@@ -2225,6 +2225,32 @@ sh.add_img("food_bowl", make_bowl("food"))
 sh.add_img("water_bowl", make_bowl("water"))
 
 
+def make_offering(n):
+    """The brass bowl by the great hall's door, on its stand. n: 0 empty, 1 some biscuits, 2 heaped."""
+    im = blank(16, 22)
+    # the stand: a low table with a red cloth over it
+    R(im, 3, 17, 4, 20, "wd2"); R(im, 11, 17, 12, 20, "wd1")
+    R(im, 2, 14, 13, 16, "r2"); Hl(im, 2, 13, 14, "r3"); Hl(im, 2, 13, 16, "r1")
+    for x in (3, 6, 9, 12):
+        P(im, x, 16, "y2")
+    # the bowl
+    for y, (x0, x1) in {9: (2, 13), 10: (2, 13), 11: (3, 12), 12: (4, 11), 13: (5, 10)}.items():
+        Hl(im, x0, x1, y, "y2"); P(im, x0, y, "y3"); P(im, x0 + 1, y, "y3"); P(im, x1, y, "y1"); P(im, x1 - 1, y, "y1")
+    ell(im, 7.5, 8.2, 6.0, 1.8, "y3")
+    ell(im, 7.5, 8.2, 4.8, 1.0, "wd1")
+    if n == 2:
+        Hl(im, 3, 12, 8, "wd3"); Hl(im, 4, 11, 9, "wd2")
+    if n:
+        heap = [(4, 7), (7, 7), (9, 6)] if n == 1 else [(3, 6), (6, 6), (9, 6), (4, 3), (8, 3), (6, 1)]
+        for x, y in heap:      # round biscuits, lit from the upper left
+            R(im, x, y, x + 3, y + 2, "d3"); P(im, x + 3, y + 2, "wd2"); P(im, x + 3, y + 1, "wd3"); P(im, x + 2, y + 2, "wd3"); P(im, x + 1, y + 1, "wd2")
+    return ol(im)
+
+
+for _n in (0, 1, 2):
+    sh.add_img("offering_%d" % _n, make_offering(_n))
+
+
 def make_towel():
     im = blank(32, 16)
     bands = ["cream", "w2", "w2", "cream", "o2", "o2", "cream", "w2", "w2", "cream", "y3", "y3"]
@@ -2805,7 +2831,7 @@ REQUIRED = {
     "fence_h_r": (16, 16), "fence_v": (16, 20), "fence_v_n": (16, 20), "fence_post": (16, 16), "bridge_h": (16, 16), "bridge_v": (16, 16), "crate": (16, 16), "barrel": (16, 16),
     "basket_beans": (16, 16), "scarecrow": (16, 32), "noticeboard": (32, 32), "mailbox": (16, 24),
     "dog_bed": (32, 24), "cushion_red": (16, 12), "cushion_blue": (16, 12), "cushion_gold": (16, 12),
-    "food_bowl": (16, 12), "water_bowl": (16, 12), "towel_striped": (32, 16), "rug": (32, 24), "radio": (16, 16),
+    "food_bowl": (16, 12), "offering_0": (16, 22), "offering_1": (16, 22), "offering_2": (16, 22), "water_bowl": (16, 12), "towel_striped": (32, 16), "rug": (32, 24), "radio": (16, 16),
     "campfire_0": (16, 24), "campfire_1": (16, 24), "campfire_2": (16, 24), "tent": (32, 32),
     "snow_tibbie": (16, 24), "flowerpot_0": (16, 16), "flowerpot_1": (16, 16), "cave_entrance": (48, 48),
 }

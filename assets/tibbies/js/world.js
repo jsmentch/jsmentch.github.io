@@ -229,6 +229,8 @@
     obj("structures/flags_0", 54, 14, { layer: 2, oy: -20, solid: false, frames: ["structures/flags_0", "structures/flags_1"], fps: 3, phase: 1 });
     obj("structures/brazier_0", 44, 13, { frames: ["structures/brazier_0", "structures/brazier_1"], fps: 6, light: { r: 36, color: "#ffb060", h: 14 } });
     obj("structures/brazier_0", 52, 13, { frames: ["structures/brazier_0", "structures/brazier_1"], fps: 6, light: { r: 36, color: "#ffb060", h: 14 } });
+    // the offering bowl by the hall door: biscuits given here go on the boards (game.offering)
+    world.offering = obj("structures/offering_0", 50, 13, { act: { type: "offering", ty: 14 }, id: "offering" });
     obj("structures/dog_bed", 37, 19, { solid: false, layer: 0, oy: 12, act: { type: "bed" }, id: "bed" });
     obj("structures/radio", 60, 19, { act: { type: "radio" } });
     obj("structures/signpost", 50, 20, { act: { type: "sign", id: "courtyard" } });
@@ -369,6 +371,13 @@
     // ---- forage nodes and dig candidates
     placeForage();
     collectDigCandidates();
+
+    // The rects above stop short of the edge in two places, and a tile in no rect counts as the village. The lane
+    // to the Far Meadow runs through one of them. (Put right only now: the scatter goes by zone, and nothing in the
+    // valley should move for it.)
+    [["courtyard", 22, 0, 74, 1], ["meadow", 0, 26, 2, 62]].forEach(function (g) {
+      for (var gy = g[2]; gy <= g[4]; gy++) for (var gx = g[1]; gx <= g[3]; gx++) world.zone[idx(gx, gy)] = world.zoneById[g[0]].index;
+    });
 
     // last of all, and with no numbers from the generators above: props uncovered, signs dressed for their
     // ground, flag strings tied to something, windows that light up, and where the small wild things live
@@ -932,7 +941,7 @@
     "nature/boulder": [["e", 3, -5, 32, 9]], "nature/log": [["e", 3, -4, 32, 7]], "nature/yak_0": [["e", 4, -4, 40, 8]],
     "nature/mushroom": [["e", 1, -1, 9, 3]], "nature/pinecone_ground": [["e", 1, -1, 9, 3]],
     "items/stick": [["e", 0, -2, 13, 3]], "items/apple": [["e", 1, -1, 13, 3]], "items/river_stone": [["e", 1, -4, 10, 3]],
-    "structures/lantern_off": LOW, "structures/brazier_0": LOW, "structures/barrel": LOW, "structures/snow_tibbie": [["e", 2, -3, 18, 6]],
+    "structures/lantern_off": LOW, "structures/brazier_0": LOW, "structures/offering_0": LOW, "structures/barrel": LOW, "structures/snow_tibbie": [["e", 2, -3, 18, 6]],
     "structures/campfire_0": [["e", 0, -2, 16, 4]], "structures/radio": [["e", 2, -2, 18, 4]],
     "structures/dog_bed": [["e", 2, -7, 29, 10]], "structures/cushion_red": [["e", 1, -3, 15, 5]],
     "structures/cushion_blue": [["e", 1, -3, 15, 5]], "structures/cushion_gold": [["e", 1, -3, 15, 5]],

@@ -6,6 +6,7 @@
     python3 tools/tibbies/board_admin.py rename <id> <name>   put another name on their rows
     python3 tools/tibbies/board_admin.py bar <id>             take their rows off, and never let them back
     python3 tools/tibbies/board_admin.py unbar <id>
+    python3 tools/tibbies/board_admin.py cause <number> <biscuits>   set the total of a cause (0, 1 or 2)
 
 <id> is the eight letters "list" shows beside a name. The secret is asked for each time and is never
 stored or shown; it is the value of the secret called ADMIN in the Worker's settings on Cloudflare.
@@ -17,7 +18,7 @@ URL = "https://little-lions.jsmentch.workers.dev/admin"
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("list", "remove", "rename", "bar", "unbar") or (argv[1] != "list" and len(argv) < 3) or (argv[1] == "rename" and len(argv) < 4):
+    if len(argv) < 2 or argv[1] not in ("list", "remove", "rename", "bar", "unbar", "cause") or (argv[1] != "list" and len(argv) < 3) or (argv[1] in ("rename", "cause") and len(argv) < 4):
         print(__doc__)
         return 2
     secret = os.environ.get("LIONS_ADMIN") or getpass.getpass("Admin secret: ")
@@ -25,7 +26,9 @@ def main(argv):
     secret = secret.replace("\x1b[200~", "").replace("\x1b[201~", "").strip()
     print("(read %d characters)" % len(secret))
     body = {"secret": secret, "do": argv[1]}
-    if len(argv) > 2:
+    if argv[1] == "cause":
+        body["cause"], body["n"] = int(argv[2]), int(argv[3])
+    elif len(argv) > 2:
         body["id"] = argv[2]
     if argv[1] == "rename":
         body["name"] = " ".join(argv[3:])
@@ -42,8 +45,9 @@ def main(argv):
     for title, key in (("Score board", "scores"), ("Guest book", "book"), ("In the meadow now", "meadow"), ("Napping in the meadow", "naps")):
         print("\n%s (%d)" % (title, len(out.get(key, []))))
         for e in out.get(key, []):
-            extra = "".join("  %s %s" % (k, e[k]) for k in ("floor", "pong", "note") if e.get(k) is not None)
+            extra = "".join("  %s %s" % (k, e[k]) for k in ("floor", "pong", "given", "note") if e.get(k) is not None)
             print("  %s  %s%s" % (e["id"], e["name"], extra))
+    print("\nBiscuits for causes: %s" % ", ".join("%d: %s" % e for e in enumerate(out.get("causes", []))))
     print("\nBarred: %s" % (", ".join(out.get("barred", [])) or "nobody"))
     return 0
 
