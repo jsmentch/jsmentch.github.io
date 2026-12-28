@@ -83,7 +83,7 @@
   // ---------------------------------------------------------------- the designer
   // start: { coat, markings }. done({ coat, markings }) or cancel()
   look.design = function (start, done, cancel) {
-    var mk = start.markings || {}, v = { coat: start.coat || "cream", neck: mk.collar || "", hat: mk.hat || "", face: look.FACES.indexOf(mk.face) >= 0 ? mk.face : "silky" };
+    var mk = start.markings || {}, v = { name: start.name, coat: start.coat || "cream", neck: mk.collar || "", hat: mk.hat || "", face: look.FACES.indexOf(mk.face) >= 0 ? mk.face : "silky" };
     look.MARKS.forEach(function (m) { v[m[0]] = !!mk[m[0]]; });
     function result() {
       var out = {};
@@ -91,7 +91,7 @@
       if (v.neck) out.collar = v.neck;
       if (v.hat) out.hat = v.hat;
       if (v.face !== "silky") out.face = v.face;
-      return { coat: v.coat, markings: out };
+      return { coat: v.coat, markings: out, name: v.name };
     }
     // Anybody may be fox red. The green collar on a fox red coat is François's, and his alone; any other is fine.
     function his(neck) { return v.coat === "fox" && neck === "green"; }
@@ -105,6 +105,8 @@
       { label: "Neck", text: function () { return NECK_NAMES[look.NECKS.indexOf(v.neck)]; }, go: function (d) { do { v.neck = turn(look.NECKS, v.neck, d); } while (his(v.neck)); } },
       { label: "Head", text: function () { return HAT_NAMES[hats.indexOf(v.hat)]; }, go: function (d) { v.hat = turn(hats, v.hat, d); } },
     ];
+    // (a new tibbie is named afterwards, on a card of its own)
+    if (start.name) rows.unshift({ label: "Name", ask: true, text: function () { return v.name; }, go: function () { TB.askName("What is your name, little lion?", v.name, function (n) { v.name = n; }, function () {}); } });
     rows.forEach(function (r) { if (r.yes) { r.text = function () { return v[r.yes] ? "Yes" : "No"; }; r.go = function () { v[r.yes] = !v[r.yes]; }; } });
     var POSES = [["idle", "down"], ["walk", "right"], ["sit", "down"], ["walk", "up"], ["happy", "down"], ["walk", "left"], ["sleep", "down"]];
     function surprise() {
@@ -124,7 +126,7 @@
         if (input.pressed("down")) { m.sel = (m.sel + 1) % n; TB.sfx("move"); }
         if (input.pressed("up")) { m.sel = (m.sel + n - 1) % n; TB.sfx("move"); }
         var d = (input.pressed("right") ? 1 : 0) - (input.pressed("left") ? 1 : 0);
-        if (d && rows[m.sel]) { rows[m.sel].go(d); TB.sfx("move"); }
+        if (d && rows[m.sel] && !rows[m.sel].ask) { rows[m.sel].go(d); TB.sfx("move"); }
         if (input.pressed("confirm")) { input.consume("confirm"); if (rows[m.sel]) { rows[m.sel].go(1); TB.sfx("move"); } else if (m.sel === rows.length) surprise(); else m.finish(); }
         else if (input.pressed("cancel") || input.pressed("menu")) { input.consume("cancel"); input.consume("menu"); m.cancel(); }
       },
@@ -145,8 +147,8 @@
           if (m.sel === i) TB.hilite(ctx, rx, yy, rw, rh - 1);
           TB.text(ctx, r.label, rx + 4, ty);
           var vx = rx + (wide ? 66 : 68), vw = rx + rw - vx;
-          TB.spr(ctx, "ui/i_arrow_l", vx, ty, { tl: true }); TB.spr(ctx, "ui/i_arrow_r", vx + vw - 10, ty, { tl: true });
-          TB.text(ctx, r.text(), vx + Math.round(vw / 2) - 1, ty, { align: "center", color: TB.COL.goldDark });
+          if (!r.ask) { TB.spr(ctx, "ui/i_arrow_l", vx, ty, { tl: true }); TB.spr(ctx, "ui/i_arrow_r", vx + vw - 10, ty, { tl: true }); }
+          TB.text(ctx, r.text(), vx + Math.round(vw / 2) - 1, ty, { align: "center", color: r.ask ? TB.COL.blue : TB.COL.goldDark });
           ui.hot(rx, yy, vx + Math.round(vw / 2) - rx, rh, function () { m.sel = i; r.go(-1); TB.sfx("move"); });
           ui.hot(vx + Math.round(vw / 2), yy, Math.round(vw / 2), rh, function () { m.sel = i; r.go(1); TB.sfx("move"); });
         });
@@ -162,11 +164,20 @@
   };
 
   // from the pause menu: the same, for the player who is already here
+  look.rename = function (name) {
+    var st = TB.state;
+    if (!name || name === st.name) return;
+    st.name = name;
+    if (TB.player) TB.player.name = name;
+    if (TB.net) { TB.net.setName(""); TB.net.score(); }   // (the boards go by the tibbie's name again)
+    TB.store.write();
+  };
   look.redesign = function () {
     var st = TB.state;
-    look.design({ coat: st.coat, markings: st.markings }, function (r) {
+    look.design({ coat: st.coat, markings: st.markings, name: st.name }, function (r) {
       st.coat = r.coat; st.markings = r.markings;
       if (TB.player) { TB.player.coat = r.coat; TB.player.markings = r.markings; TB.player.img = null; }
+      look.rename(r.name);
       TB.store.write();
     });
   };

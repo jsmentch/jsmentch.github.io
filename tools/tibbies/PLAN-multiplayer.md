@@ -36,6 +36,10 @@ What follows from 4: players never send text. The server accepts only numbers th
 lists: names, phrases, looks. This includes the player's name, which they type freely for their own
 save: **the typed name is never sent.** Do not add a free-text field anywhere online. There is no open chat.
 
+**Changed since, at the owner's asking:** the boards show the tibbie's own typed name (12 letters), and in the
+guest book people type whatever they want (one line each, 80 characters, `okNote` in the worker). Nothing is
+filtered or approved; `board_admin.py unsign <id>` takes a line out. The meadow still has set phrases only.
+
 ## Rules
 
 - **Publishing:** do not commit or push unless the owner says so for that change. When they do, commit

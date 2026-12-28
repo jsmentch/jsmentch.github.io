@@ -122,7 +122,8 @@
   "caves_intro": [
    "Every valley has bad dreams. Ours roll downhill and collect under the monastery.",
    "We call them Jitters. Balloons. Bangs. The vacuum. A doorbell with nobody at it.",
-   "Bark and they pop into stars. If your courage runs out, you wake in your bed. No harm.",
+   "Bark and they pop into stars. A bump costs you hearts.",
+   "If your hearts run out, you wake in your bed with half your biscuits. No harm.",
    "One of ours went down to keep them company. Floor five. Take friends. Bring Jampa home."
   ],
   "sunset": [
@@ -272,7 +273,7 @@
   "lake": "Still Lake. Swimming optional. Shaking dry near others is not.",
   "pass": "The Snowy Pass. Cold beyond this point. No leopards reported today.",
   "hilltop": "Stupa Hill. Turn the wheels clockwise. Take your time. Everyone does.",
-  "caves": "The Dream Caves. Mind your courage. Drop it and you wake up in bed.",
+  "caves": "The Dream Caves. Mind your hearts. Run out and you wake up in bed.",
   "xmas": "Somebody has put a tree in the courtyard and hung it with things. The red quilt under it is warm. François has tested it thoroughly."
  },
  "humans": {
@@ -299,7 +300,7 @@
   ],
   "gardener": [
    "Beans want sun, water and patience. You have four legs. You can manage the water.",
-   "Plant today, pick tomorrow or the day after. They grow whether you watch or not.",
+   "Plant now, pick in a few minutes. They grow whether you watch or not.",
    "I count my beans every evening. Every evening the count is wrong.",
    "Snap one. Hear that? That's a ripe bean. François can hear it from the wall.",
    "Carrots, pumpkins, sunflowers. But beans first. In this valley, always beans first."
@@ -374,12 +375,12 @@
  "tips": [
   "Bark at balloons. They don't belong up there, and they know it.",
   "Sniff before you dig. A good nose saves a lot of holes.",
-  "Tibbies on the wall earn biscuits even while you're away. Lookouts never clock off.",
+  "Tibbies on the wall earn biscuits while you're away, for up to 2 hours. Then they nap.",
   "Crops grow in real time. Plant beans before bed.",
   "Every tibbie wants something. Listen to how they complain.",
-  "Some tibbies only come out at night. Some only when the sun is up.",
+  "One tibbie only comes out at night.",
   "A tibbie walking with you shares its talent. Choose your company for the job.",
-  "In the Dream Caves nobody gets hurt. Run out of courage and you wake up in bed.",
+  "In the Dream Caves nobody gets hurt. Run out of hearts and you wake up in bed.",
   "François takes lunch on the café terrace at noon. A green bean is always welcome.",
   "Tibbies kept watch from the monastery walls and barked to alert the mastiffs below."
  ],

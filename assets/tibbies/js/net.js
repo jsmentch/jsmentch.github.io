@@ -1,5 +1,6 @@
 /* Little Lions: the line to the other players. Nothing here runs, and nothing is sent, until somebody chooses
- * to join. Only whole numbers go out: a visiting name (from lists), a look, a score, a phrase (from a list). */
+ * to join. What goes out: a name, a look (whole numbers), scores, set phrases (by number), and what they write in
+ * the guest book, the one place where anybody can type whatever they want. */
 (function () {
   "use strict";
   var TB = window.TB, KEY = "tibbies.online.v1";
@@ -21,6 +22,9 @@
   // a name is a tibbie's own name (a string), or a pair into the lists above from an older copy of the game
   net.nameOf = function (n) { if (typeof n === "string") return TB.cleanName(n) || "Somebody"; if (!Array.isArray(n)) return "Somebody"; var t = net.TITLES[n[1]]; return (net.NAMES[n[0]] || "Somebody") + (t ? " " + t : ""); };
 
+  // a line in the guest book: typed, or the number of a set phrase from an older copy of the game. "" if it is neither
+  net.noteOf = function (w) { return typeof w === "string" ? TB.cleanNote(w) : (typeof w === "number" && net.NOTES[w]) || ""; };
+
   // what comes from outside is looked at before it is drawn: whole numbers, inside our own lists
   function within(v, n) { return typeof v === "number" && v >= 0 && v < n && Math.floor(v) === v; }
   net.good = function (e) {
@@ -35,11 +39,12 @@
     var who = TB.look.everybody().length, gs = net.gears().length;
     function mv(m) { return Array.isArray(m) && m.length === 3 && within(m[0], who) && within(m[1], 6) && within(m[2], 500); }
     return !!r && typeof r === "object" && Array.isArray(r.t) && r.t.length <= 8 && r.t.every(mv) && (r.a === undefined || mv(r.a)) &&
-      Array.isArray(r.g) && r.g.length === 4 && within(r.g[0], gs) && within(r.g[1], 4) && within(r.g[2], gs) && within(r.g[3], 4) &&
+      Array.isArray(r.g) && r.g.length === 4 && within(r.g[0], gs) && within(r.g[1], 100) && within(r.g[2], gs) && within(r.g[3], 100) &&
+      (r.c === undefined || (Array.isArray(r.c) && r.c.length === 4 && within(r.c[0], gs) && within(r.c[1], 100) && within(r.c[2], gs) && within(r.c[3], 100))) &&
       Array.isArray(r.u) && r.u.length <= 16 && r.u.every(function (v) { return within(v, 10); });
   };
   // causes anybody can give biscuits to: only their number goes out (new ones go on the end, and LIMITS.causes with them)
-  net.CAUSES = ["Prayers for François", null, "Dogs we miss"];   // (null: a cause taken off the list. Its number stays, so that the others keep theirs)
+  net.CAUSES = ["François", null, "Dogs we miss"];   // (null: a cause taken off the list. Its number stays, so that the others keep theirs)
   net.CAUSE_ICONS = ["items/heart", "items/paw", "items/flower"];
   // the causes stand on the board among the players, by what they have been given
   function given(list, sums) {
@@ -49,20 +54,21 @@
   net.board = function (r) {   // -> { floors, pong, given, book }, only the rows that make sense
     function rows(a, k, max) { return (Array.isArray(a) ? a : []).filter(function (e) { return net.good(e) && within(e[k], max); }); }
     (Array.isArray(r.floors) ? r.floors : []).forEach(function (e) { if (e && e.r !== undefined && !net.goodRun(e.r)) delete e.r; });
-    return { floors: rows(r.floors, "v", 1e6), pong: rows(r.pong, "v", 1e6), given: given(rows(r.given, "v", 1e6), r.causes), book: rows(r.book, "w", net.NOTES.length) };
+    return { floors: rows(r.floors, "v", 1e6), pong: rows(r.pong, "v", 1e6), given: given(rows(r.given, "v", 1e6), r.causes), book: (Array.isArray(r.book) ? r.book : []).filter(function (e) { return net.good(e) && net.noteOf(e.w); }) };
   };
   function later(until) { var t = Date.now(); net.restUntil = Math.min(+until > t ? +until : t + 3600000, t + 26 * 3600000); }
 
   var me = null;
   function load() {
     if (me) return me;
+    if (!net.URL) return (me = { on: false });   // (the practice server: who you are there is not kept, and your real key is left alone)
     try { me = JSON.parse(window.localStorage.getItem(KEY) || "null"); } catch (e) { me = null; }
     if (!me || typeof me !== "object" || !/^[0-9a-f]{32}$/.test(me.key || "")) me = { on: false };
     return me;
   }
-  function store() { try { if (me && me.on) window.localStorage.setItem(KEY, JSON.stringify(me)); else window.localStorage.removeItem(KEY); } catch (e) {} }
+  function store() { if (!net.URL) return; try { if (me && me.on) window.localStorage.setItem(KEY, JSON.stringify(me)); else window.localStorage.removeItem(KEY); } catch (e) {} }
   // left in another tab: left here too
-  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) me = null; });
+  window.addEventListener("storage", function (e) { if (net.URL && (e.key === KEY || e.key === null)) me = null; });
   net.me = load;
   net.available = function () { return !!(net.URL || TB.localTest); };
   net.on = function () { return net.available() && !!load().on; };
@@ -72,7 +78,14 @@
   // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong and
   // biscuits given once (they then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
   net.want = null; net.noPong = false; net.noGiven = false;
-  function mine() { var st = TB.state; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, (st && st.stats && st.stats.pingpongWins) || 0), Math.min(999999, (st && st.given) || 0)]; }
+  // (carry: what the same player had on the boards from the valley before this one, so that a new game counts on from there)
+  function mine() { var st = TB.state, c = (st && st.carry) || {}; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, ((st && st.stats && st.stats.pingpongWins) || 0) + (c.p || 0)), Math.min(999999, ((st && st.given) || 0) + (c.g || 0))]; }
+  net.carry = function () {   // asked before the old valley is forgotten: { p: wins, g: biscuits }, of the ones posted
+    var v = mine(), s = load().sent || [];
+    return me.on ? { p: me.okP ? Math.max(v[1], s[1] || 0) : 0, g: me.okG ? Math.max(v[2], s[2] || 0) : 0 } : null;
+  };
+  function face() { return JSON.stringify([net.myName(), TB.look.of(TB.state)]); }
+  net.signed = function () { if (load().on) { me.book = face(); store(); } };   // (their line in the guest book follows their name and coat)
   net.due = function (kind) {
     var st = TB.state, v = mine();
     if (!net.available() || !st || (st.flags && st.flags.testOpen && net.URL)) return false;
@@ -117,19 +130,21 @@
   }
 
   // ---- calls. cb(answer) with { ok: false, why: "resting" | "away" } when there is none. Never throws.
+  function shut() { return net.wait > 0 ? "away" : "resting"; }   // why nothing is sent just now: no answer lately, or it said so itself
   net.resting = function () { return net.restUntil > Date.now(); };
   function heard(r, cb) {
-    if (r && r.resting) { later(r.until); cb({ ok: false, why: "resting" }); return; }
+    if (r && r.resting) { net.wait = 0; later(r.until); cb({ ok: false, why: "resting" }); return; }
     if (r && r.ok) { net.wait = 0; cb(r); return; }
     if (r && r.tomorrow) { cb({ ok: false, why: "tomorrow" }); return; }
-    // something is wrong: leave it be for a while, longer each time
-    net.wait = Math.min(3600000, (net.wait || 15000) * 2);
+    if (r && r.gone) { net.wait = 0; cb({ ok: false, why: "gone" }); return; }   // (it answered: whoever that was has left)
+    // something is wrong: leave it be for a while, longer each time, but never for long
+    net.wait = Math.min(60000, (net.wait || 15000) * 2);
     net.restUntil = Date.now() + net.wait;
     cb({ ok: false, why: "away" });
   }
   net.call = function (path, body, cb) {
     if (!net.available()) { cb({ ok: false, why: "away" }); return; }
-    if (net.resting()) { cb({ ok: false, why: "resting" }); return; }
+    if (net.resting()) { cb({ ok: false, why: shut() }); return; }
     if (!net.URL) { practice(function (d) { if (!d) { heard(null, cb); return; } d.call(path, body).then(function (r) { heard(r, cb); }, function () { heard(null, cb); }); }); return; }
     var over = false, t = setTimeout(function () { if (!over) { over = true; heard(null, cb); } }, 8000);
     function end(r) { if (over) return; over = true; clearTimeout(t); heard(r, cb); }
@@ -138,7 +153,7 @@
         .then(function (r) { return r.json(); }).then(end, function () { end(null); });
     } catch (e) { end(null); }
   };
-  net.trouble = function (why) { return why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
+  net.trouble = function (why) { return why === "gone" ? "They are not on the boards any more." : why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
 
   // best floor, ping-pong wins and biscuits given, as far as their owner has agreed (net.approve), sent when they have gone up
   net.score = function (cb) {
@@ -148,10 +163,11 @@
     // the team and loadout of the deepest trip go with its floor (delve.js keeps them in the save)
     var br = st.delve && st.delve.bestRun, run = br && br.f === f && net.goodRun(br) ? { t: br.t, g: br.g, u: br.u } : undefined;
     if (run && br.a) run.a = br.a;
+    if (run && br.c) run.c = br.c;
     var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.of(st), run || 0]);
-    if (me.sum === sum || (!f && !p && !g)) { if (cb) cb(null); return; }
+    if (me.sum === sum || (!f && !p && !g && (!me.book || me.book === face()))) { if (cb) cb(null); return; }
     net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, given: g, run: run }, function (r) {
-      if (r.ok) { me.sent = [Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG)]; if (!g || (r.rank && r.rank.given)) me.sum = sum; store(); }   // (an older server says nothing of what was given: ask it again later)
+      if (r.ok) { if (me.book) me.book = face(); me.sent = [Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG)]; if (!g || (r.rank && r.rank.given)) me.sum = sum; store(); }   // (an older server says nothing of what was given: ask it again later)
       if (cb) cb(r);
     });
   };
@@ -189,7 +205,7 @@
         if (e.data === "pong") return;
         try { m = JSON.parse(e.data); } catch (x) {}
         if (!Array.isArray(m)) return;
-        if (m[0] === "resting") { later(m[1]); end("resting"); s.close(); return; }
+        if (m[0] === "resting") { net.wait = 0; later(m[1]); end("resting"); s.close(); return; }
         if (m[0] === "full") { end("full"); s.close(); return; }
         if (m[0] === "slow" || m[0] === "away") { end("away"); s.close(); return; }
         if (m[0] === "welcome") clearTimeout(hush);
@@ -200,7 +216,7 @@
     }
     link.send = function (m) { if (link.up && ws && ws.readyState === 1) { try { ws.send(JSON.stringify(m)); } catch (e) {} } };
     link.close = function () { var w = ws; link.over = true; link.up = false; clearTimeout(hush); if (beat) clearInterval(beat); if (w) { try { w.close(); } catch (e) {} } };
-    if (!net.on() || net.resting()) { setTimeout(function () { end(net.resting() ? "resting" : "away"); }, 0); return link; }
+    if (!net.on() || net.resting()) { setTimeout(function () { end(net.resting() ? shut() : "away"); }, 0); return link; }
     if (!net.URL) practice(function (d) { if (d) wire(d.socket()); else end("away"); });
     else { try { wire(new window.WebSocket(net.URL.replace(/^http/, "ws") + "/meadow")); } catch (e) { setTimeout(function () { end("away"); }, 0); } }
     return link;

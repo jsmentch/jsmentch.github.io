@@ -305,7 +305,7 @@
   // ---------------------------------------------------------------- items
   // kind: food, toy, find, seed, crop, decor, gear, gift
   function it(name, desc, kind, buy, sell, extra) {
-    var o = { name: name, desc: desc, kind: kind, buy: buy || 0, sell: sell || 0 };
+    var o = { name: name, desc: desc, kind: kind, buy: buy || 0, sell: Math.ceil((sell || 0) / 2) };   // (the shops give half of what is written in the list below: biscuits are not to be had by the sackful)
     if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
     return o;
   }
@@ -410,40 +410,42 @@
     momo_lunch: { from: { momo: 5, butter_tea: 1 }, label: "Pack a dumpling lunch", done: "You packed a dumpling lunch.", who: "brenda" },
   };
   // ---------------------------------------------------------------- cave gear
-  // Things to take down into the Dream Caves. One is carried (it gives a power of its own) and one is
-  // worn (it looks after you). Each comes in three makes: the trader sells the first and works
-  // moonstones from the caves into the next two. `tiers` is what each make does.
+  // Things to take down into the Dream Caves: one charm, one collar, one thing carried and one thing worn at a
+  // time (D.gearSlots). Every piece has a level, and there is no top one: five of the same make one of the next
+  // level (kept as points: level L is 5 to the power L-1 of them). `at` is what a level gives, in numbers, and the
+  // caves use the same sums (delve.js), so what a card says is what happens. Each level adds the same again.
+  function upTo(v, top) { return Math.min(v, top); }
+  function pc(v) { return Math.round(v * 100) + "%"; }
+  function half(n) { return n === 1 ? "half a heart" : n % 2 ? (n >> 1) + " and a half hearts" : n / 2 + (n === 2 ? " heart" : " hearts"); }
   D.gear = {
-    ball: {
-      slot: "toy", icon: "items/tennis_ball", power: "Fetch",
-      names: ["Old tennis ball", "Bouncy tennis ball", "Golden tennis ball"],
-      tiers: ["Flies at the nearest Jitter, then bounces on to 2 more.", "Flies at the nearest Jitter, then bounces on to 4 more. Lands harder.", "Flies at the nearest Jitter, then bounces on to 7 more. Lands hardest."],
-    },
-    squeak: {
-      slot: "toy", icon: "items/squeaky_toy", power: "Squeak",
-      names: ["Squeaky toy", "Loud squeaky toy", "Legendary squeaky toy"],
-      tiers: ["A squeak every 8 seconds. Jitters nearby freeze, startled.", "A squeak every 7 seconds. It carries further and Jitters stay frozen longer.", "A squeak every 6 seconds. It carries furthest and Jitters stay frozen longest."],
-    },
-    lamp: {
-      slot: "toy", icon: "items/lantern", power: "Lamplight",
-      names: ["Butter lamp", "Bright butter lamp", "Everlasting butter lamp"],
-      tiers: ["A small circle of warm light. Jitters inside it slow down and fade.", "A wider circle of warm light. Jitters inside it slow down and fade faster.", "The widest circle of warm light. Jitters inside it slow down and fade fastest."],
-    },
-    coat: {
-      slot: "wear", icon: "items/wool_coat",
-      names: ["Wool coat", "Yak-wool coat", "Snow lion coat"],
-      tiers: ["The first bump on every floor costs no courage.", "The first 2 bumps on every floor cost no courage.", "The first 3 bumps on every floor cost no courage."],
-    },
-    khata: {
-      slot: "wear", icon: "items/khata",
-      names: ["Lucky khata", "Blessed khata", "Golden khata"],
-      tiers: ["Once a dream, when your courage runs out, you get back up with 2 hearts.", "Once a dream, when your courage runs out, you get back up with 3 hearts.", "Once a dream, when your courage runs out, you get back up with every heart."],
-    },
-    pouch: {
-      slot: "wear", icon: "items/bean_pouch",
-      names: ["Bean pouch", "Big bean pouch", "Bottomless bean pouch"],
-      tiers: ["A green bean for every 45 Jitters shooed: half a heart back.", "A green bean for every 32 Jitters shooed: half a heart back.", "A green bean for every 22 Jitters shooed: half a heart back."],
-    },
+    // (the first six keep their places in this list, and new ones go on the end: the score board knows them by number)
+    ball: { slot: "toy", icon: "items/tennis_ball", power: "Fetch", name: "Tennis ball",
+      at: function (l) { return { hits: l, dmg: 20 + 10 * (l - 1) }; },
+      tell: function (l) { return l === 1 ? "Flies out and bonks 1 Jitter." : "Bounces and bonks " + l + " Jitters."; } },
+    squeak: { slot: "toy", icon: "items/squeaky_toy", power: "Squeak", name: "Squeaky toy",
+      at: function (l) { return { cd: Math.max(6, 10 - 0.25 * (l - 1)), rad: upTo(44 + 5 * (l - 1), 90), hold: upTo(1 + 0.3 * (l - 1), 4) }; },
+      tell: function (l) { var a = D.gear.squeak.at(l); return "Squeaks every " + +a.cd.toFixed(1) + "s. Jitters nearby freeze for " + +a.hold.toFixed(1) + "s, less on deep floors."; } },
+    lamp: { slot: "toy", icon: "items/lantern", power: "Lamplight", name: "Butter lamp",
+      at: function (l) { return { rad: upTo(30 + 3 * (l - 1), 72), dmg: 2 + 2 * (l - 1) }; },
+      tell: function (l) { return (l === 1 ? "A small light" : "A light " + pc(D.gear.lamp.at(l).rad / 30 - 1) + " wider") + " around you. It slows Jitters and wears them out."; } },
+    coat: { slot: "wear", icon: "items/wool_coat", name: "Wool coat",
+      at: function (l) { return { bumps: l }; },
+      tell: function (l) { return "Takes " + (l === 1 ? "1 bump" : l + " bumps") + " for you. Good as new after each boss."; } },
+    khata: { slot: "wear", icon: "items/khata", name: "Lucky khata",
+      at: function (l) { return { hp: 1 + l }; },
+      tell: function (l) { return "Out of hearts? Once a dream you get back up with " + half(1 + l) + "."; } },
+    pouch: { slot: "wear", icon: "items/bean_pouch", name: "Bean pouch",
+      at: function (l) { return { every: Math.max(20, 64 - 4 * l) }; },
+      tell: function (l) { return "Shoo " + D.gear.pouch.at(l).every + " Jitters and get half a heart back."; } },
+    charm_bell: { slot: "charm", icon: "items/charm_bell", name: "Bell charm", at: function (l) { return { v: 0.08 * l }; }, tell: function (l) { return "Your barks reach " + pc(0.08 * l) + " farther."; } },
+    charm_lion: { slot: "charm", icon: "items/charm_lion", name: "Lion charm", at: function (l) { return { v: l }; }, tell: function (l) { return "You have " + half(l) + " more."; } },
+    charm_moon: { slot: "charm", icon: "items/charm_moon", name: "Moon charm", at: function (l) { return { v: 0.05 * l }; }, tell: function (l) { return "You get " + pc(0.05 * l) + " more courage, so you level up sooner."; } },
+    charm_sun: { slot: "charm", icon: "items/charm_sun", name: "Sun charm", at: function (l) { return { v: 0.1 * l }; }, tell: function (l) { return "The whole pack is " + pc(0.1 * l) + " stronger."; } },
+    charm_snow: { slot: "charm", icon: "items/charm_snow", name: "Snow charm", at: function (l) { return { v: upTo(0.04 * l, 0.4) }; }, tell: function (l) { return "Jitters are " + pc(upTo(0.04 * l, 0.4)) + " slower."; } },
+    collar_red: { slot: "collar", icon: "items/collar_red", name: "Red collar", at: function (l) { return { v: upTo(0.04 * l, 0.4) }; }, tell: function (l) { return "You run " + pc(upTo(0.04 * l, 0.4)) + " faster."; } },
+    collar_blue: { slot: "collar", icon: "items/collar_blue", name: "Blue collar", at: function (l) { return { v: 0.12 * l }; }, tell: function (l) { return "Pick things up from " + pc(0.12 * l) + " farther away."; } },
+    collar_gold: { slot: "collar", icon: "items/collar_gold", name: "Gold collar", at: function (l) { return { v: 0.2 * l }; }, tell: function (l) { return "Find " + pc(0.2 * l) + " more biscuits in the caves."; } },
+    picnic: { slot: "toy", icon: "items/picnic", name: "Picnic basket", at: function (l) { return { v: upTo(0.25 * l, 2) }; }, tell: function (l) { return "Cheese, tea and bones last " + pc(upTo(0.25 * l, 2)) + " longer, up to 2 minutes."; } },
   };
   D.gearIds = Object.keys(D.gear);
   // ---------------------------------------------------------------- friends
@@ -494,9 +496,16 @@
     key = "friends/" + id + "_" + frame;
     return key;
   };
-  D.gearSlots = { toy: "Carried", wear: "Worn" };
-  // what each make costs: biscuits and moonstones
-  D.gearCost = [{ b: 50, m: 0 }, { b: 150, m: 2 }, { b: 400, m: 5 }];
+  D.gearSlots = { charm: "Charm", collar: "Collar", toy: "Carried", wear: "Worn" };
+  D.gearSlotIds = Object.keys(D.gearSlots);
+  D.gearNeed = function (l) { return Math.pow(5, l - 1); };   // points for level l
+  D.gearLevel = function (pts) { var l = 0; while (l < 40 && pts >= D.gearNeed(l + 1)) l++; return l; };
+  // What the trader asks to bring a piece to a level: biscuits and moonstones. (A busy day in the valley and a
+  // good trip down the caves bring in 200 to 400 biscuits, and a trip to floor 20 four or five moonstones.)
+  D.gearCost = function (l) {
+    var B = [80, 200, 500, 1200, 3000], M = [0, 1, 3, 8, 20], over = Math.max(0, l - 5), k = Math.pow(2.5, over), i = Math.min(l, 5) - 1;
+    return { b: Math.round(B[i] * k), m: Math.round(M[i] * k) };
+  };
 
   D.itemIcon = function (id) {
     if (id === "dog_bed") return "items/cushion";
@@ -530,7 +539,7 @@
     garden: [["bone", 3], ["carrot", 3], ["bean_seeds", 3], ["old_boot", 2]],
     meadow: [["bone", 4], ["feather", 3], ["flower", 3], ["old_boot", 2], ["bell", 1]],
     forest: [["bone", 3], ["pinecone", 4], ["mushroom", 3], ["old_boot", 2], ["letter", 1]],
-    lake: [["river_stone", 5], ["bone", 3], ["old_boot", 3], ["sock", 1], ["letter", 1]],
+    lake: [["river_stone", 5], ["pingpong_ball", 2], ["bone", 3], ["old_boot", 3], ["sock", 1], ["letter", 1]],
     pass: [["snowflake", 5], ["bone", 3], ["bell", 2], ["star", 1]],
     hilltop: [["bell", 3], ["star", 2], ["bone", 3], ["letter", 2]],
   };

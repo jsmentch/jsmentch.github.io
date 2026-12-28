@@ -20,7 +20,7 @@
   var MASTER = 0.7;        // after the compressor
   var MUSIC = 0.62;        // music bus
   var SFX = 0.8;           // sound-effect bus
-  var LOOKAHEAD = 0.12;    // seconds of music booked ahead of the audio clock
+  var LOOKAHEAD = 0.25;    // seconds of music booked ahead of the audio clock
   var TICK_MS = 25;
   var FADE = 0.9;          // seconds for an old track to fade out
   var GAP = 0.45;          // the new track starts this long into the old one's fade
@@ -312,11 +312,32 @@
     osc.type = kind === "pulse" || kind === "thin" ? "square" : kind;
   }
 
+  // straight up to 0.7, then an easy bend that never reaches 1
+  var LIMIT_IN = 4, KNEE = 0.7;
+  function softTop(x) { var a = Math.abs(x); return a <= KNEE ? x : (x < 0 ? -1 : 1) * (KNEE + (0.98 - KNEE) * Math.tanh((a - KNEE) / (0.98 - KNEE))); }
+  var gate = null, sleepT = null;
+  function openGate() {
+    var now = ctx.currentTime;
+    try { var g0 = gate.gain.value; gate.gain.cancelScheduledValues(now); gate.gain.setValueAtTime(g0, now); gate.gain.linearRampToValueAtTime(1, now + 0.04); } catch (e) {}
+  }
   function build() {
-    ctx = new AC();
+    // (a slightly deeper buffer than the least there is: a heavy frame must not starve the speakers)
+    try { ctx = new AC({ latencyHint: "balanced" }); } catch (e) { ctx = new AC(); }
     master = ctx.createGain();
     master.gain.value = MASTER;
-    master.connect(ctx.destination);
+    // The gate is shut, softly, before the clock is stopped and opened, softly, after it runs again: a sound
+    // cut in the middle of a wave is a click. The limiter is the last thing before the speakers: whatever a
+    // busy floor adds up to, it bends over instead of being chopped off flat at the top.
+    gate = ctx.createGain(); gate.gain.value = 1;
+    var top = gate;
+    if (ctx.createWaveShaper) {
+      var lim = ctx.createWaveShaper(), cv = new Float32Array(2049), li, lx;
+      for (li = 0; li < cv.length; li++) { lx = (li / 1024 - 1) * LIMIT_IN; cv[li] = softTop(lx); }
+      lim.curve = cv;
+      var pre = ctx.createGain(); pre.gain.value = 1 / LIMIT_IN;
+      gate.connect(pre); pre.connect(lim); lim.connect(ctx.destination);
+    } else gate.connect(ctx.destination);
+    master.connect(top);
     var head = master;
     if (ctx.createDynamicsCompressor) {
       comp = ctx.createDynamicsCompressor();
@@ -591,13 +612,20 @@
       // "running" and would go quiet behind our back, so after a sleep always ask
       var was = asleep;
       asleep = false;
-      if (was || ctx.state !== "running") resume();
+      if (sleepT !== null) { window.clearTimeout(sleepT); sleepT = null; }
+      if (was || ctx.state !== "running") { openGate(); resume(); }
       startTimer();
     } else {
       stopTimer();
       if (!asleep && ctx.suspend) {           // asked once, even if a resume is still on its way
         asleep = true;
-        try { var pr = ctx.suspend(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+        var t0 = ctx.currentTime;
+        try { var g1 = gate.gain.value; gate.gain.cancelScheduledValues(t0); gate.gain.setValueAtTime(g1, t0); gate.gain.linearRampToValueAtTime(0, t0 + 0.03); } catch (e) {}
+        sleepT = window.setTimeout(function () {
+          sleepT = null;
+          if (!asleep) return;
+          try { var pr = ctx.suspend(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+        }, 60);
       }
     }
   }
@@ -654,7 +682,7 @@
       b.frequency.exponentialRampToValueAtTime(fq(f * 0.26), t + L);
       a.connect(flt); b.connect(flt);
       a.start(t); b.start(t); a.stop(end); b.stop(end);
-      hiss(D, t, 0.014, 0.05 * v, { f: 2300 * vow, q: 1, a: 0.002 });
+      hiss(D, t, 0.03, 0.04 * v, { f: 1500 * vow, q: 1, a: 0.009 });
       hiss(D, t + L * 0.55, 0.065 * k, 0.13 * v, { f: 1500 * vow, to: 850 * vow, q: 0.8, a: 0.012 });
     } },
     // typewriter chatter: one soft blip per few letters, at the speaker's pitch
@@ -682,8 +710,8 @@
       blip(D, "square", t + 0.1, 156 * p, 0.09, 0.1 * v, { hold: 0.03 });
     } },
     coin: { gap: 0.04, jit: 0.004, len: 0.3, snap: "semi", fn: function (t, p, v) {
-      blip(D, "pulse", t, NOTE.A5 * p, 0.05, 0.11 * v);
-      blip(D, "pulse", t + 0.05, NOTE.E6 * p, 0.24, 0.1 * v);
+      blip(D, "triangle", t, NOTE.A5 * p, 0.06, 0.14 * v, { a: 0.01 });
+      blip(D, "triangle", t + 0.05, NOTE.E6 * p, 0.24, 0.13 * v, { a: 0.01 });
     } },
     pick: { gap: 0.04, jit: 0.03, len: 0.12, fn: function (t, p, v) {
       blip(D, "triangle", t, 520 * p, 0.085, 0.16 * v, { to: 1040 * p, slide: 0.06 });
@@ -773,9 +801,10 @@
       o.connect(g); g.connect(trem); trem.connect(D);
       o.start(t); l.start(t); o.stop(end); l.stop(end);
     } },
-    pop: { gap: 0.035, jit: 0.08, len: 0.1, fn: function (t, p, v) {
-      blip(D, "sine", t, 900 * p, 0.075, 0.17 * v, { to: 230 * p, slide: 0.05, a: 0.003 });
-      hiss(D, t, 0.028, 0.1 * v, { type: "highpass", f: 1300, a: 0.002 });
+    // (heard several times a second on a deep floor: it starts softly and has no sharp hiss on it, or it is a click)
+    pop: { gap: 0.06, jit: 0.08, len: 0.1, fn: function (t, p, v) {
+      blip(D, "sine", t, 820 * p, 0.085, 0.19 * v, { to: 230 * p, slide: 0.06, a: 0.009 });
+      hiss(D, t, 0.05, 0.05 * v, { type: "lowpass", f: 1100, a: 0.012 });
     } },
     // a clap and a short roll, not a storm: in the caves it can come often
     thunder: { gap: 0.45, jit: 0.08, len: 1.2, fn: function (t, p, v) {
@@ -786,7 +815,7 @@
     // courage knocked: a bonk, not an ouch
     hurt: { gap: 0.12, jit: 0.04, len: 0.2, fn: function (t, p, v) {
       blip(D, "triangle", t, 392 * p, 0.16, 0.15 * v, { to: 196 * p, slide: 0.13 });
-      hiss(D, t, 0.03, 0.06 * v, { f: 700, q: 1 });
+      hiss(D, t, 0.04, 0.05 * v, { type: "lowpass", f: 700, a: 0.01 });
     } },
     levelup: { gap: 0.3, jit: 0, len: 1.2, snap: "key", fn: function (t, p, v) {
       var ns = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6], i;
@@ -1031,7 +1060,9 @@
     }
     if (def.wheel) pitch *= hz(WHEEL[Math.floor(Math.random() * WHEEL.length)]);
     if (def.jit) pitch *= 1 + (Math.random() * 2 - 1) * def.jit;
-    try { def.fn(now + 0.006, pitch, vol); } catch (e) { oops(name + ": " + e); }
+    // (a little ahead of the clock: on a busy frame a sound booked for right now begins late, with its soft start
+    // already over, and that is a click)
+    try { def.fn(now + 0.02, pitch, vol); } catch (e) { oops(name + ": " + e); }
   };
 
   // for the test harness and for the curious

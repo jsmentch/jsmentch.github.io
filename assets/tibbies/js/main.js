@@ -17,28 +17,43 @@
   // On this computer only (never on the live site), for trying things out:
   //   /tibbies/?testsave      a new save with plenty of everything, every animal still to be befriended, and the
   //                           whole valley open to walk in. Your own save is put aside first.
+  //   /tibbies/?testsave=pack every tibbie home, plenty of things, and no cave gear, charms or moonstones at all
   //   /tibbies/?restoresave   your own save, put back
+  // A test save only ever talks to the practice server: nothing from it reaches the real boards.
   function testSaves() {
     var loc = window.location || {}, host = loc.hostname, q = loc.search || "", KEY = "tibbies.save.v1", ASIDE = "tibbies.save.aside", D = TB.data;
     TB.localTest = host === "localhost" || host === "127.0.0.1";
-    if (!TB.localTest || !/[?&](testsave|restoresave)\b/.test(q)) return;
+    function practise() { try { if (TB.localTest && TB.net && (window.localStorage.getItem(KEY) || "").indexOf('"testOpen"') >= 0) TB.net.URL = ""; } catch (e) {} }
+    if (!TB.localTest || !/[?&](testsave|restoresave)\b/.test(q)) { practise(); return; }
     try {
       var ls = window.localStorage, cur = ls.getItem(KEY), isTest = !!(cur && cur.indexOf('"testOpen"') >= 0);
       if (/[?&]restoresave\b/.test(q)) {
         var old = ls.getItem(ASIDE);
         if (old) { ls.setItem(KEY, old); ls.removeItem(ASIDE); }
       } else {
-        if (cur && !isTest) ls.setItem(ASIDE, cur);
+        if (cur && !isTest) ls.setItem(ls.getItem(ASIDE) ? ASIDE + ".later" : ASIDE, cur);   // (never over one already put aside)
+        var pack = /[?&]testsave=pack\b/.test(q);
         var s = TB.store.fresh();
         s.started = true; s.name = "Tester"; s.day = 2; s.clock = 9 * 60; s.biscuits = 9999;
         s.flags = { intro: 1, runTip: 1, testOpen: 1 };
         // everything but what is made for somebody (so that you see it made), and the gardener's shears
         Object.keys(D.items).forEach(function (id) { if (!D.recipes[id] && id !== "garden_shears" && id !== "headphones") s.inv[id] = 99; });
-        s.delve.kit = {};
-        Object.keys(D.gear || {}).forEach(function (id) { s.delve.kit[id] = 3; });
+        s.delve.pts = {}; s.delve.on = {};
+        if (pack) {
+          delete s.inv.moonstone;
+          (D.roster || []).forEach(function (r, i) {
+            s.pack[r.id] = { hearts: 1, joined: Date.now(), n: i + 1 };
+            s.met[r.id] = { t: Date.now(), balloons: 0 };
+            if (r.fact) s.facts.push(r.id);
+          });
+          s.flags.purse = (D.roster || []).length; s.flags.cavesTold = 1;
+          s.delve.best = 5; s.delve.runs = 1;   // (Jampa was found on floor five)
+        } else Object.keys(D.gear || {}).forEach(function (id) { s.delve.pts[id] = D.gearNeed(3); });
+        if (!pack) s.delve.on = { charm: "charm_sun", collar: "collar_red", toy: "ball", wear: "coat" };
         ls.setItem(KEY, JSON.stringify(s));
       }
     } catch (e) { if (window.console) console.error("[tibbies] test save", e); }
+    practise();
     // a reload carries on with the save instead of making it again
     if (window.history && window.history.replaceState) window.history.replaceState(null, "", loc.pathname);
   }
@@ -46,6 +61,7 @@
   var last = 0, acc = 0;
   function frame(dt) {
     var ctx = TB.view.ctx;
+    if (TB.store.stale === true && TB.scene !== TB.title) gone();
     TB.ui.beginFrame();
     if (TB.scene) {
       if (TB.scene.update) TB.scene.update(dt);
@@ -166,14 +182,21 @@
     if (!(away.earned > 0 && away.mins > 2)) return; // same threshold as the valley's own greeting
     st.biscuits += away.earned;
     var span = away.mins >= 90 ? Math.round(away.mins / 60) + " hours" : Math.max(1, Math.round(away.mins)) + " minutes";
-    TB.toast("While you were away (" + span + "), the lookouts earned " + away.earned + " biscuits." + (away.capped ? " Then they fell asleep." : ""), "ui/i_biscuit", 7);
+    TB.toast("While you were away (" + span + "), the lookouts earned " + TB.biscuits(away.earned) + "." + (away.capped ? " Then they fell asleep." : ""), "ui/i_biscuit", 7);
     TB.store.write();
   }
+  function leaving() { if (TB.scene === TB.play) TB.play.save(); else if (TB.delve && TB.delve.hold) TB.delve.hold(); }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { if (TB.scene === TB.play) { TB.play.save(); hiddenAt = Date.now(); } }
-    else welcomeBack();
+    if (document.hidden) { leaving(); if (TB.scene === TB.play) hiddenAt = Date.now(); }
+    else { TB.store.check(); welcomeBack(); }
   });
-  window.addEventListener("pagehide", function () { if (TB.scene === TB.play) TB.play.save(); });
+  window.addEventListener("pagehide", leaving);
+  // Another tab has the valley now: this one stops, and saves nothing more over it
+  window.addEventListener("storage", function () { TB.store.check(); });
+  function gone() {
+    TB.store.stale = "told"; TB.setScene(TB.title);
+    TB.say(["The valley was opened in another tab, so this one has stopped.", "Continue picks up from there."]);
+  }
   // a page brought back whole from the back/forward cache
   window.addEventListener("pageshow", function (e) { if (e && e.persisted) welcomeBack(); });
 

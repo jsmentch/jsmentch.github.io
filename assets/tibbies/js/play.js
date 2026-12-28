@@ -255,11 +255,15 @@
       if (away.earned > 0 && away.mins > 2) {
         st.biscuits += away.earned;
         var hrs = away.mins >= 90 ? Math.round(away.mins / 60) + " hours" : Math.max(1, Math.round(away.mins)) + " minutes";
-        if (owed) TB.toast("While you were away (" + hrs + "), the lookouts earned " + away.earned + " biscuits." + (away.capped ? " Then they fell asleep." : ""), "ui/i_biscuit", 7);
-        else TB.say(["While you were away (" + hrs + "), the pack kept watch.", "The lookouts earned " + away.earned + " biscuits." + (away.capped ? " Then they fell asleep." : "")], { who: TB.whoDog(fr, "happy") });
+        if (owed) TB.toast("While you were away (" + hrs + "), the lookouts earned " + TB.biscuits(away.earned) + "." + (away.capped ? " Then they fell asleep." : ""), "ui/i_biscuit", 7);
+        else TB.say(["While you were away (" + hrs + "), the pack kept watch.", "The lookouts earned " + TB.biscuits(away.earned) + "." + (away.capped ? " Then they fell asleep." : "")], { who: TB.whoDog(fr, "happy") });
       }
       if (owed) { sunsetBack(); wakeByBed(); quietMorning(); }
+      // a save from before cave gear had levels: once, what is different
+      game.gearWorn("charm");
+      if (st.flags.gearNews === 1) { st.flags.gearNews = 2; TB.toast("Cave gear has changed. You take one charm, one collar, one thing carried and one worn. Pick them in your Bag, under Cave gear.", "items/moonstone", 10); }
     }
+    payHeld();
     st.started = true;
     TB.store.write();
   };
@@ -322,7 +326,8 @@
   // This is its front again with the archway cut out; it is drawn in the y-sorted pass, so whoever is in the passage
   // shows only through the arch, and rises from behind the front as they come up onto the wall.
   // The cut is read off structures/gate (48x64): the opening is columns 16 to 31 from row 39 down, and narrows above that.
-  // The top 16 rows lie on the wall-top tile row, where dogs sit and walk in front of the roof: those are left alone.
+  // The roof (the top 16 rows) lies on the wall-top tile row. Anybody going through passes under it; only at the sunset,
+  // when the cats sit up there, is it left behind them ("low": the front without its roof).
   var GATE_ARCH = [[34, 22, 4], [35, 20, 8], [36, 18, 12], [37, 18, 12], [38, 17, 14]]; // row, first column, width
   function gateFront() {
     var i, src;
@@ -338,8 +343,7 @@
     x.drawImage(src.img, src.x, src.y, 48, 64, 0, 0, 48, 64);
     for (i = 0; i < GATE_ARCH.length; i++) x.clearRect(GATE_ARCH[i][1], GATE_ARCH[i][0], GATE_ARCH[i][2], 1);
     x.clearRect(16, 39, 16, 25);
-    x.clearRect(0, 0, 48, T);
-    TB.sheets.gatefront = { img: c, frames: { front: { x: 0, y: 0, w: 48, h: 64, ax: src.ax, ay: src.ay } } };
+    TB.sheets.gatefront = { img: c, frames: { front: { x: 0, y: 0, w: 48, h: 64, ax: src.ax, ay: src.ay }, low: { x: 0, y: T, w: 48, h: 64 - T, ax: src.ax, ay: src.ay - T } } };
   }
 
   // Some tibbies keep their own hours. A wild one marked "night" stays out of sight while the sun is up,
@@ -356,6 +360,21 @@
   }
 
   play.exit = function () { play.save(); };
+
+  // The page was closed in the middle of a dream (delve.hold): what waking up there would have brought home
+  function payHeld() {
+    var st = TB.state, d = st.delve, h = d && d.held, i, b;
+    if (!h) return;
+    delete d.held;
+    if (typeof h !== "object") return;
+    b = Math.max(0, Math.floor(+h.b) || 0);
+    st.biscuits += b;
+    d.runs = (d.runs || 0) + 1; d.banked = (d.banked || 0) + b; d.treats = (d.treats || 0) + (+h.treats || 0);
+    var items = (Array.isArray(h.items) ? h.items : []).filter(function (id) { return !!D.items[id]; });
+    for (i = 0; i < items.length; i++) TB.inv.add(items[i], 1);
+    if (h.run && h.run.f === d.best && !(d.bestRun && d.bestRun.f >= h.run.f)) d.bestRun = h.run;
+    if (b || items.length) TB.toast("Your last dream was cut short. You woke with " + (b ? TB.biscuits(b) : "") + (b && items.length ? " and " : "") + (items.length ? "what you had found" : "") + ".", "ui/i_biscuit", 7);
+  }
 
   play.save = function () {
     var st = TB.state, pl = TB.player;
@@ -699,6 +718,8 @@
     sunsetBack();
     Object.keys(play.dogs).forEach(function (id) { var d = play.dogs[id]; if (d.state === "happy") d.setState("sit"); });
     pl.setState("idle");
+    // (a step back into the courtyard: the seat was under the end of the gatehouse roof)
+    pl.x = 47 * T + 8; pl.y = 21 * T + 11; TB.trailReset(pl.x, pl.y);
     fr.place = null;   // wherever the hour says he should be
     game.assignRoles(true); game.updateFrancois(); keepHours();
     // (the lions who had moved up a stone for a cat are back on their own)
@@ -901,11 +922,18 @@
     TB.menu({ title: "François", items: opts, width: 150, desc: false });
   }
 
+  // the lines of a pool that speak only of friends who have come to the valley (all of them, if that leaves none)
+  var SPOKEN = { Braxton: "braxton", collie: "sam", "ping-pong table": "kiko", Fluff: "fluff" };
+  function present(pool, me) {
+    if (!Array.isArray(pool)) return pool;
+    var l = pool.filter(function (x) { return !Object.keys(SPOKEN).some(function (w) { return SPOKEN[w] !== me && String(x).indexOf(w) >= 0 && !game.friendHere(SPOKEN[w]); }); });
+    return l.length ? l : pool;
+  }
   function chatFrancois(fr) {
     var st = TB.state;
     var pool = fr.place === "cafe" && !francoisWalking() ? S("francois.idle_cafe", ["Outdoor dining. The only civilised way to eat."]) : S("francois.idle_wall", ["Nothing to report. That is the best kind of report."]);
     if (st.seenEnding && Math.random() < 0.5) pool = S("francois.after", pool);
-    TB.say([one(pool)], { who: TB.whoDog(fr) });
+    TB.say([one(present(pool))], { who: TB.whoDog(fr) });
   }
 
   function giveTreat(fr, t) {
@@ -917,19 +945,18 @@
     if (id === "green_bean") st.flags.beans = (st.flags.beans || 0) + 1;
     // the tibbie dance: up on his hind legs. For turkey, always; for anything else, rarely.
     var turkey = id === "turkey", dance = turkey || st.flags.treats % 5 === 0;
-    var wasFrozen = fr.frozen;
     fr.frozen = true;
     fr.setState("happy"); fr.say("bubble_heart", 2.5);
     TB.sfx("heart");
     TB.say([one(S("francois." + t[1], ["For me? You understand me completely."]))], {
       who: TB.whoDog(fr, "happy"), onDone: function () {
         game.earn(t[2] + (dance ? 10 : 0), false, fr.x, fr.y - 18);
-        if (!dance) { fr.frozen = wasFrozen; if (fr.state === "happy") fr.setState("sit"); return; }
+        if (!dance) { fr.frozen = !!play.fright; if (fr.state === "happy") fr.setState("sit"); return; }
         // with the box out of the way, so that it can be seen
         TB.sfx("heart");
         fr.dance(4.2, function (whole) {
-          if (!whole) return;       // (whatever broke it off has him now)
-          fr.frozen = wasFrozen;
+          fr.frozen = !!play.fright;   // (thunder holds him where he is; nothing else does)
+          if (!whole) return;
           if (st.flags.danced) return;
           st.flags.danced = 1;
           TB.toast("François did the tibbie dance. He doesn't do that for just anyone.", "items/star", 6);
@@ -1422,6 +1449,7 @@
     function said(flag) { if (st.flags[flag]) return true; st.flags[flag] = 1; return false; }
     // small talk never says the same thing twice running
     function fresh(pool) {
+      pool = present(pool, id);
       if (!Array.isArray(pool) || pool.length < 2) return one(pool);
       var l = one(pool.filter(function (x) { return x !== f.lastLine; }));
       f.lastLine = l;
@@ -1837,7 +1865,7 @@
       });
       wm.sel = Math.max(0, ids.indexOf(being()));
     }
-    var team = (st.delve && st.delve.team ? st.delve.team : st.followers).filter(ok).slice(0, MAX);
+    var team = (st.delve && st.delve.team ? st.delve.team : game.lineOrder()).filter(ok).slice(0, MAX);
     function moveOf(def) {
       if (def.id === "francois") return { id: "f_dance", name: "The Tibbie Dance", more: "" };
       return { id: P[def.power] ? def.power : "ring", name: def.powerName || "Bark", more: "" };
@@ -1847,7 +1875,6 @@
     function nameOf(def) { var bro = broOf(def); return bro ? def.name + " and " + bro.name : def.name; }
     function names() { return team.map(function (id) { return nameOf(game.dogDef(id)); }).join(", "); }
     function go() {
-      team.sort(function (x, y) { return (y === "francois") - (x === "francois"); });
       if (st.delve) st.delve.team = team.slice();
       done(team.slice());
     }
@@ -1876,10 +1903,11 @@
               var i = team.indexOf(id);
               if (i >= 0) { team.splice(i, 1); TB.sfx("move"); }
               else if (team.length >= MAX) { TB.sfx("nope"); TB.toast("Three is the most. Leave somebody at home first.", null, 3); }
-              else { team.push(id); TB.sfx("heart"); }
+              else { if (id === "francois") team.unshift(id); else team.push(id); TB.sfx("heart"); }
             },
           });
         });
+        if (team.length > 1) rows.push({ label: "Change the order", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "Walking in this order: " + names() + ".", onPick: function () { TB.screens.order(function () { return team; }, function (l) { team = l; }); } });
         rows.push({ label: "Not yet" });
         return rows;
       },
@@ -2018,8 +2046,8 @@
       var d = play.dogs[id];
       if (d.hidden) return;
       var dist = TB.dist(d.x, d.y, pl.x, pl.y);
-      if (dist < 70 && !d.wild && Math.random() < 0.5 && d.state !== "sleep") {
-        setTimeout(function () { if (d.state === "sleep") return; var was = d.state; d.setState("bark"); TB.sfx("bark", { pitch: d.voice, vol: 0.5 }); play.fx.push({ kind: "ring", x: d.x, y: d.y - 8, life: 0.4, t: 0 }); setTimeout(function () { if (d.state === "bark") d.setState(was === "walk" || was === "run" ? "idle" : was); }, 300); }, 150 + Math.random() * 400);
+      if (dist < 70 && !d.wild && Math.random() < 0.5 && d.state !== "sleep" && !(d.danceT > 0)) {
+        setTimeout(function () { if (d.state === "sleep" || d.danceT > 0) return; var was = d.state === "dance" ? "sit" : d.state; d.setState("bark"); TB.sfx("bark", { pitch: d.voice, vol: 0.5 }); play.fx.push({ kind: "ring", x: d.x, y: d.y - 8, life: 0.4, t: 0 }); setTimeout(function () { if (d.state === "bark") d.setState(was === "walk" || was === "run" ? "idle" : was); }, 300); }, 150 + Math.random() * 400);
       } else if (dist < 50 && d.wild) d.say("bubble_exclaim", 1.2);
     });
     // the dogs among your friends, when they are out walking with you: every one of them joins in, each in its
@@ -2672,7 +2700,7 @@
     for (i = 0; i < sortables.length; i++) {
       var q = sortables[i];
       if (q.a) q.a.draw(ctx, cam);
-      else if (q.gate) TB.spr(ctx, "gatefront/front", q.gate.x - cam.x, q.gate.y - cam.y);
+      else if (q.gate) TB.spr(ctx, play.sunset ? "gatefront/low" : "gatefront/front", q.gate.x - cam.x, q.gate.y - cam.y);
       else if (q.bramble) {
         if (q.shade) { ctx.fillStyle = "rgba(28,20,32,0.22)"; ctx.fillRect(Math.round(q.x - cam.x) - 5, Math.round(q.y - cam.y) + 1, 10, 2); }
         TB.spr(ctx, q.bramble, q.x - cam.x, q.yy - cam.y);

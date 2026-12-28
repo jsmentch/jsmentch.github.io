@@ -78,6 +78,13 @@
     String(str).split("\n").forEach(function (para) {
       var words = para.split(" "), line = "";
       for (var i = 0; i < words.length; i++) {
+        // a word nobody writes (a long howl in the guest book) is cut where the line ends
+        while (words[i].length > 16 && maxW > 20 && TB.measure(words[i], font) > maxW) {
+          var k = words[i].length - 1;
+          while (k > 1 && TB.measure(words[i].slice(0, k), font) > maxW) k--;
+          if (line) { out.push(line); line = ""; }
+          out.push(words[i].slice(0, k)); words[i] = words[i].slice(k);
+        }
         var test = line ? line + " " + words[i] : words[i];
         if (TB.measure(test, font) <= maxW || !line) line = test;
         else { out.push(line); line = words[i]; }
@@ -192,6 +199,11 @@
   // How tall a list row is: a finger needs more room than a cursor does.
   ui.rowH = function () { return TB.input.touch ? 18 : 14; };
 
+  // a small red cross, 7 x 5
+  ui.cross = function (ctx, x, y) {
+    ctx.fillStyle = TB.COL.red;
+    for (var i = 0; i < 5; i++) { ctx.fillRect(x + i, y + i, 2, 1); ctx.fillRect(x + 5 - i, y + i, 2, 1); }
+  };
   // The close box in the top right corner of a panel: a 13x13 drawing with its top-left at x,y. The
   // tap target is 22x22 and reaches a little past the drawing (and past the panel's corner).
   // Call it AFTER everything it may overlap, so that it wins.
@@ -201,8 +213,7 @@
     ctx.fillStyle = "#6b4430"; ctx.fillRect(x + 1, y, 11, 13); ctx.fillRect(x, y + 1, 13, 11);
     ctx.fillStyle = down ? "#e6d2ac" : "#fff4dc"; ctx.fillRect(x + 1, y + 1, 11, 11);
     if (!down) { ctx.fillStyle = "#ecdcb8"; ctx.fillRect(x + 1, y + 10, 11, 2); }
-    ctx.fillStyle = TB.COL.red;
-    for (var i = 0; i < 5; i++) { ctx.fillRect(x + 3 + i, y + 4 + i, 2, 1); ctx.fillRect(x + 8 - i, y + 4 + i, 2, 1); }
+    ui.cross(ctx, x + 3, y + 4);
     ui.hot(hx, hy, 22, 22, fn);
   };
 
@@ -277,6 +288,8 @@
     return true;
   };
 
+  // Cards are laid out in the caves, or more are on their way: toasts wait until they are picked, or they would lie on top of them
+  function cardsUp() { var R = TB.delve && TB.delve.run && TB.delve.run(); return !!(R && R.phase === "play" && (R.cards || R.cardOut || R.grant > 0 || R.pendingLevels > 0)); }
   ui.update = function (dt) {
     ui.t += dt;
     if (ui.swallow) {
@@ -286,7 +299,7 @@
     }
     var top = ui.top();
     if (top && top.update) top.update(dt);
-    for (var i = ui.toasts.length - 1; i >= 0; i--) {
+    for (var i = cardsUp() ? -1 : ui.toasts.length - 1; i >= 0; i--) {
       ui.toasts[i].t += dt;
       if (ui.toasts[i].t > ui.toasts[i].life) ui.toasts.splice(i, 1);
     }
@@ -311,18 +324,19 @@
   TB.toast = function (text, icon, life) {
     for (var i = 0; i < ui.toasts.length; i++) if (ui.toasts[i].text === text) { ui.toasts[i].t = Math.min(ui.toasts[i].t, 0.3); return; }
     ui.toasts.push({ text: text, icon: icon, t: 0, life: life || 3.2 });
-    if (ui.toasts.length > 4) ui.toasts.shift();
+    if (ui.toasts.length > (cardsUp() ? 6 : 4)) ui.toasts.shift();
   };
 
   function drawToasts(ctx) {
+    if (cardsUp()) return;
     var y = 22;
     for (var i = 0; i < ui.toasts.length; i++) {
       var t = ui.toasts[i];
       var maxW = Math.min(view.w - 16, 220);
-      var lines = TB.wrap(t.text, maxW - 16 - (t.icon ? 18 : 0));
+      var lines = TB.wrap(t.text, maxW - 27 - (t.icon ? 18 : 0));
       var tw = 0;
       lines.forEach(function (l) { tw = Math.max(tw, TB.measure(l)); });
-      var w = tw + 14 + (t.icon ? 18 : 0), h = Math.max(lines.length * 10 + 8, t.icon ? 22 : 0);
+      var w = tw + 25 + (t.icon ? 18 : 0), h = Math.max(lines.length * 10 + 8, t.icon ? 22 : 0);
       var slide = Math.min(1, t.t / 0.18), out = Math.min(1, (t.life - t.t) / 0.25);
       var x = Math.round((view.w - w) / 2), yy = Math.round(y - (1 - slide) * 10);
       ctx.globalAlpha = Math.max(0, Math.min(slide, out));
@@ -330,8 +344,9 @@
       var tx = x + 7;
       if (t.icon) { TB.spr(ctx, t.icon, x + 4, yy + Math.floor((h - 16) / 2), { tl: true }); tx += 18; }
       for (var j = 0; j < lines.length; j++) TB.text(ctx, lines[j], tx, yy + 5 + j * 10 + Math.floor((h - 8 - lines.length * 10) / 2));
+      ui.cross(ctx, x + w - 13, yy + 5);
       ctx.globalAlpha = 1;
-      // Any of them can be put away with a tap or a click, once it has been up a moment (so a toast that pops
+      // They go by themselves in a while. Any of them can be put away sooner, with a tap on its cross or anywhere on it, once it has been up a moment (so a toast that pops
       // up under a finger is not gone before it was seen). The target is a little taller than the toast.
       if (t.t > 0.3 && t.life - t.t > 0.25) {
         (function (toast) { ui.hot(x - 2, yy - 2, w + 4, Math.max(h + 4, 20), function () { toast.t = Math.max(toast.t, toast.life - 0.25); }); })(t);
@@ -402,6 +417,8 @@
           if (m.onDone) m.onDone();
         }
       },
+      // the cross: that is enough talking. Whatever comes after the last line still happens
+      skip: function () { TB.sfx("back"); m.i = m.lines.length; ui.pop(m); if (m.onDone) m.onDone(); },
       tapOutside: function () { m.advance(); },
       update: function (dt) {
         var c = m.cur(), before = Math.floor(m.shown);
@@ -414,7 +431,8 @@
       draw: function (ctx) {
         if (m.i >= m.lines.length) return;
         var c = m.cur();
-        var w = Math.min(view.w - 8, 300), h = 50;
+        var w = Math.min(view.w - 8, 300), linesW = TB.wrap(c.text, w - 18 - (c.who && c.who.portrait ? 40 : 0));
+        var h = 50 + 10 * Math.max(0, linesW.length - 4);   // (a line more when the phone was turned since it was laid out)
         var x = Math.round((view.w - w) / 2), y = view.h - h - 4;
         if (TB.input.touch) y -= 2;
         TB.box(ctx, "ui/panel", x, y, w, h);
@@ -427,14 +445,13 @@
         }
         if (who && who.name) {
           // a long title on a narrow phone: the smaller letters, and if it must, an ellipsis, so the plate stays on the box
-          var nf = TB.measure(who.name, "b") > w - 24 ? "f" : "b", nm = TB.fit(who.name, w - 24, nf);
+          var nf = TB.measure(who.name, "b") > w - 46 ? "f" : "b", nm = TB.fit(who.name, w - 46, nf);
           var nw = TB.measure(nm, nf) + 12;
           TB.box(ctx, "ui/panel_dark", x + 6, y - 11, nw, 16);
           TB.text(ctx, nm, x + 12, y - (nf === "b" ? 9 : 7), { font: nf, color: TB.COL.gold });
         }
-        var linesW = TB.wrap(c.text, tw);
         var left = Math.floor(m.shown);
-        for (var i = 0; i < linesW.length && i < 4; i++) {
+        for (var i = 0; i < linesW.length; i++) {
           var s = linesW[i];
           var part = s.slice(0, Math.max(0, left));
           left -= s.length + 1;
@@ -444,6 +461,7 @@
           TB.spr(ctx, "ui/more_0", x + w - 14, y + h - 13, { tl: true });
         }
         ui.hot(x, y - 12, w, h + 12, m.advance);
+        ui.closeBox(ctx, x + w - 18, y - 8, m.skip);
       },
     };
     return ui.push(m);
@@ -467,6 +485,19 @@
   // is as tall as the longest description needs, as long as three rows still fit on the screen (a
   // description that still does not fit ends in an ellipsis). A list too long for the screen scrolls:
   // by the arrow keys, a dragging finger, the wheel, or the arrows beside it.
+  // a row of tabs, as wide as their words need, on a line; turn(i) for a tap on one
+  ui.tabs = function (ctx, names, now, x, y, w, h, turn) {
+    var C = TB.COL, ws = names.map(function (t) { return TB.measure(t); }), spare = (w - ws.reduce(function (a, b) { return a + b; }, 0)) / names.length, at = 0;
+    names.forEach(function (t, i) {
+      var a = Math.round(x + at), b = Math.round(x + (at += ws[i] + spare)) - (i < names.length - 1 ? 1 : 0), on = i === now;
+      ctx.fillStyle = on ? C.goldDark : "rgba(120,80,40,0.16)"; ctx.fillRect(a, y + (on ? 0 : 1), b - a, h - (on ? 0 : 1));
+      if (on) { ctx.fillStyle = C.gold; ctx.fillRect(a, y, b - a, 2); }
+      TB.text(ctx, t, Math.round((a + b) / 2), y + Math.floor(h / 2) - 3, { align: "center", color: on ? C.cream : C.inkSoft });
+      ui.hot(a, y - 2, b - a, h + 3, function () { turn(i); });
+    });
+    ctx.fillStyle = C.goldDark; ctx.fillRect(x, y + h, w, 1);
+  };
+
   function menuLayout(items, w, rowH, gutter) {
     var rows = [], hts = [], total = 0;
     for (var i = 0; i < items.length; i++) {
@@ -491,7 +522,15 @@
   TB.menu = function (cfg) {
     var m = {
       kind: "menu", sel: 0, scroll: 0, cfg: cfg, hideUnder: !!cfg.hideUnder, rows: 1, lay: null, need: 0,
-      items: function () { return typeof cfg.items === "function" ? cfg.items() : cfg.items; },
+      // cfg.tabs: names of pages along the top; items and titleRight are then asked with the number of the page
+      tab: cfg.tab || 0,
+      items: function (p) { return typeof cfg.items === "function" ? cfg.items(p === undefined ? m.tab : p) : cfg.items; },
+      turn: function (p) {
+        var n = cfg.tabs.length;
+        p = (p + n) % n;
+        if (p === m.tab) return;
+        m.tab = p; m.sel = 0; m.scroll = 0; m.armed = undefined; m.lay = null; TB.sfx("move");
+      },
       // armed: the label of the row the player chose to look at (the row shown when the menu opened, a
       // tapped row, or one reached with the arrow keys). Only that row is chosen by the next tap: not a
       // row that slid under the finger when the one above it left the list, or that a drag carried along.
@@ -500,7 +539,7 @@
       // ({ label, desc, onPick, keep, focus }: label and desc may be functions; focus starts the menu on it).
       // onBtn: the keys are on the button, not on a row. Down from the last row and up from the first reach it.
       onBtn: !!(cfg.button && cfg.button.focus),
-      arm: function () { var a = m.items()[m.sel]; m.armed = a && !m.onBtn ? String(a.label) : null; },
+      arm: function () { m.shrunk = false; var a = m.items()[m.sel]; m.armed = a && !m.onBtn ? String(a.label) : null; },
       pickBtn: function () {
         var b = cfg.button;
         if (!b) return;
@@ -530,10 +569,16 @@
         m.pick(i);
       },
       update: function () {
-        var n = m.items().length, inp = TB.input;
+        var inp = TB.input;
+        if (cfg.tabs && (inp.pressed("left") || inp.pressed("right"))) m.turn(m.tab + (inp.pressed("right") ? 1 : -1));
+        var n = m.items().length;
         if (!n) { if (inp.pressed("cancel") || inp.pressed("confirm")) m.cancel(); return; }
         if (m.sel >= n) m.sel = n - 1;
         if (m.armed === undefined) m.arm();
+        // the row that was chosen has gone (the last of a thing sold): the next Enter only chooses what took its place
+        if (n < m.had && m.armed && String(m.items()[m.sel].label) !== m.armed) m.shrunk = true;
+        m.had = n;
+        if (m.shrunk && inp.pressed("confirm")) { inp.consume("confirm"); m.arm(); TB.sfx("move"); return; }
         var btn = cfg.button;
         if (inp.pressed("down")) {
           if (btn && m.onBtn) { m.onBtn = false; m.sel = 0; } else if (btn && m.sel === n - 1) m.onBtn = true; else m.sel = (m.sel + 1) % n;
@@ -579,12 +624,16 @@
         var lw = side ? Math.max(178, Math.round(w * 0.55)) : w;
         var closable = !cfg.noCancel, edge = closable ? 19 : 0;
         // a title too long for the panel (a confirm question on a phone) wraps instead of running off it
-        var tr = cfg.titleRight ? String(typeof cfg.titleRight === "function" ? cfg.titleRight() : cfg.titleRight) : "";
+        var tr = cfg.titleRight ? String(typeof cfg.titleRight === "function" ? cfg.titleRight(m.tab) : cfg.titleRight) : "";
         var tl = cfg.title ? TB.wrap(cfg.title, w - 18 - edge - (tr ? TB.measure(tr) + 8 : 0), "b") : [];
         var titleH = tl.length ? 4 + tl.length * 12 : closable ? 16 : 4;
-        var subText = cfg.sub ? String(typeof cfg.sub === "function" ? cfg.sub() : cfg.sub) : "";
+        var subText = cfg.sub ? String(typeof cfg.sub === "function" ? cfg.sub(m.tab) : cfg.sub) : "";
         var sl = subText ? TB.wrap(subText, w - 18) : [];
-        var subH = sl.length ? sl.length * 10 + 1 : 0;
+        // cfg.art(page): a picture over the list ({ h, draw(ctx, x, y, w) }), or nothing for a page without one
+        var art = cfg.art ? cfg.art(m.tab) : null, artH = art ? art.h : 0;
+        var tabH = cfg.tabs ? 20 : 0, textH = tabH + (sl.length ? sl.length * 10 + 1 : 0), subH = textH + artH;
+        // (with tabs, the panel hangs from where its longest page would start: the tabs stay put as they are turned)
+        var pages = cfg.tabs ? cfg.tabs.map(function (_, p) { return m.items(p); }) : [items], every = pages.length > 1 ? [].concat.apply([], pages) : items;
         // the description area: as many lines as the longest description wants (it only ever grows, so
         // the panel does not twitch as the selection moves), while three rows still fit above it
         var hasDesc = cfg.desc !== false, dw = side ? w - lw - 14 : w - 18;
@@ -592,8 +641,8 @@
         var btn = cfg.button, btnH = btn ? (touch ? 32 : 28) : 0;   // the big button and the gap above it
         if (hasDesc) {
           if (m.dcW !== dw) { m.dcW = dw; m.dc = {}; m.need = 0; }
-          for (var q = 0; q < n + (btn ? 1 : 0); q++) {
-            var dq = q < n ? items[q].desc : btn.desc;
+          for (var q = 0; q < every.length + (btn ? 1 : 0); q++) {
+            var dq = q < every.length ? every[q].desc : btn.desc;
             if (!dq) continue;
             dq = String(typeof dq === "function" ? dq() : dq);
             var cnt = m.dc[dq];
@@ -621,9 +670,16 @@
         var rows = n ? m.vis(m.scroll) : 0;
         m.rows = rows;
         var listH = Math.min(L.total, room);
+        var tallest = listH;
+        pages.forEach(function (its, p) {
+          if (pages.length < 2) return;
+          var ar = cfg.art ? cfg.art(p) : null, more = (ar ? ar.h : 0) - artH;   // (how much more picture that page has than this one)
+          tallest = Math.max(tallest, Math.min(room - Math.max(0, more), menuLayout(its, lw, rowH, 0).total) + more);
+        });
+        if (pages.length > 1) listH = Math.min(tallest, Math.max(listH, rowH * 3));
         var h = titleH + subH + 10 + (side ? Math.max(listH, descH + btnH) : listH + descH + btnH);
         var x = cfg.x !== undefined ? cfg.x : Math.round((view.w - w) / 2);
-        var y = cfg.y !== undefined ? cfg.y : Math.round((view.h - h) / 2);
+        var y = cfg.y !== undefined ? cfg.y : Math.round((view.h - h - (side ? 0 : tallest - listH)) / 2);
         if (x + w > view.w - 4) x = view.w - 4 - w;
         if (y + h > view.h - 4) y = view.h - 4 - h;
         if (x < 4) x = 4;
@@ -639,7 +695,9 @@
           if (tr) TB.text(ctx, tr, x + w - 9 - edge, cy + 1, { align: "right", color: TB.COL.inkSoft });
         }
         if (titleH > 4) cy += titleH - 1;
-        for (var si = 0; si < sl.length; si++) TB.text(ctx, sl[si], x + 9, cy - 2 + si * 10, { color: TB.COL.inkSoft });
+        if (cfg.tabs) ui.tabs(ctx, cfg.tabs, m.tab, x + 7, cy - 1, w - 14, 16, m.turn);
+        for (var si = 0; si < sl.length; si++) TB.text(ctx, sl[si], x + 9, cy + tabH - 2 + si * 10, { color: TB.COL.inkSoft });
+        if (art) art.draw(ctx, x + 6, cy + textH - 2, w - 12, isTop);
         cy += subH;
         var rw = lw - 8 - gutter, ry = cy;
         for (var r = 0; r < rows; r++) {
@@ -730,17 +788,30 @@
   };
 
   // onBack (optional): the card then has a Back button (and Escape) that closes it and calls onBack instead of cb.
-  TB.askName = function (title, initial, cb, onBack) {
+  // What somebody wrote in the guest book, in letters the font has: hearts are kept, other pictures are not. May be "".
+  TB.NOTE_MAX = 80;
+  TB.cleanNote = function (raw) {
+    var fr = TB.sheets.font && TB.sheets.font.frames, out = "";
+    var s = String(raw || "").replace(/\u2764|\ud83d[\udc93-\udc9f\udda4]|\ud83e[\udd0d\udd0e\udde1]/g, "\u2665").replace(/\s+/g, " ");
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i), sub = FOLD.hasOwnProperty(ch) ? FOLD[ch] : ch;
+      for (var k = 0; k < sub.length; k++) if (sub === " " || !fr || fr["f_" + sub.charCodeAt(k)]) out += sub.charAt(k);
+    }
+    return out.replace(/ +/g, " ").trim().slice(0, TB.NOTE_MAX).trim();
+  };
+  // note: a longer box, for a few words of one's own (TB.cleanNote) in place of a name
+  TB.askName = function (title, initial, cb, onBack, note) {
     var wrap = document.createElement("div");
     wrap.className = "tb-ask";
     wrap.innerHTML =
       '<form class="tb-ask-card"><label for="tb-ask-input"></label>' +
-      '<input id="tb-ask-input" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false">' +
+      (note ? '<textarea id="tb-ask-input" rows="4" maxlength="' + TB.NOTE_MAX + '" autocapitalize="sentences"></textarea>'
+        : '<input id="tb-ask-input" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false">') +
       '<button type="submit">OK</button>' +
       (onBack ? '<button type="button" class="tb-ask-back" style="background:#e8decb;font-weight:400">Back</button>' : '') +
       '</form>';
     wrap.querySelector("label").textContent = title;
-    var inputEl = wrap.querySelector("input");
+    var inputEl = wrap.querySelector("#tb-ask-input");
     inputEl.value = initial || "";
     document.body.appendChild(wrap);
     var blocker = { kind: "ask", update: function () {}, draw: function () {} };
@@ -758,9 +829,15 @@
       wrap.querySelector(".tb-ask-back").addEventListener("click", back);
       inputEl.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Esc") back(e); });
     }
+    if (note) inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); wrap.querySelector("button[type=submit]").click(); } });
     wrap.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault();
-      var typed = String(inputEl.value || ""), v = TB.cleanName(typed);
+      var typed = String(inputEl.value || ""), v = note ? TB.cleanNote(typed) : TB.cleanName(typed);
+      if (note && !v) {
+        wrap.querySelector("label").textContent = typed.replace(/\s/g, "") ? "The book only takes Latin letters. Try other words." : "Write something first.";
+        inputEl.focus();
+        return;
+      }
       if (!v && typed.replace(/\s/g, "")) {
         // a name the font cannot write at all (Cyrillic, kanji, emoji): say so, do not quietly call them Pup
         wrap.querySelector("label").textContent = "The wall ledger only takes Latin letters. Try another spelling.";

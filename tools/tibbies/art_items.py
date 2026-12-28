@@ -385,6 +385,45 @@ icon("cheese", """
 ................
 """, "h=y4 t=y3 m=y2 d=y1")
 
+# the two other cheeses a chest in the caves can hold: a soft white round with a wedge out of it, and an old blue one
+icon("cheese_soft", """
+................
+................
+................
+................
+....wwwwwwww....
+..wwwwwwwwwwww..
+.wwwwwwwwwwwwww.
+.swwwwwwwwwhhhh.
+.sswwwwwwwhtttt.
+.ssssssswhttttt.
+.sssssssshttttt.
+..sssssssshttt..
+....sssssss.....
+................
+................
+................
+""", "w=cream s=pl2 h=y4 t=y3")
+
+icon("cheese_blue", """
+................
+................
+.............hh.
+...........hhtt.
+.........hhttbt.
+.......hhttttbt.
+.....hhttbttttt.
+...hhttttbbtttt.
+.hhttbttttttbtt.
+.ttttbbttttttbt.
+.tbtttttttbtttt.
+.tbbttttttbbttt.
+.kkkkkkkkkkkkkk.
+................
+................
+................
+""", "h=cream t=pl2 b=b2 k=pl1")
+
 icon("apple", """
 ................
 .........gg.....
@@ -1520,7 +1559,27 @@ icon("bean_pouch", """
 ................
 """, "h=d4 l=d3 m=d2 d=d1 s=wd1 y=y2 g=g3 G=g1")
 
-EXTRAS = ["gift", "bag", "unknown", "photo", "balloon", "prayer_wheel", "moonstone", "wool_coat", "bean_pouch"]
+# a picnic basket with a checked cloth tucked in it: what is eaten out of it lasts longer
+icon("picnic", """
+................
+.....ssssss.....
+....sS....Ss....
+...sS......Ss...
+...s........s...
+..rwrwrwrwrwrw..
+..wrwrwrwrwrwr..
+.hhhhhhhhhhhhhh.
+.lmllmllmllmllm.
+.mllmllmllmllmd.
+.llmllmllmllmld.
+.lmllmllmllmldd.
+..mmmmmmmmmmdd..
+..dddddddddddd..
+................
+................
+""", "h=d4 l=d3 m=d2 d=d1 s=wd1 S=d1 r=r2 w=cream")
+
+EXTRAS = ["gift", "bag", "unknown", "photo", "balloon", "prayer_wheel", "moonstone", "wool_coat", "bean_pouch", "picnic"]
 
 # ---------------------------------------------------------------------------
 # Save, previews, checks
@@ -1848,7 +1907,7 @@ icon("garden_shears", """
 
 REQUIRED = """green_bean biscuit bone tennis_ball pingpong_ball paddle stick great_stick feather pinecone watch_supper dream_catcher rattle_sock cheese_board wrapped_gift garden_basket round_things bell_pole apple_basket sun_kit stone_seat snow_coffee warm_nest momo_lunch garden_shears
 squeaky_duck
-river_stone old_boot bell butter_tea momo cheese apple berries mushroom carrot pumpkin sunflower
+river_stone old_boot bell butter_tea momo cheese cheese_soft cheese_blue apple berries mushroom carrot pumpkin sunflower
 flower bean_seeds carrot_seeds pumpkin_seeds sunflower_seeds watering_can khata prayer_flag lantern
 cushion blanket squeaky_toy sock iced_coffee headphones sunglasses snowflake star flower_crown map
 camera book key letter collar_red collar_blue collar_gold bandana charm_bell charm_lion charm_moon

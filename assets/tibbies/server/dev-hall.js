@@ -104,7 +104,7 @@ async function pretend(ask, connect) {
   for (let i = 0; i < 14; i++) {
     const who = { key: key(i), name: [(i * 7 + 3) % LIMITS.names, (i * 5) % LIMITS.titles], look: look(i) };
     await ask("/score", { ...who, floor: 4 + ((i * 11) % 33), pong: (i * 5) % 19, given: (i * 370) % 2900 }, "p" + i);
-    await ask("/book", { ...who, note: (i * 3) % LIMITS.notes }, "p" + i);
+    await ask("/book", { ...who, note: i % 3 ? (i * 3) % LIMITS.notes : ["For Maple, the best girl. She would have loved the wall.", "hi!!", "My daughter named her tibbie after our old dog and we both cried a little. Thank you \u2665", "WOOF", "floor 30 or bust"][i / 3] }, "p" + i);
     if (i < 9) {
       const c = await connect("p" + i, () => {});
       await c.say(JSON.stringify(["hi", who.key, who.name, who.look]));

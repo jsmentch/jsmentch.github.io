@@ -3,7 +3,8 @@
 (function () {
   "use strict";
 
-  var TB = (window.TB = { VERSION: 1 });
+  var TB = (window.TB = {});
+  TB.VERSION = "2.0";   // goes up with every version put live (shown on the title screen and in Settings)
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -457,7 +458,7 @@
       wheels: {},        // wheel id -> day spun
       // bosses: kind -> times shooed. brave: id (or "you") -> 1, there when The Cone was shooed.
       // runs: cave runs come back from. from: the start floor last chosen (1, 6, 11 or 16).
-      delve: { best: 0, runs: 0, gear: [], charms: {}, banked: 0, bosses: {}, brave: {}, from: 1 },
+      delve: { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, from: 1 },
       settings: { sound: true, music: true },
       facts: [],
       seenEnding: false,
@@ -518,10 +519,22 @@
     return s;
   };
 
+  // The save as this tab last read or wrote it. If it is anything else by the time of the next write, another tab
+  // has been playing: this one is stale, and must not put its old valley over the newer one (main.js: gone).
+  var kept, UNREAD = {};
+  kept = UNREAD;
+  store.stale = false;
+  store.check = function () {
+    var now;
+    if (store.stale || kept === UNREAD || store.failed) return;
+    try { now = window.localStorage.getItem(SAVE_KEY); } catch (e) { return; }
+    if (now !== kept) store.stale = true;
+  };
   store.load = function () {
     if (unsaved()) return true;
-    var s = null;
-    try { s = JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { s = null; }
+    var s = null, raw = null;
+    try { raw = window.localStorage.getItem(SAVE_KEY); s = JSON.parse(raw || "null"); } catch (e) { s = null; }
+    kept = raw; store.stale = false;
     var f = store.fresh();
     if (s && s.v === 1) {
       // fill in anything a newer build added
@@ -541,9 +554,13 @@
 
   store.write = function () {
     if (!TB.state) return;
+    store.check();
+    if (store.stale) return;
     TB.state.lastSeen = Date.now();
     try {
-      window.localStorage.setItem(SAVE_KEY, JSON.stringify(TB.state));
+      var text = JSON.stringify(TB.state);
+      window.localStorage.setItem(SAVE_KEY, text);
+      kept = text;
       store.failed = false;
     } catch (e) {
       store.failed = true;
@@ -559,6 +576,7 @@
   store.reset = function () {
     var keep = TB.state && TB.state.settings;
     try { window.localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    kept = null; store.stale = false;
     TB.state = store.fresh();
     if (keep) TB.state.settings = keep;
   };
@@ -567,6 +585,9 @@
     if (unsaved()) return true;
     try { var s = JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null"); return !!(s && s.started); } catch (e) { return false; }
   };
+
+  // "1 biscuit", "12 biscuits"
+  TB.biscuits = function (n) { return n + (n === 1 ? " biscuit" : " biscuits"); };
 
   // inventory helpers
   TB.inv = {

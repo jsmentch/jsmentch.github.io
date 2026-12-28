@@ -126,6 +126,7 @@
     var st = TB.state, out = [];
     (D.friendList || []).forEach(function (id) {
       if (st.flags["fa_" + id] || !game.friendHere(id)) return;
+      if (TB.scene === TB.play && TB.play.animal && !TB.play.animal(id)) return;   // (they take their place the next time you come out: said then, not before)
       st.flags["fa_" + id] = 1;
       if (game.friendStage(id) === 0 && id !== "gonpo" && !D.friends[id].comesWith) out.push(id);
     });
@@ -373,6 +374,13 @@
     return on === false || st.followers.indexOf(id) >= 0;
   };
 
+  // Who walks behind you, first to last. set: a new order, kept from then on (somebody asked along later goes last).
+  game.lineOrder = function (set) {
+    var st = TB.state;
+    if (set) { st.followers = set.slice(); st.flags.ownOrder = 1; game.assignRoles(); TB.store.write(); }
+    var line = (game.line || []).filter(function (id) { return st.followers.indexOf(id) >= 0; });
+    return line.concat(st.followers.filter(function (id) { return line.indexOf(id) < 0; }));
+  };
   var TRAIL_HALF = 7.5;   // half a tibbie's room on the trail: two tibbies walk 15 pixels apart
 
   game.assignRoles = function (now) {
@@ -392,8 +400,9 @@
     st.followers = kept;
     // The line behind you: everybody gets room according to size (trailHalf: half the room one takes; a
     // mastiff's is about three times a tibbie's). followGap is how far back along the trail each one walks.
-    var back = 0, prev = TRAIL_HALF;
-    function fallIn(a) { var h = a.trailHalf || TRAIL_HALF; back += prev + h; prev = h; a.followGap = back; }
+    // They line up as they are met below, or in the order the player put them in (game.lineOrder).
+    var back = 0, prev = TRAIL_HALF, line = [];
+    function fallIn(a, id, bro) { line.push({ a: a, id: id, bro: bro }); }
     function wallTurn(id) { return night ? (TB.hash(id) + st.day) % 4 === 0 : (TB.hash(id) + hour) % 3 !== 0; }
     var om = play.oldmonk || null, warmId = footWarmer(ids, wallTurn);
     ids.forEach(function (id, order) {
@@ -404,7 +413,7 @@
       if (fidx >= 0) {
         if (dog.mode !== "follow") { dog.mode = "follow"; dog.path = null; if (now && TB.player) { dog.x = TB.player.x; dog.y = TB.player.y; } }
         dog.followIndex = fi++; dog.ignoreLock = true; dog.lazy = false;
-        fallIn(dog);
+        fallIn(dog, id);
         return;
       }
       if (id === warmId) {
@@ -439,7 +448,7 @@
     var fr = play.francois;
     if (fr && !fr.frozen) {
       var ff = st.followers.indexOf("francois");
-      if (ff >= 0) { fr.mode = "follow"; fr.followIndex = fi++; fr.path = null; fallIn(fr); }
+      if (ff >= 0) { fr.mode = "follow"; fr.followIndex = fi++; fr.path = null; fallIn(fr, "francois"); }
       else if (fr.mode === "follow") { fr.mode = "post"; fr.post = null; }
     }
     // The friends who are not tibbies, and the cats (play.walkWith gets them up from their posts and sends
@@ -456,10 +465,16 @@
       walkers.forEach(function (w) {
         var a = play.walkWith(w.id, true), bro = F[w.id].twin && play.animal(F[w.id].twin);
         if (!a) return;
-        fallIn(a);
-        if (bro && bro.mode === "follow") { back += 16; prev = bro.trailHalf || TRAIL_HALF; bro.followGap = back; }
+        fallIn(a, w.id, bro && bro.mode === "follow" ? bro : null);
       });
     }
+    if (st.flags.ownOrder) line.sort(function (p, q) { return st.followers.indexOf(p.id) - st.followers.indexOf(q.id); });
+    line.forEach(function (w) {
+      var h = w.a.trailHalf || TRAIL_HALF;
+      back += prev + h; prev = h; w.a.followGap = back;
+      if (w.bro) { back += 16; prev = w.bro.trailHalf || TRAIL_HALF; w.bro.followGap = back; }
+    });
+    game.line = line.map(function (w) { return w.id; });
     // where the line ends: Sprinkles, on his way home to Leo, walks behind everybody
     play.followEnd = back + prev;
   };
@@ -489,7 +504,7 @@
     var st = TB.state, n = 0, hearts = 0;
     Object.keys(st.pack).forEach(function (id) { n++; hearts += st.pack[id].hearts || 1; });
     if (n < 2) return 0;
-    var r = 1.5 + n * 0.9 + hearts * 0.25;   // (the 1.5 is so that a pack of two is not a long wait for a wedge of cheese)
+    var r = 1 + n * 0.12 + hearts * 0.03;   // (the 1.5 is so that a pack of two is not a long wait for a wedge of cheese)
     if (TB.hasTalent("lookout")) r *= 1.3;
     if (st.flags.blessedDay === st.day) r *= 1.2;
     return r;
@@ -518,7 +533,7 @@
   game.awayEarnings = function () {
     var st = TB.state;
     var mins = Math.max(0, (Date.now() - (st.lastSeen || Date.now())) / 60000);
-    var cap = TB.hasTalent("napper") ? 8 * 60 : 4 * 60;
+    var cap = TB.hasTalent("napper") ? 4 * 60 : 2 * 60;
     var counted = Math.min(mins, cap);
     var earned = Math.floor(game.watchRate() * counted * 0.5);
     return { mins: mins, earned: earned, capped: mins > cap };
@@ -592,44 +607,71 @@
   };
 
   // ---------------------------------------------------------------- cave gear
+  // st.delve.pts: how much of each piece you have, in points. st.delve.on: what is on, a piece for each slot.
   function kit() {
-    var d = TB.state.delve;
-    if (!d.kit) d.kit = {};
-    if (!d.worn) d.worn = { toy: null, wear: null };
+    var st = TB.state, d = st.delve;
+    if (!d.on) d.on = {};
+    if (d.pts) return d;
+    // A save from before there were levels: charms went to 5 and were all on at once, gear came in three makes.
+    // Everything is kept, and the best of each slot is put on (what was already on stays on).
+    d.pts = {};
+    var had = false, ch = d.charms || {}, old = d.kit || {}, on = d.worn || {};
+    Object.keys(ch).forEach(function (id) { if (D.gear[id] && ch[id] > 0) { had = true; d.pts[id] = D.gearNeed([1, 2, 2, 3, 3][Math.min(ch[id], 5) - 1]); } });
+    Object.keys(old).forEach(function (id) { if (D.gear[id] && old[id] > 0) { had = true; d.pts[id] = D.gearNeed(Math.min(old[id], 3)); } });
+    D.gearSlotIds.forEach(function (slot) {
+      var best = on[slot] && d.pts[on[slot]] ? on[slot] : null;
+      if (!best && !(slot in on)) D.gearIds.forEach(function (id) { if (D.gear[id].slot === slot && d.pts[id] && (!best || d.pts[id] > d.pts[best])) best = id; });
+      d.on[slot] = best;
+    });
+    if (had) st.flags.gearNews = 1;
+    delete d.kit; delete d.worn; delete d.charms;
     return d;
   }
-  game.gearTier = function (id) { return D.gear[id] ? kit().kit[id] || 0 : 0; };
-  game.gearName = function (id, tier) { return D.gear[id].names[TB.clamp((tier || game.gearTier(id) || 1) - 1, 0, 2)]; };
-  game.gearWorn = function (slot) { var d = kit(), id = d.worn[slot]; return id && D.gear[id] && d.kit[id] ? id : null; };
-  // what the next make costs, or null when it is already the best there is
+  game.gearPts = function (id) { return D.gear[id] ? kit().pts[id] || 0 : 0; };
+  game.gearTier = function (id) { return D.gearLevel(game.gearPts(id)); };   // its level: 0 when there is none
+  game.gearName = function (id) { return D.gear[id].name; };
+  game.gearTell = function (id, l) { return D.gear[id].tell(l || Math.max(1, game.gearTier(id))); };
+  game.gearWorn = function (slot) { var d = kit(), id = d.on[slot]; return id && D.gear[id] && d.pts[id] ? id : null; };
+  // how far along to the next level, in words
+  // (pts: with this many points, if not what there is now). A bit of the way is never told as none of it
+  game.gearFar = function (id, pts) {
+    var p = pts === undefined ? game.gearPts(id) : pts, l = D.gearLevel(p), a = l ? D.gearNeed(l) : 0;
+    return p > a ? Math.max(1, Math.floor(100 * (p - a) / (D.gearNeed(l + 1) - a))) : 0;
+  };
+  game.gearProgress = function (id, pts) {
+    var l = D.gearLevel(pts === undefined ? game.gearPts(id) : pts);
+    return l ? game.gearFar(id, pts) + "% of the way to level " + (l + 1) : "";
+  };
+  // more of a piece: found in a chest or bought. It goes on by itself only when nothing else is in its place
+  game.gearAdd = function (id, pts) {
+    var d = kit(), slot = D.gear[id].slot, was = game.gearTier(id);
+    d.pts[id] = (d.pts[id] || 0) + pts;
+    if (!game.gearWorn(slot)) d.on[slot] = id;
+    return { was: was, now: game.gearTier(id), on: d.on[slot] === id };
+  };
+  // what the trader asks for the next level: less, the more of the way there you have found yourself
   game.gearCost = function (id) {
-    var t = game.gearTier(id);
-    if (t >= 3) return null;
-    var c = D.gearCost[t];
-    return { b: TB.hasTalent("charmer") ? Math.round(c.b * 0.8) : c.b, m: c.m };
+    var l = game.gearTier(id), c = D.gearCost(l + 1), from = l ? D.gearNeed(l) : 0, to = D.gearNeed(l + 1);
+    var left = (to - game.gearPts(id)) / (to - from), b = c.b * left * (TB.hasTalent("charmer") ? 0.8 : 1);
+    return { b: Math.max(5, Math.round(b / 5) * 5), m: Math.ceil(c.m * left) };
   };
   game.gearCanBuy = function (id) {
     var c = game.gearCost(id);
-    return !!c && TB.state.biscuits >= c.b && TB.inv.count("moonstone") >= c.m;
+    return TB.state.biscuits >= c.b && TB.inv.count("moonstone") >= c.m;
   };
   game.gearBuy = function (id) {
-    var st = TB.state, d = kit(), c = game.gearCost(id), g = D.gear[id];
-    if (!c || !game.gearCanBuy(id)) { TB.sfx("nope"); return false; }
+    var st = TB.state, c = game.gearCost(id), g = D.gear[id];
+    if (!game.gearCanBuy(id)) { TB.sfx("nope"); return false; }
     st.biscuits -= c.b;
     if (c.m) TB.inv.take("moonstone", c.m);
-    d.kit[id] = game.gearTier(id) + 1;
-    if (!game.gearWorn(g.slot)) d.worn[g.slot] = id;
-    TB.sfx(d.kit[id] > 1 ? "levelup" : "coin");
-    // the first make says how it is used, because nothing about it is pressed
-    if (d.kit[id] === 1) TB.toast(game.gearName(id) + (d.worn[g.slot] === id ? (g.slot === "toy" ? ", carried" : ", on") : ", packed away") + ". It works by itself in the Dream Caves: nothing to press.", g.icon, 6);
-    else TB.toast(game.gearName(id) + ". " + g.tiers[d.kit[id] - 1], g.icon, 5);
+    var r = game.gearAdd(id, D.gearNeed(game.gearTier(id) + 1) - game.gearPts(id));
+    TB.sfx(r.now > 1 ? "levelup" : "coin");
+    TB.toast(g.name + ", level " + r.now + ". " + g.tell(r.now) + (r.was ? "" : r.on ? " It is on." : " It is in your bag."), g.icon, 5);
     TB.store.write();
     return true;
   };
-  game.gearToggle = function (id) {
-    var d = kit(), g = D.gear[id];
-    if (!g || !d.kit[id]) return;
-    d.worn[g.slot] = d.worn[g.slot] === id ? null : id;
+  game.gearWear = function (slot, id) {
+    kit().on[slot] = id && D.gear[id] && D.gear[id].slot === slot && game.gearPts(id) ? id : null;
     TB.sfx("select");
     TB.store.write();
   };
@@ -644,7 +686,7 @@
     var shop = D.shops[shopId], st = TB.state;
     function buyMenu() {
       TB.menu({
-        title: shop.title, width: 190, titleRight: function () { return st.biscuits + " biscuits"; },
+        title: shop.title, width: 190, titleRight: function () { return TB.biscuits(st.biscuits); },
         items: function () {
           return shop.stock.map(function (id) {
             var item = D.items[id], p = game.price(id);
@@ -665,7 +707,7 @@
     }
     function sellMenu() {
       TB.menu({
-        title: "Sell", width: 190, titleRight: function () { return st.biscuits + " biscuits"; },
+        title: "Sell", width: 190, titleRight: function () { return TB.biscuits(st.biscuits); },
         items: function () {
           var ids = TB.inv.list().filter(function (id) { return D.items[id] && D.items[id].sell > 0; });
           if (!ids.length) return [{ label: "Nothing to sell", disabled: true }];
@@ -684,7 +726,7 @@
       // closing one of them comes back to the stall, not to the valley.
       TB.menu({ title: shop.title, desc: false, width: 130, hideUnder: true, items: [
         { label: "Buy", keep: true, onPick: buyMenu }, { label: "Sell", keep: true, onPick: sellMenu },
-        { label: "Cave gear", keep: true, onPick: function () { TB.screens.gear(true); } }, { label: "Never mind" },
+        { label: "Cave gear", keep: true, onPick: function () { TB.screens.gear(); } }, { label: "Never mind" },
       ] });
     } else buyMenu();
   };
@@ -725,10 +767,10 @@
       if (lootWeight(spot.zone, alt) < lootWeight(spot.zone, item)) item = alt;
     }
     var n = game.findCount(TB.hasTalent("digger"));
-    var coins = 2 + TB.randInt(5) + (lucky ? 3 : 0);
+    var coins = 1 + TB.randInt(3) + (lucky ? 1 : 0);
     TB.inv.add(item, n);
     game.earn(coins, false, spot.tx * T + 8, spot.ty * T);
-    TB.toast("Dug up " + (n > 1 ? n + " × " : "") + D.items[item].name + " and " + coins + " biscuits.", D.itemIcon(item), 3);
+    TB.toast("Dug up " + (n > 1 ? n + " × " : "") + D.items[item].name + " and " + TB.biscuits(coins) + ".", D.itemIcon(item), 3);
     TB.emit("dig", item);
   };
 
@@ -806,7 +848,7 @@
     TB.toast(r.done, D.itemIcon(id));
     return true;
   };
-  game.HOME_PURSE = 20;          // biscuits each tibbie brings home on joining the pack
+  game.HOME_PURSE = 10;          // biscuits each tibbie brings home on joining the pack
   // A game from before tibbies brought biscuits home: the pack turns out its pockets, once, for everyone already in.
   game.pursePay = function () {
     var st = TB.state, n = TB.packSize(), owed = n - (st.flags.purse || 0);

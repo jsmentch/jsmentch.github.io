@@ -1,7 +1,8 @@
 /* Little Lions: the shared part. Score board, guest book and the Far Meadow.
  *
- * Nobody can send words. Every message is a few whole numbers that point into lists the game already has
- * (names, phrases, looks), so there is nothing to approve or to filter. No accounts are kept: a player is known
+ * In the meadow nobody can send words: every message is a few whole numbers that point into lists the game
+ * already has. The guest book is the one place to type (okNote): one short line each, shown as it was written.
+ * Nothing is approved or filtered; the owner can take a line out (admin: unsign). No accounts are kept: a player is known
  * by the SHA-256 of a random key made in their own browser. An address is only ever kept as a hash with a salt
  * that is thrown away every day, to stop one place from using up everybody's share.
  *
@@ -10,7 +11,7 @@
  * whatever is not in storage: so its storage is five values (day, scores, book, visits, causes), five rows to wake up. */
 
 // How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16 };
+const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, note: 80, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
 const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
@@ -24,18 +25,23 @@ const whole = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 0
 // (or, from a copy of the game loaded before that, a pair of numbers into the old lists)
 const okName = (n) => typeof n === "string" ? n.length >= 1 && n.length <= 12 && n === n.trim() && /^[\w \-'\u2019\u00c0-\u00ff]+$/.test(n)
   : Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
+// a line in the guest book: up to 80 of the characters the game can draw, or the number of an old set phrase
+const okNote = (w) => whole(w, LIMITS.notes) || (typeof w === "string" && w.length >= 1 && w.length <= LIMITS.note && w === w.trim() &&
+  /^[ -~\u00a1-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u2190-\u2193\u2605\u2665\u266a]+$/.test(w));
 const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
 // what went down on somebody's deepest trip: who they went as (a), the team (t), each [who, level of their move,
-// steps past Master]; cave gear (g: carried, its make, worn, its make); the general cards taken (u). Numbers only.
+// steps past Master]; cave gear (g: carried, its level, worn, its level; c: charm, its level, collar, its level); the general cards taken (u). Numbers only.
 const okMove = (m) => Array.isArray(m) && m.length === 3 && whole(m[0], LIMITS.who) && whole(m[1], 6) && whole(m[2], 500);
 function okRun(r) {
   if (!r || typeof r !== "object" || Array.isArray(r)) return null;
   if (!Array.isArray(r.t) || r.t.length > 8 || !r.t.every(okMove)) return null;
   if (r.a !== undefined && r.a !== null && !okMove(r.a)) return null;
-  if (!Array.isArray(r.g) || r.g.length !== 4 || !whole(r.g[0], LIMITS.gear) || !whole(r.g[1], 4) || !whole(r.g[2], LIMITS.gear) || !whole(r.g[3], 4)) return null;
+  if (!Array.isArray(r.g) || r.g.length !== 4 || !whole(r.g[0], LIMITS.gear) || !whole(r.g[1], 100) || !whole(r.g[2], LIMITS.gear) || !whole(r.g[3], 100)) return null;
+  if (r.c !== undefined && (!Array.isArray(r.c) || r.c.length !== 4 || !whole(r.c[0], LIMITS.gear) || !whole(r.c[1], 100) || !whole(r.c[2], LIMITS.gear) || !whole(r.c[3], 100))) return null;
   if (!Array.isArray(r.u) || r.u.length > 16 || !r.u.every((v) => whole(v, 10))) return null;
   const out = { t: r.t, g: r.g, u: r.u };
   if (r.a) out.a = r.a;
+  if (r.c) out.c = r.c;
   return out;
 }
 const okKey = (k) => typeof k === "string" && /^[0-9a-f]{32}$/.test(k);
@@ -236,6 +242,9 @@ export class Hall {
       const r = b.run && b.floor >= was.f ? okRun(b.run) : b.floor > was.f ? null : was.r;
       if (r) v.r = r;
       if (JSON.stringify(v) !== JSON.stringify(had)) { this.scores.set(id, v); this.trimScores(); await this.keep("scores"); }
+      // a new name or look shows beside their line in the guest book too
+      const bk = this.book.get(id);
+      if (bk && JSON.stringify([bk.n, bk.l]) !== JSON.stringify([b.name, b.look])) { bk.n = b.name; bk.l = b.look; await this.keep("book"); }
       return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id), given: this.rank("g", id) }, board: this.board() });
     }
     // Biscuits for somebody else: a cause (by number), or a player on the boards (by the first letters of their id).
@@ -255,7 +264,7 @@ export class Hall {
       await this.keep("scores");
       return answer({ ok: true, board: this.board() });
     }
-    if (!whole(b.note, LIMITS.notes)) return answer({ ok: false }, 400);
+    if (!okNote(b.note)) return answer({ ok: false }, 400);
     if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
     const v = { n: b.name, l: b.look, w: b.note, t: now }, had = this.book.get(id);
     if (!had || JSON.stringify([had.n, had.l, had.w]) !== JSON.stringify([v.n, v.l, v.w])) {
@@ -291,7 +300,7 @@ export class Hall {
     }
   }
   // The owner's tools, by the first eight letters of a player's id (the board shows them):
-  // list (everything, with ids), cause (set a cause's total), remove (their rows; they may post again), rename, bar (remove, and never again), unbar.
+  // list (everything, with ids), cause (set a cause's total), remove (their rows; they may post again), unsign (only their line in the guest book), rename, bar (remove, and never again), unbar.
   async admin(b) {
     const row = (e) => ({ id: e[0].slice(0, 8), name: e[1].n, floor: e[1].f, pong: e[1].p, given: e[1].g || e[1].x ? this.worth(e[1], "g") : undefined, note: e[1].w });
     if (b.do === "list") {
@@ -321,6 +330,12 @@ export class Hall {
         if (any) await this.keep(k);
       }
       return answer({ ok: true, changed: ids.size });
+    }
+    if (b.do === "unsign") {
+      let n = 0;
+      for (const i of ids) if (this.book.delete(i)) n++;
+      if (n) await this.keep("book");
+      return answer({ ok: true, changed: n });
     }
     if (b.do !== "remove" && b.do !== "bar") return answer({ ok: false, why: "do" }, 400);
     for (const i of ids) { await this.forget(i); if (b.do === "bar") this.barred.add(i); }

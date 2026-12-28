@@ -3,6 +3,7 @@
 
     python3 tools/tibbies/board_admin.py list
     python3 tools/tibbies/board_admin.py remove <id>          take their rows off (they may post again)
+    python3 tools/tibbies/board_admin.py unsign <id>          take out only their line in the guest book
     python3 tools/tibbies/board_admin.py rename <id> <name>   put another name on their rows
     python3 tools/tibbies/board_admin.py bar <id>             take their rows off, and never let them back
     python3 tools/tibbies/board_admin.py unbar <id>
@@ -18,7 +19,7 @@ URL = "https://little-lions.jsmentch.workers.dev/admin"
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("list", "remove", "rename", "bar", "unbar", "cause") or (argv[1] != "list" and len(argv) < 3) or (argv[1] in ("rename", "cause") and len(argv) < 4):
+    if len(argv) < 2 or argv[1] not in ("list", "remove", "unsign", "rename", "bar", "unbar", "cause") or (argv[1] != "list" and len(argv) < 3) or (argv[1] in ("rename", "cause") and len(argv) < 4):
         print(__doc__)
         return 2
     secret = os.environ.get("LIONS_ADMIN") or getpass.getpass("Admin secret: ")

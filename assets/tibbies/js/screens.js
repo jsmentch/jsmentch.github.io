@@ -17,19 +17,32 @@
       titleRight: function () { return "Day " + st.day; },
       items: function () {
         return [
-          { label: "Resume", icon: "items/paw" },
-          { label: "Pack Book", icon: "items/book", keep: true, onPick: screens.book },
-          { label: "Bag", icon: "items/bone", keep: true, onPick: screens.bag },
-          { label: "Cave gear", icon: "items/lantern", keep: true, onPick: function () { screens.gear(false); } },
           { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
-          st.as ? null : { label: "Your look", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
+          { label: "Bag", icon: "items/bone", keep: true, onPick: function () { screens.bag(); } },
+          { label: "Pack Book", icon: "items/book", keep: true, onPick: screens.book },
+          // (somebody who is not a tibbie looks as they look: only the name is theirs to change)
+          st.as ? { label: "Your name", icon: "items/bandana", keep: true, onPick: function () { TB.askName("What is your name?", st.name, TB.look.rename, function () {}); } }
+            : { label: "Your tibbie", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
           TB.net && TB.net.available() ? { label: "Score board", icon: "items/star", keep: true, onPick: function () { TB.board.show(); } } : null,
-          TB.net && TB.net.available() ? { label: "Other tibbies", icon: "items/letter", keep: true, onPick: TB.board.open } : null,
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
-          { label: "Sound: " + (st.settings.sound ? "on" : "off"), icon: "items/bell", keep: true, onPick: function () { st.settings.sound = !st.settings.sound; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
-          { label: "Music: " + (st.settings.music ? "on" : "off"), icon: "items/note", keep: true, onPick: function () { st.settings.music = !st.settings.music; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
-          { label: "How to play", icon: "items/bubble_question", onPick: screens.help },
+          { label: "Settings", icon: "items/bell", keep: true, onPick: screens.settings },
           { label: "Save and quit", icon: "items/key", onPick: function () { TB.play.save(); TB.setScene(TB.title); } },
+        ].filter(Boolean);
+      },
+    });
+  };
+
+  screens.settings = function () {
+    var st = TB.state;
+    function flip(k) { return function () { st.settings[k] = !st.settings[k]; if (TB.audio && TB.audio.apply) TB.audio.apply(); }; }
+    TB.menu({
+      title: "Settings", width: 170, desc: false, hideUnder: true, titleRight: "v" + TB.VERSION,
+      items: function () {
+        return [
+          { label: "Sound", right: st.settings.sound ? "on" : "off", icon: "items/bell", keep: true, onPick: flip("sound") },
+          { label: "Music", right: st.settings.music ? "on" : "off", icon: "items/note", keep: true, onPick: flip("music") },
+          { label: "How to play", icon: "items/bubble_question", keep: true, onPick: screens.help },
+          TB.net && TB.net.on() ? { label: "Take me off the boards", icon: "items/letter", keep: true, onPick: TB.board.leave } : null,
         ].filter(Boolean);
       },
     });
@@ -43,8 +56,9 @@
       ? game.S("help.menus_touch", ["In a menu, tap a row to choose it. A row with something to read shows it first: tap again to choose.", "Drag a long list up or down. The red cross in the corner closes a menu. So does a tap beside it."])
       : game.S("help.menus_keys", "In a menu: arrows to move, Enter to choose, Esc to go back. With a mouse, click a row, and click again if it has something to read. The red cross closes it."));
     var lines = input.touch
-      ? ["Drag anywhere to walk. Drag further, until the little square lights up, to run.", "Tap a thing to walk to it and use it. Tap twice to run there.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", friendsLine]
-      : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run, or double-click to run there.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", friendsLine];
+      ? ["Drag anywhere to walk. Drag further, until the little square lights up, to run.", "Tap a thing to walk to it and use it. Tap twice to run there.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "A bump takes hearts. With none left you wake up in bed, with half your biscuits and all your gear.", "A chest lets you pick one of three things. Cave gear is yours to keep. One charm, one collar, one thing carried and one worn can be on: choose in your Bag. Find the same one again and it gets better.", friendsLine]
+      : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run, or double-click to run there.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "A bump takes hearts. With none left you wake up in bed, with half your biscuits and all your gear.", "A chest lets you pick one of three things. Cave gear is yours to keep. One charm, one collar, one thing carried and one worn can be on: choose in your Bag. Find the same one again and it gets better.", friendsLine];
+    if (TB.net && TB.net.available()) lines.push("Other people play here too. Their tibbies walk in the Far Meadow: take the lane north of the great hall.");
     var at = 2;
     for (var i = 0; i < lines.length; i++) if (lines[i].indexOf("Find tibbies") === 0) { at = i; break; }
     lines = lines.slice(0, at).concat(menusLines, lines.slice(at));
@@ -115,68 +129,105 @@
   };
 
   // ---------------------------------------------------------------- bag
-  screens.bag = function () {
+  // Two pages: things, and everything that is for the Dream Caves (gear, charms, moonstones).
+  screens.bag = function (page) {
     var st = TB.state;
+    function thing(id) {
+      var item = D.items[id];
+      // nothing to do with it: no "Tap again to choose" under it (as for the charms)
+      return { label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id), desc: item.desc, keep: true, hint: itemActs(id).length ? undefined : "", onPick: function () { itemActions(id); } };
+    }
+    // The loadout: what is on in each of the four places. A row (or its square in the picture) opens the pieces for it
+    function cave() {
+      var rows = D.gearSlotIds.map(function (slot) {
+        var id = game.gearWorn(slot), n = D.gearIds.filter(function (g) { return D.gear[g].slot === slot && game.gearTier(g); }).length;
+        return {
+          label: id ? D.gear[id].name : D.gearSlots[slot] + ": nothing", icon: id ? D.gear[id].icon : undefined, keep: true,
+          right: id ? "Lv " + game.gearTier(id) : "", hint: n ? "Tap again to change" : "",
+          desc: D.gearSlots[slot] + ". " + (id ? game.gearTell(id) + " " + game.gearProgress(id) + "." + (n > 1 ? " You have " + (n - 1) + " more to pick from." : "") : n ? "Nothing on. You have " + n + " to pick from." : "None yet. Look in cave chests, or ask the trader."),
+          onPick: function () { screens.gearSlot(slot); },
+        };
+      });
+      if (TB.inv.count("moonstone") > 0) rows.push(thing("moonstone"));
+      return rows;
+    }
     TB.menu({
-      title: "Bag", width: 190, descLines: 3, titleRight: function () { return st.biscuits + " biscuits"; },
-      items: function () {
-        var ids = TB.inv.list().filter(function (id) { return D.items[id]; });
-        var rows = ids.map(function (id) {
-          var item = D.items[id];
-          // nothing to do with it: no "Tap again to choose" under it (as for the charms below)
-          return { label: item.name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id), desc: item.desc, keep: true, hint: itemActs(id).length ? undefined : "", onPick: function () { itemActions(id); } };
-        });
-        // charms from cave chests are kept for good: they are not things to use, but this is where one looks for them
-        var CH = (TB.delve && TB.delve.charms) || {}, got = (st.delve && st.delve.charms) || {};
-        Object.keys(CH).forEach(function (id) {
-          if (got[id] > 0) rows.push({ label: CH[id].name, icon: "items/" + id, right: "Lv " + got[id], desc: CH[id].desc + " A cave charm: it works by itself in the Dream Caves.", keep: true, hint: "", onPick: function () { TB.sfx("nope"); } });
-        });
-        if (!rows.length) return [{ label: "Empty", desc: "Sniff around. Something is always buried.", disabled: true }];
-        return rows;
+      title: "Bag", width: 200, descLines: 3, art: function (p) { return p === 1 && view.h >= 210 ? loadout : null; }, tabs: ["Things", "Cave gear"], tab: page || 0,
+      titleRight: function () { return TB.biscuits(st.biscuits); },
+      items: function (p) {
+        if (p === 1) return cave();
+        var rows = TB.inv.list().filter(function (id) { return D.items[id] && id !== "moonstone"; }).map(thing);
+        return rows.length ? rows : [{ label: "Empty", desc: "Sniff around. Something is always buried.", disabled: true }];
       },
     });
   };
 
   // ---------------------------------------------------------------- cave gear
-  // At the trader's stall (shop) the gear can be bought and made better; anywhere else it can only be put on or taken off.
-  screens.gear = function (shop) {
-    var st = TB.state;
-    function costText(c) { return c.b + " biscuits" + (c.m ? " and " + c.m + " moonstone" + (c.m > 1 ? "s" : "") : ""); }
-    function actions(id) {
-      var g = D.gear[id], tier = game.gearTier(id), c = game.gearCost(id), acts = [];
-      if (shop && c) {
-        acts.push({
-          label: (tier ? "Make it better: " : "Buy: ") + costText(c), disabled: !game.gearCanBuy(id),
-          desc: game.gearName(id, tier + 1) + ". " + g.tiers[tier],
-          onPick: function () { game.gearBuy(id); },
-        });
+  // The colour of a level is the colour of the card it would have come on: green, blue, purple, gold
+  function levelCol(l) { var R = TB.delve && TB.delve.rarity; return R ? R[Math.min(R.length - 1, l)].col : TB.COL.gold; }
+  // you, and the four places round you
+  var loadout = {
+    get h() { return (view.h < 260 ? 46 : 64) + 10; },
+    draw: function (ctx, x, y, w, isTop) {
+      TB.text(ctx, "One of each goes down with you.", x + Math.round(w / 2), y, { align: "center", color: TB.COL.inkSoft });
+      y += 10;
+      var st = TB.state, h = loadout.h - 10, cx = x + Math.round(w / 2), t = TB.now ? TB.now() / 1000 : 0;
+      ctx.fillStyle = "rgba(120,84,60,0.12)"; ctx.fillRect(x + 4, y, w - 8, h - 6);
+      var d = TB.look.dog ? TB.look.dog(TB.look.of(st)) : null;
+      if (d) {
+        // twice the size where there is room for it
+        var big = h > 50 && !d.as ? 2 : 1;
+        ctx.save(); ctx.translate(cx, y + h - 13); ctx.scale(big, big);
+        TB.look.draw(ctx, d, "sit", "down", t, 0, 0, false);
+        ctx.restore();
       }
-      if (tier) {
-        var on = game.gearWorn(g.slot) === id;
-        acts.push({
-          label: on ? (g.slot === "toy" ? "Leave it at home" : "Take it off") : (g.slot === "toy" ? "Carry it" : "Wear it"),
-          desc: g.tiers[tier - 1], onPick: function () { game.gearToggle(id); },
-        });
-      }
-      if (!acts.length) { TB.sfx("nope"); return; }
-      acts.push({ label: "Never mind" });
-      TB.menu({ title: game.gearName(id), width: 200, descLines: 3, items: acts });
-    }
+      D.gearSlotIds.forEach(function (slot, i) {
+        var id = game.gearWorn(slot), l = id ? game.gearTier(id) : 0, far = Math.min(74, Math.floor(w / 2) - 16), near = Math.min(44, far - 26);
+        var sx = cx + [-far, -near, near, far][i] - 11, sy = y + Math.round((h - 6 - 32) / 2);
+        TB.box(ctx, "ui/slot", sx, sy, 22, 22, 4);
+        if (id) {
+          TB.spr(ctx, D.gear[id].icon, sx + 3, sy + 3, { tl: true });
+          var c = levelCol(l);
+          ctx.fillStyle = c; ctx.fillRect(sx, sy, 22, 1); ctx.fillRect(sx, sy + 21, 22, 1); ctx.fillRect(sx, sy, 1, 22); ctx.fillRect(sx + 21, sy, 1, 22);
+        }
+        TB.text(ctx, id ? "Lv " + l : D.gearSlots[slot], sx + 11, sy + 24, { align: "center", color: id ? TB.COL.ink : TB.COL.dim });
+        if (isTop) ui.hot(sx - 3, sy - 3, 28, 36, function () { TB.sfx("select"); screens.gearSlot(slot); });
+      });
+    },
+  };
+  // the pieces you have for one place: pick one and it is on
+  screens.gearSlot = function (slot) {
+    var mine = D.gearIds.filter(function (id) { return D.gear[id].slot === slot && game.gearTier(id); });
+    if (!mine.length) { TB.sfx("nope"); return; }
+    var on = game.gearWorn(slot);
+    mine.sort(function (a, b) { return a === on ? -1 : b === on ? 1 : 0; });   // (what is on comes first)
+    var rows = mine.map(function (id) {
+      return { label: D.gear[id].name, icon: D.gear[id].icon, right: "Lv " + game.gearTier(id) + (on === id ? "  on" : ""), desc: game.gearTell(id) + " " + game.gearProgress(id) + ".",
+        hint: "Tap again to put it on", onPick: function () { game.gearWear(slot, id); } };
+    });
+    if (on) rows.push({ label: "Take it off", desc: "Go down without one.", onPick: function () { game.gearWear(slot, null); } });
+    TB.menu({ title: D.gearSlots[slot], width: 200, descLines: 3, sub: "Only one can be on at a time.", items: rows });
+  };
+  // what is still wanting, if anything
+  function shortText(c) {
+    var b = c.b - TB.state.biscuits, m = c.m - TB.inv.count("moonstone"), t = [];
+    if (b > 0) t.push(b + " more biscuit" + (b > 1 ? "s" : ""));
+    if (m > 0) t.push(m + " more moonstone" + (m > 1 ? "s" : ""));
+    return t.length ? " You need " + t.join(" and ") + "." : "";
+  }
+  function costText(c) { return c.b + " biscuits" + (c.m ? " and " + c.m + " moonstone" + (c.m > 1 ? "s" : "") : ""); }
+  // the trader's shelf: a first one of anything, or the next level of what you have
+  screens.gear = function () {
     TB.menu({
-      title: "Cave gear", width: 200, descLines: 4, sub: "All of it works by itself.",
-      titleRight: function () { var n = TB.inv.count("moonstone"); return shop ? n + (n === 1 ? " moonstone" : " moonstones") : ""; },
+      title: "Cave gear", width: 206, descLines: 4, sub: "Buying one you have makes it a level better.",
+      titleRight: function () { var n = TB.inv.count("moonstone"); return n + (n === 1 ? " moonstone" : " moonstones"); },
       items: function () {
-        var ids = D.gearIds.filter(function (id) { return shop || game.gearTier(id); });
-        if (!ids.length) return [{ label: "Nothing yet", desc: "The trader in the village sells gear for the Dream Caves.", disabled: true }];
-        return ids.map(function (id) {
-          var g = D.gear[id], tier = game.gearTier(id), c = game.gearCost(id), on = tier && game.gearWorn(g.slot) === id;
-          var desc = D.gearSlots[g.slot] + ". " + g.tiers[Math.max(0, tier - 1)];
-          if (shop && c) desc += (tier ? "  Better: " : "  Costs ") + costText(c) + ".";
-          else if (!tier || tier >= 3) desc += tier >= 3 ? "  The best there is." : "";
+        return D.gearIds.slice().sort(function (a, b) { return D.gearSlotIds.indexOf(D.gear[a].slot) - D.gearSlotIds.indexOf(D.gear[b].slot); }).map(function (id) {
+          var g = D.gear[id], l = game.gearTier(id), c = game.gearCost(id), can = game.gearCanBuy(id);
           return {
-            label: game.gearName(id, tier || 1), icon: g.icon, keep: true, desc: desc,
-            right: tier ? ["I", "II", "III"][tier - 1] + (on ? "  on" : "") : shop && c ? String(c.b) : "",
-            onPick: function () { actions(id); },
+            label: g.name + (l ? "  Lv " + l + " > " + (l + 1) : ""), icon: g.icon, right: String(c.b), keep: true, disabled: !can,
+            hint: can ? "Tap again to buy" : "Not enough yet", desc: costText(c) + "." + shortText(c) + " " + D.gearSlots[g.slot] + (game.gearWorn(g.slot) === id ? ", on now. " : ". ") + (l ? "Level " + (l + 1) + ": " : "") + g.tell(l + 1),
+            onPick: function () { game.gearBuy(id); },
           };
         });
       },
@@ -236,6 +287,25 @@
     leo: "Somebody sits near Granny's house, looking down the road.",
     calpurnia: "Somebody comes and goes as she pleases.",
   };
+  // Put a line of dogs in order: a tap moves one a step nearer the front, and the first goes to the back.
+  // get: the ids now, first to last. set: what to do with a new order.
+  screens.order = function (get, set) {
+    var m = TB.menu({
+      title: "Change the order", width: 200, sub: "Tap one to move it forward. The first one goes to the back.",
+      items: function () {
+        return get().map(function (id, i) {
+          var d = game.dogDef(id), bro = d.twin && game.dogDef(d.twin);
+          return { label: (i + 1) + ". " + d.name + (bro ? " and " + bro.name : ""), right: i ? "" : "in front", icon: "ui/i_paw", iconDx: 3, iconDy: 4, keep: true, quick: true, onPick: function () {
+            var l = get().slice(); l.splice(i, 1);
+            var to = i ? i - 1 : l.length;
+            l.splice(to, 0, id); set(l); m.sel = to; TB.sfx("move");
+          } };
+        }).concat([{ label: "Done" }]);
+      },
+    });
+    return m;
+  };
+
   screens.book = function () {
     var st = TB.state, F = D.friends || {};
     var friendIds = (D.friendList || []).filter(function (id) { return F[id]; });
@@ -270,8 +340,11 @@
         if (input.pressed("right") && m.textBy(1)) TB.sfx("move");
         if (input.pressed("left") && m.textBy(-1)) TB.sfx("move");
         if (input.pressed("confirm")) { input.consume("confirm"); m.toggle(); }
+        if (input.pressed("sniff") && m.canOrder(entries[m.sel])) { input.consume("sniff"); m.order(); }
         if (input.pressed("cancel") || input.pressed("menu")) { input.consume("cancel"); input.consume("menu"); m.shut(); }
       },
+      canOrder: function (d) { return st.followers.length > 1 && st.followers.indexOf(d.id) >= 0; },
+      order: function () { TB.sfx("select"); screens.order(game.lineOrder, game.lineOrder); },
       shut: function () { TB.sfx("back"); ui.pop(m); },
       // the card's own text, when there is more of it than fits: left and right, the wheel, a dragging finger or its arrows
       dscroll: 0, dmax: 0, dfor: null,
@@ -306,7 +379,7 @@
       },
       tapOutside: function () { ui.pop(m); },
       draw: function (ctx) {
-        var wide = view.w >= 300, touch = input.touch;
+        var wide = view.w >= 300 || view.h < 200, touch = input.touch;
         var w = Math.min(view.w - 8, wide ? 310 : 240), h = Math.min(view.h - 8, wide ? 170 : 330);
         var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2);
         TB.box(ctx, "ui/panel", x, y, w, h);
@@ -369,7 +442,7 @@
         if (!kn) {
           TB.text(ctx, "Not met yet", dx + 8, dy + 7, { font: "b", color: TB.COL.inkSoft });
           var zone = D.zoneNames[d.zone] || "the monastery";
-          var hint = d.friend && game.friendHere && !game.friendHere(d.id) ? "Not a tibbie, and not in the valley yet. Somebody new turns up now and then, as the pack grows."
+          var hint = d.friend && game.friendHere && (!game.friendHere(d.id) || (TB.play.animal && !TB.play.animal(d.id))) ? "Not a tibbie, and not in the valley yet. Somebody new turns up now and then, as the pack grows."
             : d.friend ? "Not a tibbie. " + game.S("friends." + d.id + ".where", FRIEND_HINT[d.id] || "Somebody lives in the valley.")
             : d.zone === "caves" ? "Lost somewhere in the Dream Caves." : "Lives somewhere in " + zone + ".";
           TB.wrap(hint, dw - 16).forEach(function (s, i2) { TB.text(ctx, s, dx + 8, dy + 24 + i2 * 10, { color: TB.COL.inkSoft }); });
@@ -397,7 +470,7 @@
           TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age, TB.faceStyle(d));
           TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
           var coat = (D.coats[d.coat] || {}).name || d.coat;
-          TB.text(ctx, d.id === "francois" ? "Gold · Head Lookout" : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
+          TB.text(ctx, d.id === "francois" ? TB.fit(coat + " · Head Lookout", dw - 53) : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
           if (kn === 2 && d.id !== "francois") { var hearts = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, q < hearts ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
           else if (d.trait) TB.text(ctx, d.trait, dx + 47, dy + 31, { color: TB.COL.inkSoft });
         }
@@ -438,7 +511,7 @@
           if (brave) para("Has a brave sticker from the bottom of the Dream Caves.", TB.COL.goldDark);
         }
         var btnH = touch ? 22 : 16;   // "Walk with me": a proper target for a thumb
-        var maxL = Math.max(1, Math.floor((dh - 46 - (m.canWalk(d) ? btnH + 4 : 4)) / 10));
+        var maxL = Math.max(1, Math.floor((dh - 46 - (m.canWalk(d) || m.canOrder(d) ? btnH + 4 : 4)) / 10));
         fill();
         if (lines.length > maxL) { tw -= 10; fill(); } // room for the arrows
         if (m.dfor !== d.id) { m.dfor = d.id; m.dscroll = 0; }
@@ -453,8 +526,10 @@
         }
         if (m.canWalk(d)) {
           var on = st.followers.indexOf(d.id) >= 0;
-          TB.button(ctx, on ? "Stay home" : "Walk with me", dx + 8, dy + dh - btnH - 5, dw - 16, m.toggle, { h: btnH });
-        }
+          var two = m.canOrder(d), bw = two ? Math.floor((dw - 20) / 2) : dw - 16;
+          TB.button(ctx, on ? "Stay home" : "Walk with me", dx + 8, dy + dh - btnH - 5, bw, m.toggle, { h: btnH });
+          if (two) TB.button(ctx, touch ? "Order" : "Order (Q)", dx + 12 + bw, dy + dh - btnH - 5, bw, m.order, { h: btnH });
+        } else if (m.canOrder(d)) TB.button(ctx, touch ? "Order" : "Order (Q)", dx + 8, dy + dh - btnH - 5, dw - 16, m.order, { h: btnH });   // (François, on his walk)
       },
     };
     ui.push(m);
@@ -744,8 +819,11 @@
   // and the name card has a Back button (to the designer, as it was left).
   function begin(set, back) {
     TB.askName(set.as ? "What is your name?" : "What is your name, little lion?", "", function (name) {
+      var carry = TB.net && TB.net.carry ? TB.net.carry() : null;
       TB.store.reset();
       var st = TB.state;
+      if (carry && (carry.p || carry.g)) st.carry = carry;
+      if (TB.net) TB.net.setName("");   // (the boards go by the new one's name)
       st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null;
       st.name = name || "Pup";
       st.started = true;
@@ -832,6 +910,7 @@
     if (TB.has("ui/logo_sub")) TB.spr(ctx, "ui/logo_sub", cx - 60, ly + 66, { tl: true });
     else TB.text(ctx, "a Tibetan spaniel game", cx, ly + 66, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
     if (!ui.busy() && Math.floor(t * 1.6) % 2 === 0) TB.text(ctx, input.touch ? "Tap to begin" : "Press Enter or click", cx, Math.round(h * 0.62) - 14, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    TB.text(ctx, "v" + TB.VERSION, w - 5, h - 23, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
     TB.text(ctx, "for François", w - 5, h - 12, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
     // who it would be, while choosing another animal
     var an = title.animal && title.animal();
