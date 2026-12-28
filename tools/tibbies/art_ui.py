@@ -379,6 +379,18 @@ GYyGGyyG
 GGG..GGG
 """, IP, 8, 8)
 
+# a small blue ribbon: the brave sticker, at the size of the other marks (a rosette and its two tails)
+sh.add("i_ribbon", """
+..oooo..
+.oBBBBo.
+oBBWBbBo
+oBBBBbBo
+.obbbbo.
+.oBoobo.
+.oBo.obo
+..o...o.
+""", dict(IP, o=INK, B="#4f8fe0", b="#2f5fb0", W="#cfe4ff"), 8, 8)
+
 sh.add("i_lock", """
 ..tttt..
 .tSttst.

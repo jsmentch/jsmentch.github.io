@@ -290,8 +290,8 @@
 
     // meadow
     obj("structures/signpost", 34, 37, { act: { type: "sign", id: "meadow" } });
-    obj("nature/yak_0", 18, 46, { frames: ["nature/yak_0", "nature/yak_1"], fps: 1, sw: 2, sx0: 17, act: { type: "yak" } });
-    obj("nature/yak_0", 7, 53, { frames: ["nature/yak_0", "nature/yak_1"], fps: 1, phase: 1, sw: 2, sx0: 6, act: { type: "yak" } });
+    obj("nature/yak_0", 18, 46, { frames: ["nature/yak_0", "nature/yak_1"], fps: 1, sw: 3, sx0: 17, act: { type: "yak" } });
+    obj("nature/yak_0", 7, 53, { frames: ["nature/yak_0", "nature/yak_1"], fps: 1, phase: 1, sw: 3, sx0: 6, act: { type: "yak" } });
     obj("nature/boulder", 22, 50, { ox: 0, sw: 2, sx0: 21 });
     obj("structures/bench", 28, 44, { sw: 2, sx0: 27, ox: 0 });
 
@@ -905,7 +905,7 @@
     "nature/pine_0": CONIFER, "nature/pine_1": CONIFER, "nature/snow_pine": CONIFER,
     "nature/bush_0": LOW, "nature/bush_1": LOW, "nature/berry_bush": LOW, "nature/berry_bush_empty": LOW,
     "nature/rock_0": LOW, "nature/rock_1": LOW, "nature/snow_rock": LOW, "nature/stump": [["e", 2, -3, 18, 6]],
-    "nature/boulder": [["e", 3, -5, 32, 9]], "nature/log": [["e", 3, -4, 32, 7]], "nature/yak_0": [["e", 4, -3, 26, 6]],
+    "nature/boulder": [["e", 3, -5, 32, 9]], "nature/log": [["e", 3, -4, 32, 7]], "nature/yak_0": [["e", 4, -4, 40, 8]],
     "nature/mushroom": [["e", 1, -1, 9, 3]], "nature/pinecone_ground": [["e", 1, -1, 9, 3]],
     "items/stick": [["e", 0, -2, 13, 3]], "items/apple": [["e", 1, -1, 13, 3]], "items/river_stone": [["e", 1, -4, 10, 3]],
     "structures/lantern_off": LOW, "structures/brazier_0": LOW, "structures/barrel": LOW, "structures/snow_tibbie": [["e", 2, -3, 18, 6]],

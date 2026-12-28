@@ -1839,14 +1839,14 @@
         var rows = [];
         if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You have seen this through once. Go down as anybody you like.", onPick: whoMenu });
         // a brave sticker marks whoever was at the bottom of the caves when The Cone was shooed
-        var brave = (st.delve && st.delve.brave) || {}, stickArt = TB.has("delve2/sticker");
+        var brave = (st.delve && st.delve.brave) || {}, rib = TB.has("ui/i_ribbon") ? "ui/i_ribbon" : "ui/i_star";
         all.forEach(function (id) {
           if (isYou(id)) return;
           var def = game.dogDef(id), mv = moveOf(def), pw = P[mv.id] || {}, on = team.indexOf(id) >= 0, bro = broOf(def);
-          var mark = !on && brave[id] ? (stickArt ? "delve2/sticker" : "ui/i_star") : null, wide = mark && stickArt; // the sticker is 16 by 16, the other marks 8 by 8
+          // (a small blue ribbon, the size of the paw it replaces: the big sticker crowded the row)
           rows.push({
-            label: nameOf(def), right: mv.name, keep: true, icon: on ? "ui/i_check" : mark || "ui/i_paw", iconDx: wide ? 0 : 3, iconDy: wide ? -1 : 4,
-            desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Brave sticker!" : ""),
+            label: nameOf(def), right: mv.name, keep: true, icon: on ? "ui/i_check" : brave[id] ? rib : "ui/i_paw", iconDx: 3, iconDy: 4,
+            desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Has a brave ribbon." : ""),
             onPick: function () {
               var i = team.indexOf(id);
               if (i >= 0) { team.splice(i, 1); TB.sfx("move"); }

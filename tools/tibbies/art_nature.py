@@ -1429,92 +1429,108 @@ _bramble()
 
 
 YAK_HEAD = """
-....ooooo..
-...oxxxwwo.
-..oxyxxwwwo
-.oxxxxwwwwo
-.oxW0xwwwvo
-oxxxxwwwvvo
-oxxxwwwvvo.
-otsxwwvvo..
-otttswvo...
-optstso....
-.ooooo.....
+......oooooooo..
+.....oxxxxxwwwo.
+....oxyyxxxxwwwo
+...oxxyxxxxwwwwo
+..oxxxxxxxwwwwwo
+..oxxxxxxxwwwwvo
+.oxxW0xxxwwwwwvo
+.oxx00xxxwwwwvvo
+oxxxxxxxwwwwwvvo
+oxxxxxxwwwwwvvo.
+oxxxxxwwwwwvvvo.
+otsxxxwwwwvvvo..
+ottsxxwwwvvvo...
+otptssxwwvvo....
+otttssswvvo.....
+ottttssvoo......
+.ooooooo........
 """
 
 
 def yak(frame):
+    """48x36: as tall at the hump as a grown person, and the biggest animal in the valley."""
     V, W_, X_, Y_ = C["wd0"], C["wd1"], C["wd2"], C["wd3"]
-    body = blank(32, 24)
-    for lx in (10, 14, 22, 26):
-        rect(body, lx, 16, lx + 2, 21, V)
-        rect(body, lx, 22, lx + 2, 22, C["s0"])
-        put(body, lx, 20, W_)
-    ellipse(body, 18.5, 9.5, 10.5, 7, W_)
-    ellipse(body, 12.5, 6.5, 5.5, 5, W_)
-    ellipse(body, 25, 9.5, 5, 6.5, W_)
-    for x in range(8, 29):
-        bottom = 17 + (1, 2, 0, 1, 2, 1, 0, 2, 1)[x % 9]
-        for y in range(10, bottom + 1):
+    YW, YH = 48, 36
+    body = blank(YW, YH)
+    for lx in (15, 21, 33, 39):
+        rect(body, lx, 24, lx + 3, 32, V)
+        rect(body, lx, 33, lx + 3, 34, C["s0"])
+        rect(body, lx, 29, lx, 31, W_)
+    ellipse(body, 27.5, 14.5, 16, 10.5, W_)
+    ellipse(body, 18.5, 9.5, 8.5, 7.5, W_)
+    ellipse(body, 37.5, 14.5, 7.5, 9.5, W_)
+    for x in range(12, 44):
+        bottom = 27 + (1, 3, 2, 0, 2, 3, 1, 0, 2, 3, 1)[x % 11]
+        for y in range(15, bottom + 1):
             put(body, x, y, W_)
     # light along the back, a dark hanging skirt, loose strands between
-    for y in range(24):
-        for x in range(7, 32):
+    for y in range(YH):
+        for x in range(10, YW):
             if not is_col(body, x, y, W_):
                 continue
             hsh = _hash(x, 0, 5)
             top = 0
             while opaque(body, x, y - top - 1):
                 top += 1
-            if y >= 13 + int(hsh * 3):
+            if y >= 20 + int(hsh * 4):
                 put(body, x, y, V)
-            elif top < 2 + int(hsh * 3.2) and x < 25:
+            elif top < 3 + int(hsh * 4) and x < 38:
                 put(body, x, y, X_)
-            elif x > 25 and y > 8:
+            elif x > 37 + int(_hash(y, 3, 5) * 3) and y > 11 + (x % 3):
                 put(body, x, y, V)
-    for x in range(8, 29):
+    for x in range(12, 44):
         if _hash(x, 1, 9) > 0.6:
-            for y in range(14, 17 + int(_hash(x, 2, 9) * 3)):
+            for y in range(20, 26 + int(_hash(x, 2, 9) * 4)):
                 if is_col(body, x, y, V):
                     put(body, x, y, W_)
-    for x, y in ((10, 3), (11, 2), (12, 2), (13, 2), (9, 4), (15, 3), (16, 3)):
+    for x in range(14, 37):                      # a few shaggy locks on the flank
+        if _hash(x, 7, 3) > 0.78:
+            y0 = 11 + int(_hash(x, 8, 3) * 6)
+            for y in range(y0, y0 + 3):
+                if is_col(body, x, y, W_):
+                    put(body, x, y, V)
+    for x, y in ((14, 5), (15, 4), (16, 3), (17, 3), (18, 3), (19, 3), (16, 4), (22, 4), (23, 4), (24, 5), (13, 6)):
         if opaque(body, x, y):
             put(body, x, y, Y_)
     # saddle blanket, monastery colours
-    for x in range(18, 24):
+    for x in range(24, 33):
         top = 0
         while not opaque(body, x, top):
             top += 1
-        for i in range(6):
+        for i in range(9):
             col = C["r2"]
-            if i == 0 or x in (18, 23):
+            if i == 0 or x in (24, 32):
                 col = C["y2"]
-            elif i == 3:
+            elif i == 4:
                 col = C["y3"] if x % 2 else C["b2"]
-            elif i == 5:
+            elif i == 8:
                 col = C["y2"] if x % 2 else C["r1"]
-            elif x > 21:
+            elif x > 29:
                 col = C["r1"]
             put(body, x, top + i, col)
     # tail with a swishing tuft
-    for y in range(8, 14):
-        put(body, 30, y, W_)
-    tx = 30 + frame
-    for y in range(14, 19):
+    for y in range(12, 21):
+        put(body, 45, y, W_)
+    tx = 45 + frame
+    for y in range(21, 29):
         put(body, tx - 1, y, V)
-        put(body, tx, y, W_ if y < 17 else V)
+        put(body, tx, y, W_ if y < 26 else V)
     img = outline(body)
     hd = frame
-    far = blank(32, 24)
-    for x, y in ((8, 10), (9, 9), (10, 8), (10, 7), (10, 6), (9, 5)):
+    far = blank(YW, YH)
+    for x, y in ((11, 14), (12, 14), (12, 13), (13, 13), (13, 12), (14, 12), (14, 11), (14, 10), (15, 10), (15, 9),
+                 (15, 8), (15, 7), (14, 6), (13, 5)):
         put(far, x, y + hd, C["d4"])
     img.alpha_composite(outline(far))
-    img.alpha_composite(G(YAK_HEAD), (0, 10 + hd))
-    near = blank(32, 24)
-    for x, y in ((5, 10), (4, 10), (4, 9), (3, 9), (3, 8), (2, 8), (2, 7), (2, 6), (2, 5), (3, 4)):
+    img.alpha_composite(G(YAK_HEAD), (0, 14 + hd))
+    near = blank(YW, YH)
+    for x, y in ((6, 13), (5, 13), (5, 12), (4, 12), (4, 11), (3, 11), (3, 10), (2, 10), (3, 9), (2, 9), (2, 8),
+                 (2, 7), (3, 6), (4, 5)):
         put(near, x, y + hd, C["cream"])
-    put(near, 4, 10 + hd, C["d4"])
-    put(near, 5, 10 + hd, C["d4"])
+    for x, y in ((6, 14), (7, 14), (7, 13)):
+        put(near, x, y + hd, C["d4"])
     img.alpha_composite(outline(near))
     return img
 
@@ -1548,7 +1564,7 @@ need("butterfly_w_0 butterfly_w_1 butterfly_b_0 butterfly_b_1 bird_sit_0 bird_si
 need("paw_sand_up paw_sand_down paw_snow_up paw_snow_down", 5, 4)
 need("paw_sand_side paw_snow_side", 4, 4)
 need("firefly", 3, 3)
-need("yak_0 yak_1", 32, 24)
+need("yak_0 yak_1", 48, 36)
 need("marmot_0 marmot_1", 16, 16)
 need("burrow burrow_lip", 24, 16)
 need("bramble bramble_front", 32, 24)
@@ -1618,7 +1634,7 @@ def scene():
         (g("flower_red"), 1.5 * T, 5.8 * T), (g("flower_blue"), 2.6 * T, 6.2 * T), (g("flower_yellow"), 3.7 * T, 5.7 * T),
         (g("flower_white"), 7.6 * T, 5.9 * T), (g("flower_pink"), 8.5 * T, 5.3 * T),
         (g("tallgrass_0"), 11 * T, 5 * T - 1), (g("tallgrass_1"), 12 * T, 5 * T - 1), (g("tallgrass_0"), 11.5 * T, 5.5 * T),
-        (g("yak_0"), 6.5 * T, 8.4 * T), (g("yak_1"), 5 * T, 10.4 * T), (g("marmot_0"), 8.2 * T, 10 * T),
+        (g("yak_0"), 6 * T, 8.4 * T), (g("yak_1"), 5.6 * T, 10.8 * T), (g("marmot_0"), 8.2 * T, 10 * T),
         (g("dig_spot"), 10.5 * T, 10 * T - 1), (g("hole"), 11.5 * T, 10 * T - 1), (g("pawprints"), 12.5 * T, 10 * T - 1),
         (g("sparkle_2"), 10.5 * T, 9.6 * T), (g("dust_1"), 13.5 * T, 10 * T - 1), (g("butterfly_0"), 8 * T, 5 * T),
         (g("bird_0"), 10 * T, 1 * T), (g("firefly"), 14.2 * T, 4.5 * T),

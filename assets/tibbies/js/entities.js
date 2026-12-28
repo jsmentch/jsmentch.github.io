@@ -314,12 +314,12 @@
       // awake: a slow breath. Dozing: the head stays down and comes up now and then
       n = this.dozing && this.dozing() ? (this.t % 5 < 4.2 ? 1 : 0) : Math.floor(this.t * 0.8) % 2;
     } else {
-      ctx.fillRect(sx - 6, sy - 1, 12, 2);
+      ctx.fillRect(sx - 7, sy - 1, 14, 2);
       n = Math.floor(this.t * 1.5) % 2;
     }
     var key = "chars/" + this.key + "_" + n, f = TB.frame(key);
     TB.spr(ctx, key, sx, sy);
-    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h : 24) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
+    if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h - personTop(key, f) : 24) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Person = Person;
 
@@ -813,11 +813,28 @@
       portrait: function (ctx, x, y) { TB.spr(ctx, TB.friendSpr(f.key || f.id, "portrait"), x, y, { tl: true }); },
     };
   };
+  // the first row of a sprite with anything drawn on it (a child stands low in the same frame as the grown-ups)
+  var TOPS = {};
+  function personTop(key, f) {
+    if (TOPS[key] !== undefined) return TOPS[key];
+    var c = document.createElement("canvas"), g, d, y, x, top = 0;
+    c.width = f.w; c.height = f.h; g = c.getContext("2d");
+    TB.spr(g, key, 0, 0, { tl: true });
+    try { d = g.getImageData(0, 0, f.w, f.h).data; scan: for (y = 0; y < f.h; y++) for (x = 0; x < f.w; x++) if (d[(y * f.w + x) * 4 + 3]) { top = y; break scan; } } catch (e) { top = 0; }
+    return (TOPS[key] = top);
+  }
   TB.whoPerson = function (p) {
     return {
       name: p.name, voice: p.voice || 0.6,
-      // standing people are 16x24; a seated one (the old monk, 24x25) fits the 32x32 box the same way
-      portrait: function (ctx, x, y) { TB.spr(ctx, "chars/" + p.key + "_0", x + 16, y + 29); },
+      // A seated one (the old monk, 24x25) fits the 32x32 box whole. A standing grown-up is taller than the
+      // box: head and shoulders, then, with the top of the head just under the frame and the rest cut off.
+      portrait: function (ctx, x, y) {
+        var key = "chars/" + p.key + "_0", f = TB.frame(key), top = f ? personTop(key, f) : 0, tall = f ? f.h - top : 0;
+        if (tall <= 29) { TB.spr(ctx, key, x + 16, y + 29); return; }
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, 32, 32); ctx.clip();
+        TB.spr(ctx, key, x + 16, y + 2 - top + f.ay);
+        ctx.restore();
+      },
     };
   };
 })();
