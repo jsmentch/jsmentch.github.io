@@ -12,7 +12,7 @@
       title: "Other tibbies", width: 180, hideUnder: true,
       items: function () {
         return [
-          { label: "The Far Meadow", icon: "items/flower", desc: "Walk about with whoever else is there today. François will be asleep.", onPick: function () { board.toMeadow(); } },
+          { label: "The Far Meadow", icon: "items/flower", desc: "Walk about with whoever else is there today. The door at the back of the great hall leads there too.", onPick: function () { board.toMeadow(); } },
           { label: "Score board", icon: "items/star", keep: true, desc: "The deepest floors, and the most wins at ping-pong.", onPick: function () { board.show(0); } },
           { label: "Guest book", icon: "items/book", keep: true, desc: "Everybody who has signed it. You can too.", onPick: function () { board.show(2); } },
           { label: "Visiting name", icon: "items/paw", keep: true, desc: "You are " + net.nameOf(net.me().name) + ".", onPick: function () { chooseName(net.me().name, function (n) { net.join(n); net.score(); }); } },
@@ -27,14 +27,14 @@
   };
 
   // what is shared, said before anything is
-  function invite() {
+  function invite(then) {
     TB.say([
       "Other people play here too. You can join them, if you like.",
       "They would see your tibbie, a visiting name you pick from a list, your deepest cave floor and your ping-pong wins.",
       "Nobody can type to anybody. There are set things to say, and barking.",
     ], { onDone: function () {
       TB.confirm("Join the others?", "Yes, join", "Not now", function (yes) {
-        if (yes) chooseName([TB.randInt(net.NAMES.length), TB.randInt(net.TITLES.length)], function (n) { net.join(n); net.score(); board.open(); });
+        if (yes) chooseName([TB.randInt(net.NAMES.length), TB.randInt(net.TITLES.length)], function (n) { net.join(n); net.score(); (then || board.open)(); });
       });
     } });
   }
@@ -54,6 +54,9 @@
     });
     m.sel = 1;
   }
+
+  // the door at the back of the great hall: open to everybody from the first day
+  board.door = function () { if (net.on()) board.toMeadow(); else invite(board.toMeadow); };
 
   board.toMeadow = function () {
     if (TB.scene === TB.play) TB.play.save();
