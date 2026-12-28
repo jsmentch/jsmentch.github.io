@@ -8,7 +8,7 @@ A handover plan. It assumes you (Gemini, or anybody) have the repo and nothing e
 | # | Piece | State |
 |---|---|---|
 | 0 | This plan | written |
-| 1 | Server (`assets/tibbies/server/`) | done; attack test passed in a browser with a pretend `ctx`. Not yet run on Cloudflare itself |
+| 1 | Server (`assets/tibbies/server/`) | done and published in the repo; attack test passed again on 2026-12-27 after the coat list grew to 11. Not yet run on Cloudflare itself |
 | 2 | Client connection + practice server (`js/net.js`, `server/dev-hall.js`) | done; two pages met on the practice server |
 | 3 | Score board and guest book (`js/board.js`) | done |
 | 4 | Tibbie designer (`js/look.js`) | done |
@@ -16,9 +16,9 @@ A handover plan. It assumes you (Gemini, or anybody) have the repo and nothing e
 | 6 | The Far Meadow (`js/meadow.js`) | done |
 | 7 | Tests, a look on phone and desktop, review | done: two reviews, 22 findings, all fixed except one that only the optional domain step can fix |
 | 8 | Owner sets up Cloudflare, URL goes in `net.js`, publish | needs the owner |
-| 9 | A new close-up portrait | the owner is choosing between five drafts; nothing in the game has changed |
+| 9 | Close-up portraits | done and published: seven kinds of face on their own sheet (`faces`), see `tools/tibbies/art_faces.py` |
 
-Last published commit: `87c38de`. Everything above is uncommitted work on top of it.
+Everything above is published (commit `be9cad4` and later). The online parts stay hidden on the live site until `TB.net.URL` in `js/net.js` is given the Worker's address: step 8 is the only thing left.
 Check `git status` and `git diff` for what has been done since: trust the code over this table.
 
 ## What the owner asked for

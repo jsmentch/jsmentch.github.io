@@ -5,7 +5,7 @@
   var TB = window.TB, KEY = "tibbies.online.v1";
   // The address of the server (assets/tibbies/server, see tools/tibbies/PLAN-multiplayer.md). While it is empty
   // the live site shows nothing of all this; on localhost an empty address means the practice server.
-  var net = (TB.net = { URL: "", restUntil: 0, wait: 0 });
+  var net = (TB.net = { URL: "https://little-lions.jsmentch.workers.dev", restUntil: 0, wait: 0 });   // (empty: every online part is hidden)
 
   // APPEND ONLY, all of them: the server keeps places in these lists. Their lengths are LIMITS in worker.js.
   net.NAMES = ["Biscuit", "Button", "Clover", "Pepper", "Maple", "Acorn", "Teacup", "Barley", "Juniper", "Marble", "Pebble", "Poppy", "Rusty", "Tuppence", "Walnut", "Willow",
@@ -18,7 +18,7 @@
     "I smell cheese.", "Good dog.", "Thank you.", "You're welcome.", "Did you hear that?", "All quiet here.", "I'm on watch.", "The caves were scary.", "We were very brave.", "Let's sit a while.", "See you soon.", "Hello, François."];
   net.NOTES = ["I was here.", "Hello from me and my dog.", "Hello from me and my cat.", "Good dogs, all of you.", "Hello, François.", "Thank you, François.", "I kept watch today.", "I left you a biscuit.", "The view is lovely.", "I got to the bottom!",
     "It was only a balloon.", "I beat François at ping-pong.", "François beat me at ping-pong.", "I found every tibbie.", "Sending love.", "I miss my dog.", "I will come back.", "Stay for the sunset.", "More cheese, please.", "Sleep well."];
-  net.nameOf = function (n) { var t = net.TITLES[n[1]]; return (net.NAMES[n[0]] || "Somebody") + (t ? " " + t : ""); };
+  net.nameOf = function (n) { if (!Array.isArray(n)) return "Somebody"; var t = net.TITLES[n[1]]; return (net.NAMES[n[0]] || "Somebody") + (t ? " " + t : ""); };
 
   // what comes from outside is looked at before it is drawn: whole numbers, inside our own lists
   function within(v, n) { return typeof v === "number" && v >= 0 && v < n && Math.floor(v) === v; }

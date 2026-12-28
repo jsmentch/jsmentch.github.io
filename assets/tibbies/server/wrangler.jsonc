@@ -4,6 +4,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
+  "preview_urls": false,   // one address only: no extra copy for every version
   "durable_objects": { "bindings": [{ "name": "HALL", "class_name": "Hall" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall"] }],
   // To switch everything off by hand: add a variable OPEN with the value 0 in the dashboard.

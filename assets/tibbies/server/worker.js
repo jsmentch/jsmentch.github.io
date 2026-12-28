@@ -93,7 +93,7 @@ export default {
         if (body === null) return answer({ ok: false }, 400, origin);
         ask = new Request(request.url, { method: "POST", headers, body });
       } else ask = new Request(request.url, { headers });
-      const res = await env.HALL.get(env.HALL.idFromName("main")).fetch(ask);
+      const res = await env.HALL.get(env.HALL.idFromName("hall-1")).fetch(ask);
       if (res.status === 101) return res;
       const r = await res.json();
       if (r.resting) restUntil = r.until;
