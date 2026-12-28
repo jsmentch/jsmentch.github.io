@@ -2401,8 +2401,9 @@
   function goldEcho(p) {
     var o = p.o;
     if (!o || o.hidden || R.en.length === 0) return;
-    addFx(FX_GOLD, o.x, o.y - 4, 0.5, p.pid, 34, 0);
-    burst(o.x, o.y, 34, 5 * p.mult, 150);
+    var gr = Math.min(60, 34 + 3 * (p.plus || 0));
+    addFx(FX_GOLD, o.x, o.y - 4, 0.5, p.pid, gr, 0);
+    burst(o.x, o.y, gr, 5 * p.mult, 150);
   }
 
   function updatePowers(dt) {
@@ -2411,7 +2412,7 @@
       var p = ps[i], def = POW[p.id];
       // A move taken all the way to level 5 is mastered: it hits harder, comes round sooner, and every time
       // it goes off a ring of gold goes out from whoever did it and shoos what is close (see goldEcho).
-      if (p.lvl >= MASTER && !p.master && !p.gear && p.id !== "bark") { p.master = true; p.mult *= 1.2; }
+      if (p.lvl >= MASTER && !p.master && !p.gear && p.id !== "bark") { p.master = true; p.mult *= 1.2; p.mult0 = p.mult; }
       if (def.tick) def.tick(p, dt);
       if (def.cd) {
         p.cd -= R.boost.bone > 0 ? dt * 2 : dt;
@@ -2435,15 +2436,35 @@
       for (var j = 0; j < n; j++) if (!Q[j].k.float && !Q[j].k.boss) Q[j].pit = 0.25;
     }
     if (R.bigCd > 0) R.bigCd -= dt;
+    // Big Bark: Echo. The bark comes back off the walls a moment later, wider and softer.
+    if (R.bigEcho) {
+      R.bigEcho.t -= dt;
+      if (R.bigEcho.t <= 0) {
+        var be = R.bigEcho; R.bigEcho = null;
+        burst(be.x, be.y, be.rad, be.dmg, 160);
+        clearShots(be.x, be.y - 4, be.rad + 6);
+        addFx(FX_RING, be.x, be.y - 4, 0.42, 0, be.rad, 0);
+        addFx(FX_GOLD, be.x, be.y - 4, 0.5, 0, be.rad, 0);
+        sfx("bark", R.pl.voice * 0.8, 0.4);
+      }
+    }
   }
 
   // the one thing you press: a burst all round you
   function bigBark() {
     if (R.bigCd > 0 || R.falling) return;
     var pl = R.pl, s = R.s, rad = 46 * s.barkSize;
-    R.bigCd = 3.5;
-    burst(pl.x, pl.y, rad, 10 + 3 * R.up.bark, 250);
+    var up = R.up, dmg = 10 + 3 * up.bark;
+    R.bigCd = R.bigCdMax = 3.5 - 0.6 * (up.breath || 0);
+    burst(pl.x, pl.y, rad, dmg, 250);
     clearShots(pl.x, pl.y - 4, rad + 6);
+    // the Big Bark's own tricks (cards: see GENERIC)
+    if (up.still) {   // Stopping Bark: whatever it reached stands where it is for a moment
+      var hold = 0.2 + 0.6 * up.still, sn = queryCircle(pl.x, pl.y, rad);
+      for (var si = 0; si < sn; si++) { var se = Q[si], sh = se.k.boss ? 0.3 : hold; if (se.stun < sh) se.stun = sh; }
+    }
+    if (up.echo) R.bigEcho = { t: 0.45, x: pl.x, y: pl.y, rad: rad * 1.45, dmg: dmg * 0.5 };
+    if (up.rally) { R.rally = Math.max(R.rally || 0, R.time + 2.5); addFx(FX_GOLD, pl.x, pl.y - 4, 0.6, 0, rad * 0.6, 0); }
     addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, rad, 1);
     pl.barkT = 0.25; pl.hop = 0.25;
     shake(1.5);
@@ -2629,7 +2650,7 @@
       pl: null, comps: [], powers: [],
       en: [], free: [], picks: [], pickFree: [], fx: [], fxFree: [], haz: [], hazFree: [], shots: [], shotFree: [],
       zones: [], texts: [], dl: [],
-      s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0 },
+      s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0, echo: 0, breath: 0, still: 0, rally: 0 }, bigCdMax: 3.5, bigEcho: null,
       hp: 10, maxHp: 10, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
       biscuits: 0, items: [], charmsGot: [], rescued: null, treats: 0, triumph: false,
       boost: { cheese: 0, tea: 0, bone: 0 }, blanket: false, goodCd: 6,
@@ -3082,7 +3103,7 @@
   function movesMenu() {
     var GD = TB.data && TB.data.gear;
     var items = R.powers.map(function (p) {
-      var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = p.master || (p.lvl >= MASTER && !p.gear && p.id !== "bark") ? "Master" : "Lv " + p.lvl;
+      var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = p.master || (p.lvl >= MASTER && !p.gear && p.id !== "bark") ? "Master" + (p.plus ? " +" + p.plus : "") : "Lv " + p.lvl;
       if (p.id === "bark") d = "Your own bark, at whatever is nearest. Bigger Bark makes it reach further and shoo harder.";
       else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
       else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.mult > 1 ? " His is twice as loud." : "");
@@ -3268,6 +3289,11 @@
   // ---------------------------------------------------------------- level-up cards
   var GENERIC = {
     bark: { title: "Bigger Bark", desc: "Your bark reaches further and shoos harder.", icon: "delve/bark_cone", max: 6, w: 2 },
+    // the Big Bark (Space, B, the red button) has tricks of its own to learn
+    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, big: true },
+    breath: { title: "Big Bark: Deep Breath", desc: "Your Big Bark is ready again sooner.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
+    still: { title: "Big Bark: Stopping Bark", desc: "Whatever your Big Bark reaches stands still for a moment.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
+    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, big: true },
     paws: { title: "Quick Paws", desc: "The whole pack moves a little faster.", icon: "items/paw", max: 5, w: 1.6 },
     nose: { title: "Good Nose", desc: "Pick things up from further away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
     heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6 },
@@ -3282,6 +3308,8 @@
     R.pendingLevels--;
     for (i = 0; i < R.powers.length; i++) {
       var p = R.powers[i];
+      // past Master there is always a little more: each step is a touch stronger, and its gold goes out further
+      if (p.master) pool.push({ kind: "plus", p: p, w: 1.5, title: p.name, sub: p.o.name + "  Master" + (p.plus ? " +" + p.plus : "") + " > Master +" + ((p.plus || 0) + 1), desc: "Already mastered. A little stronger again, and its ring of gold reaches further.", dog: p.o });
       if (p.id !== "bark" && !p.gear && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "Mastered: it hits harder, comes round sooner, and goes off with a ring of gold." : POW[p.id].desc, dog: p.o });
     }
     for (id in GENERIC) {
@@ -3311,6 +3339,7 @@
     var c = R.cards && R.cards[i], pl = R.pl;
     if (!c) return;
     if (c.kind === "power") { c.p.lvl++; c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
+    else if (c.kind === "plus") { c.p.plus = (c.p.plus || 0) + 1; c.p.mult = (c.p.mult0 || c.p.mult) * (1 + 0.08 * c.p.plus); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }   // (a step each, not a step on a step)
     else if (c.kind === "wind") heal(4);
     else if (c.kind === "turkey") heal(99);
     else if (c.kind === "cheese") gainBiscuits(10, pl.x, pl.y - 20);
@@ -3998,12 +4027,12 @@
     }
     // the Big Bark button: for thumbs, and a reminder for keys
     var btx = view.w - 33, bty = view.h - 41;
-    var down = ui.isPressed(btx, bty, 28, 28) || R.bigCd > 3.3;
+    var down = ui.isPressed(btx, bty, 28, 28) || R.bigCd > (R.bigCdMax || 3.5) - 0.2;
     plain(); O.tl = true; O.alpha = R.bigCd > 0 ? 0.55 : 0.92;
     TB.spr(ctx, down ? "ui/btn_bark_down" : "ui/btn_bark", btx, bty, O);
     plain();
     if (R.bigCd > 0) {
-      var hh = Math.round(24 * (R.bigCd / 3.5));
+      var hh = Math.round(24 * (R.bigCd / (R.bigCdMax || 3.5)));
       ctx.fillStyle = "rgba(43,29,42,0.5)";
       ctx.fillRect(btx + 3, bty + 2 + (24 - hh), 22, hh);
     } else if (!input.touch && R.floor === 1 && R.time < 12) TB.text(ctx, "B", btx + 14, bty - 9, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });

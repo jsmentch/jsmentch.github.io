@@ -454,7 +454,7 @@
   //       desc: false (no description area), twoTap (every row is selected by the first tap and chosen by
   //       the second: for a menu whose selection itself shows something), hideUnder (not drawn while
   //       another dialog is open over it)}
-  // item: {label, right, icon, iconDx, iconDy, desc, disabled, keep, onPick(it, m), hint}
+  // item: {label, right, icon, iconDx, iconDy, desc, disabled, keep, quick, onPick(it, m), hint}
   //
   // By touch or mouse: a row with nothing to read is chosen by one tap. A row with a description is
   // selected by the first tap (which shows the description) and chosen by the second; on touch the
@@ -651,6 +651,9 @@
           for (var k = 0; k < row.lines.length; k++) TB.text(ctx, row.lines[k], lx, ry + 2 + pad + k * 10, { color: col });
           if (row.right) TB.text(ctx, row.right, x + lw - 10 - gutter, ry + 2 + pad + row.rline * 10, { align: "right", color: it.disabled ? TB.COL.dim : TB.COL.goldDark });
           (function (idx) { ui.hot(x + 4, ry - 2, rw, rh, function () { m.tap(idx); }); })(i);
+          // a row marked quick: its mark on the left is a tick box. One tap there picks it straight away
+          // (the rest of the row still shows what it is first, and picks on the second tap)
+          if (it.quick && it.icon && !it.disabled) (function (idx) { ui.hot(x + 4, ry - 2, 22, rh, function () { m.onBtn = false; m.sel = idx; m.arm(); m.pick(idx); }); })(i);
           ry += rh;
         }
         if (gutter) {

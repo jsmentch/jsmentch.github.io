@@ -1845,7 +1845,7 @@
           var def = game.dogDef(id), mv = moveOf(def), pw = P[mv.id] || {}, on = team.indexOf(id) >= 0, bro = broOf(def);
           // (a small blue ribbon, the size of the paw it replaces: the big sticker crowded the row)
           rows.push({
-            label: nameOf(def), right: mv.name, keep: true, icon: on ? "ui/i_check" : brave[id] ? rib : "ui/i_paw", iconDx: 3, iconDy: 4,
+            label: nameOf(def), right: mv.name, keep: true, quick: true, icon: on ? "ui/i_check" : brave[id] ? rib : "ui/i_paw", iconDx: 3, iconDy: 4,
             desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Has a brave ribbon." : ""),
             onPick: function () {
               var i = team.indexOf(id);
