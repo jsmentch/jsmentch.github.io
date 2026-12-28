@@ -11,7 +11,7 @@
   // the kinds of close-up face a player can choose (a pup's round face and François's own are not on the list)
   look.FACES = ["silky", "sunny", "fluffy", "grand", "ruff"];
   var FACE_NAMES = ["Silky ears", "Bright eyes", "Fluffy ears", "Very grand", "Big ruff"];
-  look.COATS = ["gold", "red", "sable", "cream", "white", "black", "blacktan", "parti", "silver", "chocolate", "fox"];   // (new ones go on the end: the number is what is sent to other players)
+  look.COATS = ["gold", "red", "sable", "cream", "white", "black", "blacktan", "parti", "silver", "chocolate", "fox", "brindle"];   // (new ones go on the end: the number is what is sent to other players)
   look.MARKS = [["mask", 1], ["socks", 2], ["bib", 4], ["belly", 8]];
   look.NECKS = ["", "green", "red", "blue", "gold", "purple", "pink", "black", "b_red", "b_blue", "b_gold", "b_green", "b_white"];
   look.HATS = ["", "bow", "ribbon", "leaf", "knit", "flower", "crown", "headphones"];   // the last two are earned, not chosen

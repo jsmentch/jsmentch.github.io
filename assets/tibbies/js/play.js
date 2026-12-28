@@ -579,6 +579,7 @@
     play.actQuiet = (play.actQuiet || 0) + dt;
     if (play.actQuiet < 1.5) return;
     play.actQuiet = 0;
+    if (TB.net && TB.net.want && TB.board) { TB.board.offer(); return; }
     if (st.flags.act === undefined && TB.packSize() > 0) { st.flags.act = game.actNumber(); return; }
     var news = game.actNews();
     if (news) { TB.toast(news, "ui/i_star", 6); TB.sfx("unlock"); play.save(); return; }
@@ -1069,7 +1070,7 @@
             onDone: function (won) {
               TB.state.lastSeen = Date.now(); // a long match is not time away from the valley
               TB.setScene(play);
-              if (won) { st.stats.pingpongWins++; if (TB.net) TB.net.score(); game.earn(15, false, TB.player.x, TB.player.y - 20); }
+              if (won) { st.stats.pingpongWins++; if (TB.net) TB.net.want = "pong"; game.earn(15, false, TB.player.x, TB.player.y - 20); }
               TB.say([one(S(won ? "francois.pingpong_lose" : "francois.pingpong_win", [won ? "Well played. I let you have that one." : "Experience. It counts for something."]))], { who: TB.whoDog(play.francois, won ? "neutral" : "happy") });
             },
           });

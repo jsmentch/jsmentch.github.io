@@ -3165,7 +3165,7 @@
       for (i = 0; i < R.items.length; i++) TB.inv.add(R.items[i], 1);
       TB.store.write();
       if (TB.won) TB.won();               // (remembers it, if this was the first time)
-      if (TB.net) TB.net.score();
+      if (TB.net) { if (R.floor > R.bestBefore) TB.net.want = "floor"; else TB.net.score(); }
     }
     for (i = 0; i < R.comps.length; i++) { var c = R.comps[i]; c.busy = null; c.hidden = false; }
     for (i = 0; R.echoes && i < R.echoes.length; i++) { R.echoes[i].busy = null; R.echoes[i].hidden = false; }

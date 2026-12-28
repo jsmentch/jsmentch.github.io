@@ -34,6 +34,8 @@
     chocolate: { name: "Chocolate",     body: ["#b47c54", "#8c5838", "#603a26"], ears: ["#603a26", "#40261a"], mask: ["#5a3a2c", "#3a241c"], white: ["#fbe8c8", "#dcc098"], tail: ["#cc9c6c", "#9c6c46"], plain: ["#c8946a", "#a06e48"], nose: "#4a2c20" },
     // François's own coat, from his photos: fox red, with a white chest, belly and feet. Anybody may choose it; his face and his green collar are his alone.
     fox:       { name: "Fox red",       body: ["#f0a253", "#d67b33", "#a3521f"], ears: ["#bf682b", "#8b431e"], mask: ["#7d6d69", "#40332f"], white: ["#fffaf2", "#e8dccb"], tail: ["#f4bd7e", "#d9823c"], plain: ["#f4c08a", "#dc9354"], pale: ["#f6c283", "#fbdcae"], deep: "#86421f", earTint: 0, fmask: ["#8f807d", "#5d4e4f"], frost: "#c4b6ac" },
+    // dark, with streaks of gold through it, a gold plume of a tail and tan cheeks (streak: see streaks() below)
+    brindle:   { name: "Brindle",       body: ["#6e4c36", "#4a3124", "#2c1c16"], ears: ["#3c2a22", "#241713"], mask: ["#40302c", "#231819"], white: ["#fbf3e4", "#dccbb0"], tail: ["#dba866", "#a8743c"], plain: ["#cd9558", "#a46e3a"], streak: ["#cf9450", "#a46c36"], fhead: ["#7a563e", "#573c2c", "#3a271d"], pale: ["#a87646", "#cf9a58"] },
   };
   D.coatIds = Object.keys(D.coats).filter(function (id) { return !D.coats[id].hidden; });
 
@@ -214,6 +216,30 @@
   }
 
   var coatSheets = {};
+  // A brindle coat: thin slanting streaks of the coat's "streak" colours through the lit and middle tones of
+  // the body and head, a frame at a time so that they sit in the same place in every frame of a sheet.
+  function streaks(cv, sh, coatId, face) {
+    var c = D.coats[coatId], x, id;
+    if (!c || !c.streak || !cv || !cv.getContext || !sh.frames) return;
+    var hd = (face && c.fhead) || c.head || c.body, from = {};
+    [[c.body[0], 0], [c.body[1], 1], [hd[0], 0], [hd[1], 1]].forEach(function (p) { var a = TB.hexToRgb(p[0]); from[(a[0] << 16) | (a[1] << 8) | a[2]] = TB.hexToRgb(c.streak[p[1]]); });
+    x = cv.getContext("2d");
+    try { id = x.getImageData(0, 0, cv.width, cv.height); } catch (e) { return; }
+    var d = id.data, W = cv.width;
+    Object.keys(sh.frames).forEach(function (name) {
+      var f = sh.frames[name], fx, fy, i, to, n;
+      for (fy = 0; fy < f.h; fy++) for (fx = 0; fx < f.w; fx++) {
+        n = fx + ((fy * 3) >> 1) + ((fy >> 2) & 1);
+        if (n % 5 !== 0 || ((fx >> 1) * 7 + (fy >> 1) * 13) % 4 === 0) continue;   // (broken here and there, so it is fur and not a fence)
+        i = ((f.y + fy) * W + f.x + fx) * 4;
+        if (!d[i + 3]) continue;
+        to = from[(d[i] << 16) | (d[i + 1] << 8) | d[i + 2]];
+        if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
+      }
+    });
+    x.putImageData(id, 0, 0);
+  }
+
   // The tibbie sheet recoloured for a coat. Returns an image usable as opts.img in TB.spr.
   TB.coatImage = function (coatId, markings) {
     var mk = markings || {};
@@ -222,6 +248,7 @@
     var sh = TB.sheets.tibbie;
     if (!sh) return null;
     coatSheets[k] = TB.recolorImage(sh.img, D.coatMapping(coatId, mk));
+    streaks(coatSheets[k], sh, coatId, false);
     if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk);
     return coatSheets[k];
   };
@@ -268,6 +295,7 @@
     var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (old ? "o" : "");
     if (faceSheets[k]) return faceSheets[k];
     faceSheets[k] = TB.recolorImage(sh.img, D.faceMapping(coatId, mk, old));
+    streaks(faceSheets[k], sh, coatId, true);
     if (mk.crown || mk.collar || mk.hat) paintWorn(faceSheets[k], mk, "faces");
     return faceSheets[k];
   };

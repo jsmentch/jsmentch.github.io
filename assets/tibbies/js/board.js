@@ -15,14 +15,38 @@
           { label: "The Far Meadow", icon: "items/flower", desc: "Walk about with whoever else is there today. The door at the back of the great hall leads there too.", onPick: function () { board.toMeadow(); } },
           { label: "Score board", icon: "items/star", keep: true, desc: "The deepest floors, and the most wins at ping-pong.", onPick: function () { board.show(0); } },
           { label: "Guest book", icon: "items/book", keep: true, desc: "Everybody who has signed it. You can too.", onPick: function () { board.show(2); } },
-          { label: "Visiting name", icon: "items/paw", keep: true, desc: "You are " + net.nameOf(net.me().name) + ".", onPick: function () { chooseName(net.me().name, function (n) { net.join(n); net.score(); }); } },
+          { label: "Name on the boards", icon: "items/paw", desc: "You are " + net.myName() + ". Your tibbie's own name, unless you type another.", onPick: function () {
+            TB.askName("Name on the boards", net.myName(), function (v) { net.setName(v); net.score(); board.open(); }, board.open);
+          } },
+          net.due("floor") || net.due("pong") ? { label: "Post my scores", icon: "items/letter", desc: "Put your deepest floor or your ping-pong wins on the score board.", onPick: function () { net.want = net.due("floor") ? "floor" : "pong"; board.offer(); } } : null,
           { label: "Leave and be forgotten", icon: "items/key", desc: "Takes your name and scores off the boards, for good.", onPick: function () {
             TB.confirm("Leave the others?", "Leave", "Stay", function (yes) {
               if (yes) net.leave(function (ok) { narrate(ok ? "Done. Nothing of yours is kept there any more." : "Nobody answered, so you are still on the boards. Try again in a while."); });
             });
           } },
-        ];
+        ].filter(Boolean);
       },
+    });
+  };
+
+  // After a cave trip that went deeper, or a win at ping-pong: would they like it on the board, and under what name?
+  board.offer = function () {
+    var kind = net.want, st = TB.state;
+    net.want = null;
+    if (!net.due(kind)) { net.score(); return; }
+    var title = kind === "floor" ? "Put floor " + st.delve.best + " on the score board?" : "Put your ping-pong wins on the score board?";
+    TB.confirm(title, "Yes", "Not now", function (yes) {
+      if (!yes) { if (kind === "pong") net.noPong = true; return; }
+      function name() {
+        TB.askName("Name on the score board", net.myName(), function (v) {
+          net.approve(kind, v);
+          net.score(function (r) {
+            var n = r && r.ok && r.rank ? r.rank[kind] : 0;
+            TB.toast(r && r.ok ? "On the score board" + (n ? ", at number " + n : "") + "." : net.trouble(r && r.why), "items/star", 4);
+          });
+        }, function () {});
+      }
+      if (net.on()) name(); else TB.say(["Other people who play here would see your tibbie, the name you give next, and the score. Nothing else."], { onDone: name });
     });
   };
 
@@ -30,30 +54,15 @@
   function invite(then) {
     TB.say([
       "Other people play here too. You can join them, if you like.",
-      "They would see your tibbie, a visiting name you pick from a list, your deepest cave floor and your ping-pong wins.",
+      "They would see your tibbie and a name: " + net.myName() + ", unless you choose another. A score goes on the board only when you say so.",
       "Nobody can type to anybody. There are set things to say, and barking.",
     ], { onDone: function () {
       TB.confirm("Join the others?", "Yes, join", "Not now", function (yes) {
-        if (yes) chooseName([TB.randInt(net.NAMES.length), TB.randInt(net.TITLES.length)], function (n) { net.join(n); net.score(); (then || board.open)(); });
+        if (yes) { net.join(); (then || board.open)(); }
       });
     } });
   }
 
-  function chooseName(was, done) {
-    var n = was.slice();
-    var m = TB.menu({
-      title: "Visiting name", width: 180, desc: false, hideUnder: true,
-      items: function () {
-        return [
-          { label: net.nameOf(n), icon: "items/paw", keep: true, disabled: false, onPick: function () { TB.sfx("bark"); } },
-          { label: "Another name", keep: true, icon: "ui/i_arrow_r", iconDx: 3, iconDy: 4, onPick: function () { n[0] = (n[0] + 1 + TB.randInt(net.NAMES.length - 1)) % net.NAMES.length; } },
-          { label: "Another title", keep: true, icon: "ui/i_arrow_r", iconDx: 3, iconDy: 4, onPick: function () { n[1] = (n[1] + 1 + TB.randInt(net.TITLES.length - 1)) % net.TITLES.length; } },
-          { label: "That is me", icon: "ui/i_check", iconDx: 3, iconDy: 4, onPick: function () { TB.sfx("heart"); done(n); } },
-        ];
-      },
-    });
-    m.sel = 1;
-  }
 
   // the door at the back of the great hall: open to everybody from the first day
   board.door = function () { if (net.on()) board.toMeadow(); else invite(board.toMeadow); };
@@ -75,7 +84,7 @@
     function sign() {
       TB.menu({ title: "What shall it say?", width: 200, desc: false, hideUnder: true, items: net.NOTES.map(function (t, i) {
         return { label: t, onPick: function () {
-          net.call("/book", { key: net.me().key, name: net.me().name, look: TB.look.of(TB.state), note: i }, function (r) {
+          net.call("/book", { key: net.me().key, name: net.myName(), look: TB.look.of(TB.state), note: i }, function (r) {
             if (r.ok) { TB.sfx("heart"); TB.toast("Your paw print is in the book.", "items/heart", 3); if (r.board) data = net.board(r.board); else fetchIt(); } else narrate(net.trouble(r.why));
           });
         } };

@@ -10,7 +10,7 @@
  * whatever is not in storage: so its storage is four values (day, scores, book, visits), four rows to wake up. */
 
 // How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 11, coats: 11, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000 };
+const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
 const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
@@ -20,7 +20,10 @@ const ORIGINS = ["https://jeffmentch.com", "https://www.jeffmentch.com", "http:/
 const DAY = 86400000, BODY = 1024, SAVE = 10000;
 
 const whole = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < max;
-const okName = (n) => Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
+// a name is the player's own tibbie's name, as typed in their game: up to 12 Latin letters, digits, spaces, - and '
+// (or, from a copy of the game loaded before that, a pair of numbers into the old lists)
+const okName = (n) => typeof n === "string" ? n.length >= 1 && n.length <= 12 && n === n.trim() && /^[\w \-'\u2019\u00c0-\u00ff]+$/.test(n)
+  : Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
 const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
 const okKey = (k) => typeof k === "string" && /^[0-9a-f]{32}$/.test(k);
 

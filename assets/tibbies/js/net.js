@@ -18,13 +18,14 @@
     "I smell cheese.", "Good dog.", "Thank you.", "You're welcome.", "Did you hear that?", "All quiet here.", "I'm on watch.", "The caves were scary.", "We were very brave.", "Let's sit a while.", "See you soon.", "Hello, François."];
   net.NOTES = ["I was here.", "Hello from me and my dog.", "Hello from me and my cat.", "Good dogs, all of you.", "Hello, François.", "Thank you, François.", "I kept watch today.", "I left you a biscuit.", "The view is lovely.", "I got to the bottom!",
     "It was only a balloon.", "I beat François at ping-pong.", "François beat me at ping-pong.", "I found every tibbie.", "Sending love.", "I miss my dog.", "I will come back.", "Stay for the sunset.", "More cheese, please.", "Sleep well."];
-  net.nameOf = function (n) { if (!Array.isArray(n)) return "Somebody"; var t = net.TITLES[n[1]]; return (net.NAMES[n[0]] || "Somebody") + (t ? " " + t : ""); };
+  // a name is a tibbie's own name (a string), or a pair into the lists above from an older copy of the game
+  net.nameOf = function (n) { if (typeof n === "string") return TB.cleanName(n) || "Somebody"; if (!Array.isArray(n)) return "Somebody"; var t = net.TITLES[n[1]]; return (net.NAMES[n[0]] || "Somebody") + (t ? " " + t : ""); };
 
   // what comes from outside is looked at before it is drawn: whole numbers, inside our own lists
   function within(v, n) { return typeof v === "number" && v >= 0 && v < n && Math.floor(v) === v; }
   net.good = function (e) {
     var L = TB.look, n = e && e.n, l = e && e.l;
-    return !!e && typeof e === "object" && Array.isArray(n) && within(n[0], net.NAMES.length) && within(n[1], net.TITLES.length) &&
+    return !!e && typeof e === "object" && (typeof n === "string" ? n.length >= 1 && n.length <= 12 && !!TB.cleanName(n) : Array.isArray(n) && within(n[0], net.NAMES.length) && within(n[1], net.TITLES.length)) &&
       Array.isArray(l) && within(l[0], L.ANIMALS.length) && within(l[1], L.COATS.length) && within(l[2], 16) && within(l[3], L.NECKS.length) && within(l[4], L.HATS.length);
   };
   net.board = function (r) {   // -> { floors, pong, book }, only the rows that make sense
@@ -37,7 +38,7 @@
   function load() {
     if (me) return me;
     try { me = JSON.parse(window.localStorage.getItem(KEY) || "null"); } catch (e) { me = null; }
-    if (!me || typeof me !== "object" || !/^[0-9a-f]{32}$/.test(me.key || "") || !Array.isArray(me.name)) me = { on: false };
+    if (!me || typeof me !== "object" || !/^[0-9a-f]{32}$/.test(me.key || "")) me = { on: false };
     return me;
   }
   function store() { try { if (me && me.on) window.localStorage.setItem(KEY, JSON.stringify(me)); else window.localStorage.removeItem(KEY); } catch (e) {} }
@@ -46,12 +47,30 @@
   net.me = load;
   net.available = function () { return !!(net.URL || TB.localTest); };
   net.on = function () { return net.available() && !!load().on; };
-  net.join = function (name) {
+  // the name others see: the tibbie's own, from the save, unless another was typed for the boards
+  net.myName = function () { var own = load().on && typeof me.name === "string" ? TB.cleanName(me.name) : ""; return own || TB.cleanName(TB.state && TB.state.name) || "Pup"; };
+  net.setName = function (v) { if (!load().on) return; me.name = TB.cleanName(v) || undefined; store(); };
+  // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong once
+  // (the wins then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
+  net.want = null; net.noPong = false;
+  function mine() { var st = TB.state; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, (st && st.stats && st.stats.pingpongWins) || 0)]; }
+  net.due = function (kind) {
+    var st = TB.state, v = mine();
+    if (!net.available() || !st || (st.flags && st.flags.testOpen && net.URL)) return false;
+    load();
+    return kind === "floor" ? v[0] > (me.okF || 0) : kind === "pong" ? v[1] > 0 && !me.okP && !net.noPong : false;
+  };
+  net.approve = function (kind, name) {
+    net.join(); net.setName(name);
+    if (kind === "floor") me.okF = mine()[0]; else me.okP = true;
+    store();
+  };
+  net.join = function () {
     var a = new Uint8Array(16), k = "";
-    if (load().on) { me.name = name; store(); return; }
+    if (load().on) return;
     (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
     for (var i = 0; i < 16; i++) k += (a[i] < 16 ? "0" : "") + a[i].toString(16);
-    me = { on: true, key: k, name: name, sent: [0, 0] };
+    me = { on: true, key: k, sent: [0, 0] };
     store();
   };
   net.leave = function (cb) {
@@ -98,14 +117,14 @@
   };
   net.trouble = function (why) { return why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
 
-  // best floor and ping-pong wins, sent when they have gone up (after a trip, a game, or on opening the board)
+  // best floor and ping-pong wins, as far as their owner has agreed (net.approve), sent when they have gone up
   net.score = function (cb) {
     var st = TB.state;
     if (!net.on() || !st || (st.flags && st.flags.testOpen && net.URL)) { if (cb) cb(null); return; }
-    var f = Math.min(120, (st.delve && st.delve.best) || 0), p = Math.min(2000, (st.stats && st.stats.pingpongWins) || 0), was = me.sent || [0, 0];
-    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), me.name, TB.look.of(st)]);
+    var f = Math.min(mine()[0], me.okF || 0), p = me.okP ? mine()[1] : 0, was = me.sent || [0, 0];
+    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), net.myName(), TB.look.of(st)]);
     if (me.sum === sum || (!f && !p)) { if (cb) cb(null); return; }
-    net.call("/score", { key: me.key, name: me.name, look: TB.look.of(st), floor: f, pong: p }, function (r) {
+    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p }, function (r) {
       if (r.ok) { me.sent = [Math.max(f, was[0]), Math.max(p, was[1])]; me.sum = sum; store(); }
       if (cb) cb(r);
     });
@@ -120,7 +139,7 @@
     function wire(s) {
       if (link.over) { s.close(); return; }
       ws = s;
-      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, me.name, TB.look.of(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
+      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, net.myName(), TB.look.of(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
       s.onmessage = function (e) {
         var m = null;
         if (e.data === "pong") return;
