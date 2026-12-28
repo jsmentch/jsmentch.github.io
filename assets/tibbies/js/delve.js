@@ -1542,7 +1542,7 @@
     pl.x = clamp(pl.x, X0, X1); pl.y = clamp(pl.y, Y0, Y1);
     pl.moving = !!(ax || ay);
     if (pl.moving && pl.barkT <= 0) {
-      if (Math.abs(ax) >= Math.abs(ay) * 0.9) pl.dir = ax < 0 ? "left" : "right"; else pl.dir = ay < 0 ? "up" : "down";
+      pl.dir = TB.faceFor(pl.dir, ax, ay);
     }
     pl.t += dt;
     if (pl.inv > 0) pl.inv -= dt;

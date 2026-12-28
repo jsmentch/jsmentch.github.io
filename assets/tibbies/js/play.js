@@ -859,7 +859,7 @@
 
   function talkFrancois(fr) {
     var st = TB.state, who = TB.whoDog(fr);
-    if (!st.flags.intro) return;
+    if (!st.flags.intro || fr.danceT > 0) return;   // (let him finish)
     if (play.fright && !play.fright.comforted) {
       // (francois.fireworks is what he says about the sparks down in the caves; the valley has its own lines)
       var frightLines = play.fright.kind === "storm" ? S("francois.storm", null) : S("francois.fireworks_valley", null) || S("francois.fireworks", null);
@@ -915,23 +915,34 @@
     st.flags["treat_" + id] = st.day;
     st.flags.treats = (st.flags.treats || 0) + 1;
     if (id === "green_bean") st.flags.beans = (st.flags.beans || 0) + 1;
-    // the tibbie dance: up on his hind legs. He rarely does it.
-    var dance = st.flags.treats % 5 === 0 || (id === "turkey" && !st.flags.danced);
+    // the tibbie dance: up on his hind legs. For turkey, always; for anything else, rarely.
+    var turkey = id === "turkey", dance = turkey || st.flags.treats % 5 === 0;
     var wasFrozen = fr.frozen;
     fr.frozen = true;
-    fr.setState(dance ? "dance" : "happy"); fr.say("bubble_heart", 2.5);
+    fr.setState("happy"); fr.say("bubble_heart", 2.5);
     TB.sfx("heart");
-    var lines = [one(S("francois." + t[1], ["For me? You understand me completely."]))];
-    if (dance) lines.push(one(S("francois.dance", ["I don't do that often."])));
-    TB.say(lines, {
+    TB.say([one(S("francois." + t[1], ["For me? You understand me completely."]))], {
       who: TB.whoDog(fr, "happy"), onDone: function () {
-        fr.frozen = wasFrozen;
         game.earn(t[2] + (dance ? 10 : 0), false, fr.x, fr.y - 18);
-        if (fr.state === "happy" || fr.state === "dance") fr.setState("sit");
-        if (dance && !st.flags.danced) { st.flags.danced = 1; TB.toast("François did the tibbie dance. He doesn't do that for just anyone.", "items/star", 6); }
+        if (!dance) { fr.frozen = wasFrozen; if (fr.state === "happy") fr.setState("sit"); return; }
+        // with the box out of the way, so that it can be seen
+        TB.sfx("heart");
+        fr.dance(4.2, function (whole) {
+          if (!whole) return;       // (whatever broke it off has him now)
+          fr.frozen = wasFrozen;
+          if (st.flags.danced) return;
+          st.flags.danced = 1;
+          TB.toast("François did the tibbie dance. He doesn't do that for just anyone.", "items/star", 6);
+        });
       },
     });
   }
+  // each hop of a dance: a note or a heart goes up
+  play.dancing = function (d) {
+    var heart = Math.random() < 0.5, side = Math.random() < 0.5 ? -1 : 1;
+    play.fx.push({ kind: "spr", key: heart ? "ui/i_heart" : "ui/i_note", x: d.x + side * 9, y: d.y - 14, vx: side * 7, vy: -20, g: 0, life: 1.3, t: 0 });
+    TB.sfx("select", { vol: 0.25, pitch: 1.2 });
+  };
 
   function startWalk(fr) {
     var st = TB.state;

@@ -164,7 +164,7 @@
         if (stuck || free(nx, me.y)) me.x = TB.clamp(nx, 14, W - 14);
         if (stuck || free(me.x, ny)) me.y = TB.clamp(ny, 92, H - 10);
         if (g) g.stuck = TB.dist(ox, oy, me.x, me.y) < sp * dt * 0.3 ? (g.stuck || 0) + dt : 0;
-        me.dir = Math.abs(ax.x) > Math.abs(ax.y) ? (ax.x < 0 ? "left" : "right") : ax.y < 0 ? "up" : "down";
+        me.dir = TB.faceFor(me.dir, ax.x, ax.y);
         if (me.dir === "left") me.left = true; else if (me.dir === "right") me.left = false;
         me.state = run ? "run" : "walk";
       } else if (me.state === "walk" || me.state === "run") me.state = "idle";

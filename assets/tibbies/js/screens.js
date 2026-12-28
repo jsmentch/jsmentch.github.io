@@ -23,6 +23,7 @@
           { label: "Cave gear", icon: "items/lantern", keep: true, onPick: function () { screens.gear(false); } },
           { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
           st.as ? null : { label: "Your look", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
+          TB.net && TB.net.available() ? { label: "Score board", icon: "items/star", keep: true, onPick: function () { TB.board.show(); } } : null,
           TB.net && TB.net.available() ? { label: "Other tibbies", icon: "items/letter", keep: true, onPick: TB.board.open } : null,
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
           { label: "Sound: " + (st.settings.sound ? "on" : "off"), icon: "items/bell", keep: true, onPick: function () { st.settings.sound = !st.settings.sound; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },

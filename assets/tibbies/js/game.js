@@ -736,61 +736,16 @@
   // boards. What is given is gone; the totals are kept.
   game.OFFER_MAX = 999999;
   game.offeringKey = function () { var n = TB.state.gave || 0; return "structures/offering_" + (n >= 500 ? 2 : n > 0 ? 1 : 0); };
-  // to: { self: true } | { cause: i } | { id, name }
-  function gave(to, n) {
+  // n biscuits have been given (to whom is the board's business: see board.show)
+  game.gave = function (n) {
     var st = TB.state;
     st.biscuits -= n;
     st.gave = Math.min(game.OFFER_MAX, (st.gave || 0) + n);
-    if (to.self) { st.given = Math.min(game.OFFER_MAX, (st.given || 0) + n); if (TB.net && !TB.net.want) TB.net.want = "given"; }   // (asked about, or sent, once you have walked away)
-    if (to.cause !== undefined) { if (!Array.isArray(st.owed)) st.owed = []; st.owed[to.cause] = (st.owed[to.cause] || 0) + n; TB.net.tell(); }
     if (TB.world.offering) TB.world.offering.key = game.offeringKey();
     TB.sfx("coin"); TB.sfx("heart");
-    TB.toast(n + " biscuit" + (n === 1 ? "" : "s") + ": " + to.name + ".", "items/heart", 3);
     TB.store.write();
-  }
-  function howMany(to) {
-    var st = TB.state, busy = false;
-    function give(n) {
-      if (busy || n < 1 || st.biscuits < n) return;
-      if (!to.id) { gave(to, n); return; }
-      busy = true;
-      TB.net.give(to.id, n, function (r) {
-        busy = false;
-        if (r.ok && TB.state === st && st.biscuits >= n) gave(to, n);
-        else if (!r.ok) TB.toast(r.why ? TB.net.trouble(r.why) + " Your biscuits are still yours." : "Your biscuits are still yours.", "items/heart", 4);
-      });
-    }
-    function row(n) {
-      return { label: "Give " + n, keep: true, disabled: st.biscuits < n, hint: st.biscuits < n ? "Not enough biscuits" : "", desc: "For: " + to.name + ".", onPick: function () { give(n); } };
-    }
-    TB.menu({
-      title: "How many?", width: 190, hideUnder: true, titleRight: function () { return st.biscuits + " biscuits"; },
-      items: function () {
-        var all = Math.min(st.biscuits, 10000);
-        return [row(10), row(50), row(250), {
-          label: st.biscuits > 10000 ? "Give 10000" : "Give them all", keep: true, disabled: all < 1, hint: all < 1 ? "No biscuits to give" : "", desc: "For: " + to.name + ".",
-          onPick: function () { if (all > 0) TB.confirm("Give " + all + " biscuits?", "Give them", "Keep them", function (yes) { if (yes) give(all); }); },
-        }];
-      },
-    });
-  }
-  function whichTibbie() {
-    TB.board.others(function (list, why) {
-      if (!list) { TB.say([why]); return; }
-      if (!list.length) { TB.say(["Nobody else is on the boards yet."]); return; }
-      TB.menu({ title: "For which tibbie?", width: 190, desc: false, hideUnder: true, items: list.map(function (e) {
-        var name = TB.net.nameOf(e.n);
-        return { label: name, right: e.v ? String(e.v) : "", keep: true, onPick: function () { howMany({ id: e.id, name: name }); } };
-      }) });
-    });
-  }
-  game.offering = function () {
-    var st = TB.state, net = TB.net, me = net.myName(), items;
-    items = net.CAUSES.map(function (c, i) { return { label: c, icon: net.CAUSE_ICONS[i], keep: true, desc: "Biscuits from everybody are counted together.", onPick: function () { howMany({ cause: i, name: c }); } }; });
-    items.push({ label: "Your own name", icon: "items/star", keep: true, desc: me + " has given " + (st.given || 0) + " so far.", onPick: function () { howMany({ self: true, name: me }); } });
-    if (net.available()) items.push({ label: "Another tibbie", icon: "items/letter", keep: true, desc: "Give in the name of somebody else on the score board.", onPick: function () { if (net.on()) whichTibbie(); else TB.board.invite(whichTibbie); } });
-    TB.menu({ title: "Who is it for?", width: 190, titleRight: function () { return st.biscuits + " biscuits"; }, items: items });
   };
+  game.offering = function () { TB.board.show("given"); };
 
   game.spinWheel = function (act) {
     var st = TB.state, o = act.obj;

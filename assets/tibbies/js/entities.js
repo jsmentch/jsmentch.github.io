@@ -127,13 +127,20 @@
     return TB.world.boxBlocked(x, y - 3, 4, 3, this.ignoreLock);
   };
 
+  // Which way to face when moving by (dx, dy): it leans toward the way already faced, so that a diagonal does
+  // not flicker between side and front.
+  TB.faceFor = function (dir, dx, dy) {
+    var ax = Math.abs(dx), ay = Math.abs(dy), side = dir === "left" || dir === "right";
+    if (!ax && !ay) return dir;
+    return (side ? ax * 1.5 >= ay : ax > ay * 1.5) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+  };
+
   // move by a vector (px), sliding along walls. Returns true if it moved at all.
   Dog.prototype.moveBy = function (dx, dy) {
     var moved = false;
     if (dx && !this.blockedAt(this.x + dx, this.y)) { this.x += dx; moved = true; }
     if (dy && !this.blockedAt(this.x, this.y + dy)) { this.y += dy; moved = true; }
-    if (Math.abs(dx) > Math.abs(dy)) this.dir = dx < 0 ? "left" : "right";
-    else if (dy) this.dir = dy < 0 ? "up" : "down";
+    this.dir = TB.faceFor(this.dir, dx, dy);
     return moved;
   };
 
@@ -177,11 +184,30 @@
     if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
     if (this.hop > 0) { this.hop -= dt; this.z = Math.max(0, Math.sin((this.hop / 0.3) * Math.PI) * 5); } else this.z = 0;
     this.moving = false;
+    if (this.danceT > 0) { danceOn(this, dt); return; }
     var fn = MODES[this.mode];
     if (fn) fn.call(this, dt);
     if ((this.state === "walk" || this.state === "run") && !this.moving) this.setState("idle");
     if (this.moving) this.setState(this.running ? "run" : "walk");
   };
+
+  // Up on the hind legs for a while, wherever he is and whatever else he was doing: the tibbie dance.
+  // done(true) at the end of it, done(false) if something broke it off (thunder, say).
+  Dog.prototype.dance = function (secs, done) {
+    this.danceT = secs; this.danced = done; this.path = null; this.running = false; this.hopIn = 0.5;
+    this.setState("dance"); this.t = 0;
+  };
+  function danceOn(d, dt) {
+    var done = d.danced, whole = d.state === "dance";
+    d.danceT -= dt; d.hopIn -= dt;
+    if (whole && d.danceT > 0) {
+      if (d.hopIn <= 0) { d.hopIn = 1; d.hop = 0.3; if (TB.play && TB.play.dancing) TB.play.dancing(d); }
+      return;
+    }
+    d.danceT = 0; d.danced = null;
+    if (whole) d.setState("sit");
+    if (done) done(whole);
+  }
 
   var MODES = {};
 
@@ -410,10 +436,7 @@
     var dx = tx - this.x, dy = ty - this.y, d = Math.sqrt(dx * dx + dy * dy), ax = Math.abs(dx), ay = Math.abs(dy);
     this.walkT = 0.15;
     if (d <= Math.max(1, step)) { this.x = tx; this.y = ty; return true; }
-    // which way it faces: it leans toward the way it was already going, so a diagonal does not flicker
-    var side = this.dir === "left" || this.dir === "right";
-    if (side ? ax * 1.5 >= ay : ax > ay * 1.5) this.dir = dx < 0 ? "left" : "right";
-    else this.dir = dy < 0 ? "up" : "down";
+    this.dir = TB.faceFor(this.dir, dx, dy);
     if (ax > 1 && ax * 3 > ay) this.left = dx < 0;
     var mx = (dx / d) * step, my = (dy / d) * step, bx = this.x, by = this.y, w = TB.world;
     if (!solid) { this.x += mx; this.y += my; return false; }

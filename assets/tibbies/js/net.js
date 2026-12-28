@@ -39,7 +39,7 @@
       Array.isArray(r.u) && r.u.length <= 16 && r.u.every(function (v) { return within(v, 10); });
   };
   // causes anybody can give biscuits to: only their number goes out (new ones go on the end, and LIMITS.causes with them)
-  net.CAUSES = ["Prayers for François", "Tibbies who need a home", "Dogs we miss"];
+  net.CAUSES = ["Prayers for François", null, "Dogs we miss"];   // (null: a cause taken off the list. Its number stays, so that the others keep theirs)
   net.CAUSE_ICONS = ["items/heart", "items/paw", "items/flower"];
   // the causes stand on the board among the players, by what they have been given
   function given(list, sums) {
@@ -79,6 +79,10 @@
     load();
     return kind === "floor" ? v[0] > (me.okF || 0) : kind === "pong" ? v[1] > 0 && !me.okP && !net.noPong : kind === "given" ? v[2] > 0 && !me.okG && !net.noGiven : false;
   };
+  // your own score of a kind; whether it is one the others cannot see yet; and what was given since they were last told
+  net.mine = function (kind) { return mine()[kind === "floor" ? 0 : kind === "pong" ? 1 : 2]; };
+  net.unposted = function (kind) { load(); return net.available() && net.mine(kind) > (kind === "floor" ? me.okF || 0 : 0) && !(kind === "pong" ? me.okP : kind === "given" && me.okG); };
+  net.unsent = function () { return Math.max(0, mine()[2] - ((load().sent || [])[2] || 0)); };
   net.approve = function (kind, name) {
     net.join(); net.setName(name);
     if (kind === "floor") me.okF = mine()[0]; else if (kind === "given") me.okG = true; else me.okP = true;
@@ -156,9 +160,9 @@
   net.give = function (to, n, cb) { net.call("/give", { key: me.key, name: net.myName(), look: TB.look.of(TB.state), to: to, n: n }, cb); };
   // A cause: kept in the save (owed) until the others can be told, which is once this player has joined them.
   var telling = false;
-  net.tell = function (cb) {
+  net.tell = function (cb, last) {   // cb(the last answer, if there was one)
     var st = TB.state, o = st && st.owed, i, n;
-    function done() { if (cb) cb(); }
+    function done() { if (cb) cb(last); }
     if (telling || !net.on() || !o || (st.flags && st.flags.testOpen && net.URL)) { done(); return; }
     for (i = 0; i < net.CAUSES.length && !(o[i] > 0); i++);
     if (i >= net.CAUSES.length) { done(); return; }
@@ -166,7 +170,7 @@
     net.give(i, n, function (r) {
       telling = false;
       if (!r.ok) { done(); return; }
-      o[i] -= n; TB.store.write(); net.tell(cb);
+      o[i] -= n; TB.store.write(); net.tell(cb, r);
     });
   };
 
