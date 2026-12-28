@@ -392,17 +392,18 @@
  },
  {
   "id": "kevin",
-  "face": "fluffy",
+  "face": "frenchie",
   "name": "Kevin",
-  "coat": "red",
+  "coat": "gold",
   "markings": {
-   "mask": false,
+   "mask": true,
    "socks": true,
-   "bib": false
+   "bib": true,
+   "breed": "frenchie"
   },
   "age": "adult",
   "trait": "fetches, never returns",
-  "bio": "Understands fetch perfectly and disagrees with the second half. Somewhere in the meadow is a spot with all the balls in it.",
+  "bio": "A small French bulldog with very large ears. Understands fetch perfectly and disagrees with the second half. Somewhere in the meadow is a spot with all the balls in it.",
   "zone": "meadow",
   "when": "any",
   "want": {
@@ -417,7 +418,7 @@
    "meet": [
     "Throw it. Go on. Throw something.",
     "Got it. Mine. Good game.",
-    "I'm Kevin. I don't bring things back. I bring them somewhere better."
+    "I'm Kevin. I'm a frenchie. The ears are real. I don't bring things back. I bring them somewhere better."
    ],
    "hint": [
     "I had a tennis ball. It's in my spot. It's happy there. Now I've nothing to chase.",
@@ -444,7 +445,7 @@
     "I'll take that somewhere better!"
    ]
   },
-  "fact": "Tibbies are known to weigh up a command and cooperate only when they choose to."
+  "fact": "The French bulldog's tall, round ears are called bat ears."
  },
  {
   "id": "senge",

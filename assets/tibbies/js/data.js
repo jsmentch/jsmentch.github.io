@@ -243,13 +243,14 @@
   // The tibbie sheet recoloured for a coat. Returns an image usable as opts.img in TB.spr.
   TB.coatImage = function (coatId, markings) {
     var mk = markings || {};
-    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (mk.breed ? "/" + mk.breed : "");
     if (coatSheets[k]) return coatSheets[k];
-    var sh = TB.sheets.tibbie;
+    // (a frenchie has a sheet of its own, laid out exactly as the tibbies' is: tools/tibbies/art_frenchie.py)
+    var sh = (mk.breed && TB.sheets[mk.breed]) || TB.sheets.tibbie;
     if (!sh) return null;
     coatSheets[k] = TB.recolorImage(sh.img, D.coatMapping(coatId, mk));
     streaks(coatSheets[k], sh, coatId, false);
-    if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk);
+    if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk, sh === TB.sheets.tibbie ? "tibbie" : mk.breed);
     return coatSheets[k];
   };
 
@@ -286,7 +287,8 @@
   // which face a dog has: its own (the roster says), François's for François, the long silky ears for anybody else
   TB.faceStyle = function (def) {
     if (typeof def === "string") def = TB.game && TB.game.dogDef ? TB.game.dogDef(def) : null;
-    return (def && def.face) || (def && def.markings && def.markings.face) || (def && def.id === "francois" ? "francois" : "silky");
+    var own = def && D.rosterById && D.rosterById[def.id];   // (a dog out in the valley knows its name; the roster knows its face)
+    return (def && def.face) || (def && def.markings && def.markings.face) || (own && own.face) || (def && def.id === "francois" ? "francois" : "silky");
   };
   var faceSheets = {};
   TB.faceImage = function (coatId, markings, old) {

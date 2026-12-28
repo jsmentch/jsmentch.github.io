@@ -69,8 +69,8 @@
   var TUNE = {
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
     deepXp: 0.04, deepXpMax: 2.5,           // from floor 6: a quiet floor gives this much of a level per floor of depth (see clearFloor)
-    hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
-    hpD: 0.17, hpVet: 2.5, hpLoop: 0.6, hpStep: 2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
+    hp: 1, hpA: 0.15, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
+    hpD: 0.12, hpVet: 2.5, hpLoop: 0.6, hpStep: 2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
     spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5)
     capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
@@ -1590,7 +1590,12 @@
 
   // ---------------------------------------------------------------- powers
   function barkSfx(o, vol) { if (R.time - R.barkAt > 0.14) { R.barkAt = R.time; sfx("bark", o ? o.voice : 1, vol); } }
-  function lv(p) { return p.lvl; }
+  // A move has levels only on the way to Master: what a card does is raise ONE thing about it (see WAYS).
+  // far: how much further it reaches. fast: how much sooner it comes round. lasts: how much longer what it does stays.
+  function far(p) { return 1 + p.rg; }
+  function fast(p) { return 1 + p.sp; }
+  function lasts(p) { return 1 + p.lo; }
+  function slowTo(p, k) { return 1 - Math.min(0.85, (1 - k) * (1 + p.dp)); }
 
   var POW = {};
 
@@ -1648,13 +1653,13 @@
 
   // Yak: seldom, and enormous
   POW.ring = {
-    desc: "An enormous bark that rolls out a long way all round you, but not often. Wider and louder each level.",
+    desc: "An enormous bark that rolls out a long way all round you, but not often.",
     best: "Good when they come from everywhere.",
     v: { rad: 56, radL: 9, dmg: 8, dmgL: 3, kb: 170, grow: 0.42 },
     cd: function (l) { return 4.3 - 0.3 * l; },
     fire: function (p) {
       var pl = R.pl, v = POW[p.id].v, i;
-      p.rad = v.rad + v.radL * p.lvl;
+      p.rad = (v.rad + v.radL) * far(p);
       if (!nearest(pl.x, pl.y, p.rad * 0.95)) return false;
       p.wave = 0.0001; p.wx = pl.x; p.wy = pl.y;
       if (v.flags) {
@@ -1674,7 +1679,7 @@
       if (!p.wave) return;
       var v = POW[p.id].v;
       p.wave += dt;
-      var k = Math.min(1, p.wave / v.grow), r = p.rad * (1 - (1 - k) * (1 - k)), dmg = (v.dmg + v.dmgL * p.lvl) * p.mult;
+      var k = Math.min(1, p.wave / v.grow), r = p.rad * (1 - (1 - k) * (1 - k)), dmg = (v.dmg + v.dmgL) * p.mult;
       var n = queryCircle(p.wx, p.wy, r), now = R.time;
       for (var i = 0; i < n; i++) {
         var e = Q[i];
@@ -1688,7 +1693,7 @@
   };
   // Tsering: soft, close and often
   kin("prayer", "ring", {
-    desc: "A soft ring in five colours turns outwards from you, close by and often. Wider and quicker each level.",
+    desc: "A soft ring in five colours turns outwards from you, close by and often.",
     best: "Good for whatever gets close.",
     v: { rad: 34, radL: 5, dmg: 6, dmgL: 2.6, kb: 100, grow: 0.3, flags: ["#5b8fd6", "#fff4dc", "#d9574a", "#6fbf5f", "#f2c040"] },
     cd: function (l) { return 2.2 - 0.18 * l; },
@@ -1696,15 +1701,15 @@
 
   // Sengé: short and broad, and often
   POW.cone = {
-    desc: "A short, broad bark at the nearest Jitter and everybody beside it. Broader and louder each level.",
+    desc: "A short, broad bark at the nearest Jitter and everybody beside it.",
     best: "Good for a crowd in front.",
     v: { range: 58, rangeL: 8, half: 0.72, halfL: 0.04, dmg: 11, dmgL: 4.5, kb: 190, size: 2.3, life: 0.3 },
     cd: function (l) { return 2.3 - 0.17 * l; },
     fire: function (p) {
-      var o = p.o, v = POW[p.id].v, range = v.range + v.rangeL * p.lvl, last;
+      var o = p.o, v = POW[p.id].v, range = (v.range + v.rangeL) * far(p), last;
       var e = nearest(o.x, o.y, range * 0.95);
       if (!e) return false;
-      var a = Math.atan2(e.y - o.y, e.x - o.x), dmg = (v.dmg + v.dmgL * p.lvl) * p.mult;
+      var a = Math.atan2(e.y - o.y, e.x - o.x), dmg = (v.dmg + v.dmgL) * p.mult;
       if (v.counts) {
         // one, two, three, four, FIVE
         p.count = (p.count || 0) % 5 + 1; last = p.count === 5;
@@ -1717,7 +1722,7 @@
         addFx(FX_CONE, o.x, o.y - 6, v.life, a + 0.5, range * 0.85, v.size * 0.6);
       }
       p.fa = a; p.fr = range; p.fh = Math.max(0.45, v.half);
-      coneHit(o.x, o.y, a, range, v.half + v.halfL * p.lvl, dmg, v.kb);
+      coneHit(o.x, o.y, a, range, v.half + v.halfL, dmg, v.kb);
       addFx(FX_CONE, o.x, o.y - 6, v.life, a, range, v.size);
       o.barkT = 0.25; faceAngle(o, a);
       barkSfx(o, last ? 0.5 : 0.35);
@@ -1727,7 +1732,7 @@
   var COUNTS = ["", "One", "Two", "Three", "Four"];
   // Brenda: long and narrow, and she counts
   kin("count", "cone", {
-    desc: "A long, narrow bark down the whole line. Every fifth one is much louder. Longer and louder each level.",
+    desc: "A long, narrow bark down the whole line. Every fifth one is much louder.",
     best: "Good from far off.",
     v: { range: 94, rangeL: 13, half: 0.3, halfL: 0, dmg: 13, dmgL: 5.5, kb: 210, size: 1.2, life: 0.38, counts: true },
     cd: function (l) { return 2.7 - 0.2 * l; },
@@ -1735,48 +1740,48 @@
 
   // Tashi: bones, close in and quick
   POW.bones = {
-    desc: "Bones circle close to you, quickly, and never rest. One more bone each level.",
+    desc: "Bones circle close to you, quickly, and never rest.",
     best: "Good for keeping a small space clear.",
     v: { n: 1, rad: 27, spin: 4.1, dmg: 6, dmgL: 2, size: 6.5, kb: 80, again: 0.4, key: "delve/bone_spin_", fps: 12 },
     tick: function (p, dt) {
-      var pl = R.pl, v = POW[p.id].v, n = v.n + p.lvl, dmg = (v.dmg + v.dmgL * p.lvl) * p.mult, now = R.time;
-      p.ang += v.spin * dt;
+      var pl = R.pl, v = POW[p.id].v, n = v.n + 1 + p.ct, dmg = (v.dmg + v.dmgL) * p.mult, now = R.time;
+      p.ang += v.spin * fast(p) * dt;
       for (var b = 0; b < n; b++) {
-        var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * v.rad, by = pl.y - 3 + Math.sin(a) * v.rad * 0.82;
+        var a = p.ang + b * TAU / n, bx = pl.x + Math.cos(a) * v.rad * far(p), by = pl.y - 3 + Math.sin(a) * v.rad * far(p) * 0.82;
         var m = queryCircle(bx, by, v.size);
         for (var i = 0; i < m; i++) {
           var e = Q[i];
           if (now < e.it[p.pid]) continue;
-          e.it[p.pid] = now + v.again;
+          e.it[p.pid] = now + v.again / fast(p);
           var dx = e.x - pl.x, dy = e.y - pl.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
           hit(e, dmg, dx / d, dy / d, v.kb);
         }
       }
     },
     draw: function (p, ctx, cx, cy) {
-      var pl = R.pl, v = POW[p.id].v, n = v.n + p.lvl, f = v.key + (Math.floor(R.time * v.fps) % 4);
+      var pl = R.pl, v = POW[p.id].v, n = v.n + 1 + p.ct, f = v.key + (Math.floor(R.time * v.fps) % 4);
       O.flip = false; O.img = null; O.alpha = null;
       if (p.master) for (var b2 = 0; b2 < n; b2++) for (var q = 1; q < 9; q++) {
         // mastered: each one draws a tail of gold behind it
         var ta = p.ang + b2 * TAU / n - (v.spin > 0 ? 1 : -1) * q * 0.085, tz = q < 3 ? 3 : q < 6 ? 2 : 1;
         ctx.fillStyle = q < 3 ? PALE : GOLD;
-        ctx.fillRect(Math.round(pl.x + Math.cos(ta) * v.rad - cx) - 1, Math.round(pl.y - 3 + Math.sin(ta) * v.rad * 0.82 - cy) - 1, tz, tz);
+        ctx.fillRect(Math.round(pl.x + Math.cos(ta) * v.rad * far(p) - cx) - 1, Math.round(pl.y - 3 + Math.sin(ta) * v.rad * far(p) * 0.82 - cy) - 1, tz, tz);
       }
       for (var b = 0; b < n; b++) {
         var a = p.ang + b * TAU / n;
-        TB.spr(ctx, f, pl.x + Math.cos(a) * v.rad - cx, pl.y - 3 + Math.sin(a) * v.rad * 0.82 - cy + 5, O);
+        TB.spr(ctx, f, pl.x + Math.cos(a) * v.rad * far(p) - cx, pl.y - 3 + Math.sin(a) * v.rad * far(p) * 0.82 - cy + 5, O);
       }
     },
   };
   // Pickle: pinecones, further out, slower and heavier, and the other way round
   kin("pinecones", "bones", {
-    desc: "Pinecones swing round you, wide and slow, and land harder than bones. One more each level.",
+    desc: "Pinecones swing round you, wide and slow, and land harder than bones.",
     best: "Good for keeping them away.",
     v: { n: 1, rad: 45, spin: -2.3, dmg: 8, dmgL: 3.6, size: 7, kb: 150, again: 0.6, key: "delve/pinecone_spin_", fps: 7 },
   });
 
   POW.zoomies = {
-    desc: "Runs straight through the thickest crowd and throws it aside. Further and more often each level.",
+    desc: "Runs straight through the thickest crowd and throws it aside.",
     best: "Good for opening a way out.",
     cd: function (l) { return 4.4 - 0.35 * l; },
     fire: function (p) {
@@ -1786,7 +1791,7 @@
       if (!e) return false;
       var dx = e.x - o.x, dy = e.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
       if (d > 170) return false;
-      p.ux = dx / d; p.uy = dy / d; p.left = Math.min(d + 46, 90 + 16 * p.lvl + 40); p.gap = 0;
+      p.ux = dx / d; p.uy = dy / d; p.left = Math.min(d + 46, 146) * far(p); p.gap = 0;
       p.ang2 = Math.atan2(dy, dx);
       o.busy = "dash"; o.state = "run"; o.poseT = 0; faceAngle(o, p.ang2);
       barkSfx(o, 0.25);
@@ -1795,11 +1800,11 @@
     tick: function (p, dt) {
       var o = p.o;
       if (o.busy !== "dash") return;
-      var step = Math.min(p.left, 310 * dt), now = R.time, dmg = (12 + 5 * p.lvl) * p.mult;
+      var step = Math.min(p.left, 310 * dt), now = R.time, dmg = 17 * p.mult;
       o.x = clamp(o.x + p.ux * step, X0, X1); o.y = clamp(o.y + p.uy * step, Y0, Y1);
       p.left -= step; p.gap -= step;
       if (p.gap <= 0) { p.gap = 10; addFx(FX_TRAIL, o.x, o.y - 5, 0.3, p.ang2); if (p.master) for (var g = 0; g < 4; g++) spark(R.sparks, o.x, o.y - 4, -p.ux * 50 + rr(-40, 40), -p.uy * 50 + rr(-40, 20), rr(0.3, 0.6), g & 1 ? PALE : GOLD, 3, 60); }
-      var n = queryCircle(o.x, o.y, 12);
+      var n = queryCircle(o.x, o.y, 12 * far(p));
       for (var i = 0; i < n; i++) {
         var e = Q[i];
         if (now < e.it[p.pid]) continue;
@@ -1833,9 +1838,9 @@
         if (p.ph > 0) return;
         o.x = clamp(p.tx, X0, X1); o.y = clamp(p.ty, Y0, Y1); o.hidden = false; o.hop = 0.3; o.dir = "down";
         pose(o, "happy", 0.6); p.up = 0.6;
-        var rad = 24 + 2 * p.lvl;
-        burst(o.x, o.y, rad, (16 + 6 * p.lvl) * p.mult, 170);
-        R.zones.push({ x: o.x, y: o.y, r: 17 + 2 * p.lvl, t: 4 + 0.6 * p.lvl });
+        var rad = 26 * far(p);
+        burst(o.x, o.y, rad, 22 * p.mult, 170);
+        R.zones.push({ x: o.x, y: o.y, r: 19 * far(p), t: 4.6 * lasts(p) });
         if (R.zones.length > 6) R.zones.shift();
         for (var i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-10, 10), o.y + rr(-4, 4), 0.4, 0, 0, -16, "delve/snow_puff_" + (i & 1));
         shake(1.2); popSfx();
@@ -1846,14 +1851,14 @@
 
   // Waffles: quick swipes, close in
   POW.whirl = {
-    desc: "Quick swipes of the paws at everything close to this tibbie. Light, but very often. Wider each level.",
+    desc: "Quick swipes of the paws at everything close to this tibbie. Light, but very often.",
     best: "Good for making room.",
     v: { rad: 26, radL: 3.5, dmg: 6, dmgL: 2.5, kb: 230, show: 0.34, hop: 0.2 },
     cd: function (l) { return 2.1 - 0.17 * l; },
     fire: function (p) {
-      var o = p.o, v = POW[p.id].v, rad = v.rad + v.radL * p.lvl;
+      var o = p.o, v = POW[p.id].v, rad = (v.rad + v.radL) * far(p);
       if (o.busy || !nearest(o.x, o.y, rad + 8)) return false;
-      burst(o.x, o.y, rad, (v.dmg + v.dmgL * p.lvl) * p.mult, v.kb);
+      burst(o.x, o.y, rad, (v.dmg + v.dmgL) * p.mult, v.kb);
       o.hop = v.hop; o.barkT = 0.3; p.rad = rad; p.show = v.show; // a flourish and a hop: only Sam turns circles
       return true;
     },
@@ -1877,7 +1882,7 @@
   };
   // Pema: one great sweep of the plume, seldom
   kin("plume", "whirl", {
-    desc: "One long sweep of a very fine tail. Not often, but wide, and everything goes flying. Wider each level.",
+    desc: "One long sweep of a very fine tail. Not often, but wide, and everything goes flying.",
     best: "Good for a big crowd.",
     v: { rad: 40, radL: 5, dmg: 9, dmgL: 3.6, kb: 320, show: 0.62, hop: 0.25, plume: true },
     cd: function (l) { return 3.6 - 0.25 * l; },
@@ -1885,12 +1890,12 @@
 
   // Gary: close by, short, and often. He says nothing at all
   POW.howl = {
-    desc: "A pointed silence. Jitters close to Gary stop, not for long, but often. Wider and longer each level.",
+    desc: "A pointed silence. Jitters close to Gary stop, not for long, but often.",
     best: "Good for small breathers.",
     v: { rad: 46, radL: 5, dur: 1.0, durL: 0.12, dmg: 1.4, show: 1.1 },
     cd: function (l) { return 5.6 - 0.35 * l; },
     fire: function (p) {
-      var en = R.en, o = p.o, v = POW[p.id].v, dur = v.dur + v.durL * p.lvl, rad = v.rad ? v.rad + v.radL * p.lvl : 0, any = false, i;
+      var en = R.en, o = p.o, v = POW[p.id].v, dur = (v.dur + v.durL) * lasts(p), rad = v.rad ? (v.rad + v.radL) * far(p) : 0, any = false, i;
       function heard(e, m) { return !e.dead && onScreen(e, m) && (!rad || TB.dist(e.x, e.y, o.x, o.y) < rad); }
       for (i = 0; i < en.length; i++) if (heard(en[i], 0)) { any = true; break; }
       if (!any) return false;
@@ -1899,7 +1904,7 @@
         if (!heard(e, 8)) continue;
         var d = e.k.boss ? dur * 0.35 : dur;
         if (e.stun < d) e.stun = d;
-        hit(e, v.dmg * p.lvl * p.mult, 0, 0, 0);
+        hit(e, v.dmg * p.mult, 0, 0, 0);
       }
       p.show = v.show;
       pose(o, "sit", 0.7);
@@ -1934,7 +1939,7 @@
   };
   // Dawa: everybody on the screen, for a good while, and seldom
   kin("moonsong", "howl", {
-    desc: "A small moon comes up and every Jitter on screen stops to listen, for a good while. Longer each level.",
+    desc: "A small moon comes up and every Jitter on screen stops to listen, for a good while.",
     best: "Good for a proper breather.",
     v: { rad: 0, radL: 0, dur: 1.9, durL: 0.25, dmg: 2, show: 1.7, moon: true },
     cd: function (l) { return 10.6 - 0.5 * l; },
@@ -1957,7 +1962,7 @@
     tick: function (p, dt) {
       if (!p.bt) return;
       p.bt += dt;
-      var g = Math.min(1, p.bt / 1.5), r = 5 + (6 + 2 * p.lvl) * g, dmg = (9 + 4 * p.lvl) * p.mult, now = R.time, i;
+      var g = Math.min(1, p.bt / 1.5), r = (5 + 8 * g) * far(p), dmg = 13 * p.mult, now = R.time, i;
       p.br = r;
       p.bx += p.ux * 105 * dt; p.by += p.uy * 105 * dt;
       p.puff -= dt;
@@ -1994,7 +1999,7 @@
 
   // Metok: everything on one Jitter, which wilts
   POW.sunbeam = {
-    desc: "One hard glare at the toughest Jitter in sight, which wilts and slows. Harder and quicker each level.",
+    desc: "One hard glare at the toughest Jitter in sight, which wilts and slows.",
     best: "Good for big ones and bosses.",
     v: { dmg: 38, dmgL: 18, wide: 7, wideL: 1.5, splash: 0.4, wilt: 2.2, col: "rgba(236,130,170," },
     cd: function (l) { return 2.9 - 0.28 * l; },
@@ -2010,16 +2015,16 @@
       if (best && v.patch && !best.k.boss) { var crowd = densest(R.pl.x, R.pl.y, 90); if (crowd && onScreen(crowd, -4)) best = crowd; }
       if (!best) return false;
       p.fx = best.x; p.fy = best.y;
-      var dmg = (v.dmg + v.dmgL * p.lvl) * p.mult, x = best.x, y = best.y;
-      addFx(FX_BEAM, x, y, v.patch ? 0.6 : 0.38, 0, v.wide + v.wideL * p.lvl, 0, v.col);
+      var dmg = (v.dmg + v.dmgL) * p.mult, x = best.x, y = best.y;
+      addFx(FX_BEAM, x, y, v.patch ? 0.6 : 0.38, 0, (v.wide + v.wideL) * far(p), 0, v.col);
       if (v.wilt) best.chill = Math.max(best.chill || 0, v.wilt);
       hit(best, dmg, 0, 0, 0);
-      if (v.splash) burst(x, y, 16, dmg * v.splash, 50);
+      if (v.splash) burst(x, y, 16 * far(p), dmg * v.splash, 50);
       if (v.patch) {
         // (a new one does not put out the last)
         p.suns = p.suns || [];
         if (p.suns.length > 3) p.suns.shift();
-        p.suns.push({ x: x, y: y, t: v.patch + 0.3 * p.lvl, r: v.r + v.rL * p.lvl });
+        p.suns.push({ x: x, y: y, t: (v.patch + 0.3) * lasts(p), r: (v.r + v.rL) * far(p) });
       }
       else for (i = 0; i < 4; i++) addFx(FX_SPR, x + rr(-8, 8), y - 6 - i * 3, 0.7, 0, rr(-10, 10), 16, "delve/petal_" + (i & 1));
       p.o.hop = 0.25;
@@ -2037,7 +2042,7 @@
           var e = Q[i];
           if (now < e.it[p.pid]) continue;
           e.it[p.pid] = now + 0.5;
-          hit(e, (v.warm + v.warmL * p.lvl) * p.mult, 0, 0, 0);
+          hit(e, (v.warm + v.warmL) * p.mult, 0, 0, 0);
         }
       }
     },
@@ -2051,7 +2056,7 @@
   };
   // Nyima: a warm patch on the floor that stays
   kin("sunpatch", "sunbeam", {
-    desc: "A warm patch of sun lands on the thickest crowd, or a boss, and stays a while. Wider and longer each level.",
+    desc: "A warm patch of sun lands on the thickest crowd, or a boss, and stays a while.",
     best: "Good for crowds.",
     v: { dmg: 14, dmgL: 6, wide: 18, wideL: 3, splash: 0.5, wilt: 0, col: "rgba(255,226,120,", patch: 2, r: 22, rL: 2, warm: 3, warmL: 1.3 },
     cd: function (l) { return 4.4 - 0.28 * l; },
@@ -2059,7 +2064,7 @@
 
   // Norbu: a small blue bubble that is soon back
   POW.shield = {
-    desc: "A blue bubble that takes one bump for you and is soon back. Sooner each level.",
+    desc: "A blue bubble that takes one bump for you and is soon back.",
     best: "Good for staying on your paws.",
     v: { push: 36, dmg: 5, dmgL: 5, kb: 240, col: "#9ad0f2" },
     init: function (p) { p.charge = true; p.cd = 0; },
@@ -2072,14 +2077,14 @@
   };
   // Jampa: a big rose one that takes longer, and that goes off like a hug
   kin("company", "shield", {
-    desc: "A big rose bubble. It takes one bump, pushes everything well back and is slow to return. Sooner each level.",
+    desc: "A big rose bubble. It takes one bump, pushes everything well back and is slow to return.",
     best: "Good when surrounded.",
     v: { push: 58, pushL: 5, dmg: 8, dmgL: 6, kb: 300, stun: 1.2, col: "#f2a0b4" },
     recharge: function (l) { return 17 - 1.7 * l; },
   });
 
   POW.fetch = {
-    desc: "Now and then brings you every pickup on the floor, and half a heart if you need one. More often each level.",
+    desc: "Now and then brings you every pickup on the floor, and half a heart if you need one.",
     best: "Good for long dreams.",
     cd: function (l) { return 13 - 1.2 * l; },
     init: function (p) { p.cd = 6; },
@@ -2096,11 +2101,11 @@
 
   // Dolma: a small circle, and nothing in it gets far
   POW.lullaby = {
-    desc: "Jitters close to Dolma go at half speed or less, shrink, and are easier to shoo. Slower each level.",
+    desc: "Jitters close to Dolma go at half speed or less, shrink, and are easier to shoo.",
     best: "Good for helping every other move.",
     v: { rad: 28, radL: 5, k: 0.5, kL: 0.05, dots: 18, spin: 0.9, col: "rgba(150,226,190,0.7)" },
     tick: function (p, dt) {
-      var o = p.o, v = POW[p.id].v, rad = (v.rad + v.radL * p.lvl) * wider(p), k = v.k - v.kL * p.lvl;
+      var o = p.o, v = POW[p.id].v, rad = (v.rad + v.radL) * far(p), k = slowTo(p, v.k - v.kL);
       p.rad = rad;
       if (o.hidden) return;
       var n = queryCircle(o.x, o.y, rad);
@@ -2121,7 +2126,7 @@
   };
   // Lhamo: a wide, warm bed of a circle, and everything in it is drowsy
   kin("warmbed", "lullaby", {
-    desc: "Jitters in a wide, warm circle grow drowsy: a little slower, and easier to shoo. Much wider each level.",
+    desc: "Jitters in a wide, warm circle grow drowsy: a little slower, and easier to shoo.",
     best: "Good for a whole crowd.",
     v: { rad: 50, radL: 9, k: 0.8, kL: 0.05, dots: 34, spin: 0.25, col: "rgba(246,176,110,0.6)", bed: true },
   });
@@ -2130,17 +2135,17 @@
   // heart: every other move in the team is ready again at once, all of you shoo harder for a few seconds
   // (R.rally, read in hit()), and the Jitters close by stop where they are to watch.
   POW.f_dance = {
-    desc: "François gets up on his hind legs and dances. Every other move is ready at once, you all shoo harder, and Jitters close by stop to watch. Longer and sooner each level.",
+    desc: "François gets up on his hind legs and dances. Every other move is ready at once, you all shoo harder, and Jitters close by stop to watch.",
     best: "Good in a bad moment.",
     cd: function (l) { return 15 - l; },
     init: function (p) { p.cd = 5; },
     fire: function (p) {
-      var o = p.o, pl = R.pl, rad = 54 + 6 * p.lvl, i;
+      var o = p.o, pl = R.pl, rad = 60 * far(p), i;
       if (o.busy || o.hidden || R.falling || !nearest(pl.x, pl.y, 96)) return false;
-      var dur = 1.5 + 0.15 * p.lvl;
+      var dur = 1.65;
       o.busy = "dance"; p.bt = dur; p.rad = rad; o.moving = false;
       pose(o, "dance", dur);
-      R.rally = R.time + 3 + 0.6 * p.lvl;
+      R.rally = R.time + 3.6 * lasts(p);
       // everybody else's move comes round again, one after another
       var ps = R.powers, k = 0;
       for (i = 0; i < ps.length; i++) {
@@ -2151,7 +2156,7 @@
         q.cd = Math.min(q.cd, 0.15 + 0.14 * k++);
       }
       // and whatever is close stops to watch
-      var n = queryCircle(o.x, o.y, rad), stare = 1.0 + 0.15 * p.lvl;
+      var n = queryCircle(o.x, o.y, rad), stare = 1.15 * lasts(p);
       for (i = 0; i < n; i++) { var e = Q[i]; if (!e.dead) { var d = e.k.boss ? stare * 0.3 : stare; if (e.stun < d) e.stun = d; } }
       addFx(FX_CIRC, o.x, o.y - 6, 0.7, 0, rad, 0, "#f6c6d8");
       for (i = 0; i < 5; i++) addFx(FX_SPR, o.x + rr(-10, 10), o.y - 10, 0.7 + i * 0.1, 0, rr(-14, 14), -22, "items/heart");
@@ -2171,14 +2176,14 @@
 
   // ---- the friends' moves
   POW.f_guard = {
-    desc: "One enormous, low bark. Every Jitter near him is thrown right back and stands there stunned. Wider each level.",
+    desc: "One enormous, low bark. Every Jitter near him is thrown right back and stands there stunned.",
     best: "Good for when you are surrounded.",
     cd: function (l) { return 5.4 - 0.35 * l; },
     fire: function (p) {
-      var o = p.o, rad = 52 + 8 * p.lvl, i;
+      var o = p.o, rad = 60 * far(p), i;
       if (o.busy || !nearest(o.x, o.y, rad * 0.8)) return false;
-      burst(o.x, o.y, rad, (12 + 5 * p.lvl) * p.mult, 320);
-      var n = queryCircle(o.x, o.y, rad + 30), dur = 0.9 + 0.1 * p.lvl;
+      burst(o.x, o.y, rad, 17 * p.mult, 320);
+      var n = queryCircle(o.x, o.y, rad + 30), dur = lasts(p);
       for (i = 0; i < n; i++) { var e = Q[i]; if (!e.dead) { var d = e.k.boss ? dur * 0.3 : dur; if (e.stun < d) e.stun = d; } }
       addFx(FX_RING, o.x, o.y - 4, 0.42, 0, rad, 1);
       addFx(FX_CIRC, o.x, o.y - 6, 0.5, 0, rad * 0.6, 0, "#f2c040");
@@ -2190,17 +2195,17 @@
   };
 
   POW.f_wall = {
-    desc: "He is a wall that walks behind you. Jitters that come up against him are sent back. Wider each level.",
+    desc: "He is a wall that walks behind you. Jitters that come up against him are sent back.",
     best: "Good for keeping your back covered.",
     tick: function (p, dt) {
-      var o = p.o, rad = 24 + 3 * p.lvl, dmg = (6 + 3 * p.lvl) * p.mult, now = R.time;
+      var o = p.o, rad = 27 * far(p), dmg = 9 * p.mult, now = R.time;
       p.rad = rad;
       if (o.busy || o.hidden) return;
       var n = queryCircle(o.x, o.y - 4, rad), any = false;
       for (var i = 0; i < n; i++) {
         var e = Q[i];
         if (now < e.it[p.pid]) continue;
-        e.it[p.pid] = now + 0.55;
+        e.it[p.pid] = now + 0.55 / fast(p);
         var dx = e.x - o.x, dy = e.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
         hit(e, dmg, dx / d, dy / d, 240);
         any = true;
@@ -2216,12 +2221,12 @@
   };
 
   POW.f_mane = {
-    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo what they pass through. More, and further, each level.",
+    desc: "A shake of the whole coat. Tufts of fluff fly out in a star and shoo what they pass through.",
     best: "Good for all directions at once.",
     cd: function (l) { return 3.4 - 0.2 * l; },
     init: function (p) { p.tufts = []; },
     fire: function (p) {
-      var o = p.o, n = 6 + 2 * Math.min(p.lvl, 5), reach = 54 + 9 * p.lvl;
+      var o = p.o, n = 8 + 2 * p.ct, reach = 63 * far(p);
       if (o.busy || !nearest(o.x, o.y, reach)) return false;
       p.ang += 0.4;
       for (var i = 0; i < n; i++) { var a = p.ang + i * TAU / n; p.tufts.push({ x: o.x, y: o.y - 5, ux: Math.cos(a), uy: Math.sin(a) * 0.82, left: reach, n: 0 }); }
@@ -2230,7 +2235,7 @@
       return true;
     },
     tick: function (p, dt) {
-      var ts = p.tufts, dmg = (8 + 3.5 * p.lvl) * p.mult, now = R.time, step = 120 * dt;
+      var ts = p.tufts, dmg = 11.5 * p.mult, now = R.time, step = 120 * dt;
       for (var i = ts.length - 1; i >= 0; i--) {
         var t = ts[i];
         t.x += t.ux * step; t.y += t.uy * step; t.left -= step;
@@ -2258,11 +2263,11 @@
 
   // Hana's move: straight up, and down on the same spot. What it does to the Jitters happens as she lands.
   POW.f_pounce = {
-    desc: "A high hop, straight up and down. Jitters nearby stop, dizzy, and are easier to shoo. Longer each level.",
+    desc: "A high hop, straight up and down. Jitters nearby stop, dizzy, and are easier to shoo.",
     best: "Good for setting up every other move.",
     cd: function (l) { return 6.2 - 0.4 * l; },
     fire: function (p) {
-      var o = p.o, rad = 46 + 6 * p.lvl;
+      var o = p.o, rad = 52 * far(p);
       if (o.busy || !nearest(o.x, o.y, rad * 0.85)) return false;
       o.busy = "hop"; p.bt = 0.42; p.rad = rad;
       leap(o, 0.42, 13); o.barkT = 0.42; o.moving = false;
@@ -2274,12 +2279,12 @@
       p.bt -= dt;
       if (p.bt > 0) return;
       o.busy = null; p.bt = 0;
-      var rad = p.rad, dur = 1.6 + 0.25 * p.lvl, n = queryCircle(o.x, o.y, rad);
+      var rad = p.rad, dur = 1.85 * lasts(p), n = queryCircle(o.x, o.y, rad);
       for (i = 0; i < n; i++) {
         var e = Q[i], d = e.k.boss ? dur * 0.35 : dur;
         if (e.stun < d) e.stun = d;
         e.dizzy = R.time + d + 1.5;
-        hit(e, 3 * p.lvl * p.mult, 0, 0, 0);
+        hit(e, 3 * p.mult, 0, 0, 0);
       }
       for (i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-9, 9), o.y + 1, 0.45 + i * 0.08, 0, rr(-22, 22), -10, "delve/snow_puff_" + (i & 1));
       addFx(FX_CIRC, o.x, o.y - 6, 0.6, 0, rad, 0, "#f6c6d8");
@@ -2290,11 +2295,11 @@
 
   // Sam's move. Sam turns on the spot, very fast, and whatever is close goes round with the turn.
   POW.f_round = {
-    desc: "Sam turns on the spot, very fast. Jitters close by are swept round and sent outward, a little shooed and dizzy. Wider each level.",
+    desc: "Sam turns on the spot, very fast. Jitters close by are swept round and sent outward, a little shooed and dizzy.",
     best: "Good for making room.",
     cd: function (l) { return 6.4 - 0.4 * l; },
     fire: function (p) {
-      var o = p.o, rad = 40 + 5 * p.lvl;
+      var o = p.o, rad = 45 * far(p);
       if (o.busy || !nearest(o.x, o.y, rad * 0.8)) return false;
       o.busy = "round"; p.bt = 1; p.rad = rad;
       o.spin = 1; o.spinFps = 22; o.spinIn = Math.max(o.spinIn || 0, 2.5); o.moving = false; o.state = ""; o.poseT = 0;
@@ -2320,9 +2325,9 @@
       }
       // and out they go
       o.busy = null; p.bt = 0;
-      burst(o.x, o.y, p.rad, (10 + 4.5 * p.lvl) * p.mult, 230);
+      burst(o.x, o.y, p.rad, 14.5 * p.mult, 230);
       n = queryCircle(o.x, o.y, p.rad + 4);
-      var until = R.time + 2 + 0.3 * p.lvl;
+      var until = R.time + 2.3 * lasts(p);
       for (i = 0; i < n; i++) if (Q[i].dizzy < until) Q[i].dizzy = until;
       addFx(FX_CIRC, o.x, o.y - 6, 0.45, 0, p.rad + 10, 0, "#f0d8a0");
       barkSfx(o, 0.3);
@@ -2340,12 +2345,12 @@
   // every(l): seconds between visits that gave half a heart. A visit that found you at full courage uses
   // nothing up, and the next one comes after 35% of that.
   POW.f_check = {
-    desc: "Mochi trots up to see that you are all right, and brings half a heart if you need it. More often each level.",
+    desc: "Mochi trots up to see that you are all right, and brings half a heart if you need it.",
     best: "Good for long dreams.",
     every: function (l) { return 22 - 2.2 * l; },
     init: function (p) { p.wait = 9; },
     tick: function (p, dt) {
-      var o = p.o, pl = R.pl, every = POW.f_check.every(p.lvl) / haste(p);
+      var o = p.o, pl = R.pl, every = POW.f_check.every(1) / fast(p);
       if (o.busy === "check") {
         // on her way over to you
         var dx = pl.x - o.x, dy = pl.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -2381,10 +2386,10 @@
 
   // Kiko's move: a long, slow blink, a short rest with eyes open, and again
   POW.f_blink = {
-    desc: "A long, slow blink. Jitters near Kiko slow right down, shrink, and are easier to shoo. Wider and longer each level.",
+    desc: "A long, slow blink. Jitters near Kiko slow right down, shrink, and are easier to shoo.",
     best: "Good against a crowd.",
     tick: function (p, dt) {
-      var o = p.o, rad = (40 + 6 * p.lvl) * wider(p), k = 0.42 - 0.05 * p.lvl, hold = 2.2 + 0.3 * p.lvl;
+      var o = p.o, rad = 46 * far(p), k = slowTo(p, 0.37), hold = 2.5 * lasts(p);
       p.rad = rad; p.hold = hold;
       p.ph = (p.ph || 0) + dt;
       if (p.ph >= hold + 1.6) p.ph = 0;
@@ -2430,12 +2435,12 @@
     p.jumps.push({ c: c, sx: c.x, sy: c.y, tx: e.x, ty: e.y, ux: dx / d, uy: dy / d, t: 0, T: T });
   }
   POW.f_twins = {
-    desc: "Leo and Sprinkles each pounce the nearest Jitter, from two places at once. Harder and more often each level.",
+    desc: "Leo and Sprinkles each pounce the nearest Jitter, from two places at once.",
     best: "Good for picking them off one by one.",
     cd: function (l) { return 3 - 0.2 * l; },
     init: function (p) { p.jumps = []; },
     fire: function (p) {
-      var o = p.o, b = o.twin, reach = 60 + 6 * p.lvl;
+      var o = p.o, b = o.twin, reach = 66 * far(p);
       var e1 = o.busy ? null : nearest(o.x, o.y, reach);
       var e2 = !b || b.busy || b.hidden ? null : nearestBut(b.x, b.y, reach, e1) || nearest(b.x, b.y, reach);
       if (!e1 && !e2) return false;
@@ -2444,7 +2449,7 @@
       return true;
     },
     tick: function (p, dt) {
-      var js = p.jumps, dmg = (13 + 5.5 * p.lvl) * p.mult, rad = 16 + 2 * p.lvl;
+      var js = p.jumps, dmg = 18.5 * p.mult, rad = 18 * far(p);
       for (var i = js.length - 1; i >= 0; i--) {
         var j = js[i], c = j.c;
         if (c.busy !== "pounce") { js.splice(i, 1); continue; } // the floor changed under him
@@ -2464,11 +2469,11 @@
 
   // Calpurnia's move: she looks at the biggest Jitter near her, and it thinks better of moving
   POW.f_look = {
-    desc: "Calpurnia looks at the biggest Jitter nearby. It stops for a good while (a boss, less) and is easier to shoo. Longer each level.",
+    desc: "Calpurnia looks at the biggest Jitter nearby. It stops for a good while (a boss, less) and is easier to shoo.",
     best: "Good for big ones.",
     cd: function (l) { return 7 - 0.5 * l; },
     fire: function (p) {
-      var o = p.o, en = R.en, reach = 72 + 8 * p.lvl, r2 = reach * reach, best = null, bh = 0;
+      var o = p.o, en = R.en, reach = 80 * far(p), r2 = reach * reach, best = null, bh = 0;
       if (o.busy) return false;
       for (var i = 0; i < en.length; i++) {
         var e = en[i];
@@ -2479,7 +2484,7 @@
         if (h > bh) { bh = h; best = e; }
       }
       if (!best) return false;
-      var dur = (2.6 + 0.4 * p.lvl) * (best.k.boss ? 0.2 : 1);
+      var dur = 3 * lasts(p) * (best.k.boss ? 0.2 : 1);
       if (best.stun < dur) best.stun = dur;
       if (best.dizzy < R.time + dur + 1) best.dizzy = R.time + dur + 1;
       p.tx = best.x; p.ty = best.y - (best.k.cy || 6) - (best.k.hover || 0); p.show = 0.7;
@@ -2501,14 +2506,38 @@
   };
 
   var MASTER = 5;
-  // What a move is worth: whose it is, mastery, the steps past it, and what its cards' colours added (p.boon).
-  // A move that does not shoo has no use for strength: its boon makes it come round sooner (haste) or reach
-  // further (the circles), so that a good card is a good card whoever it is for.
-  var REACH = { lullaby: 1, warmbed: 1, f_blink: 1 };
-  var SOON = { howl: 1, moonsong: 1, fetch: 1, shield: 1, company: 1, f_dance: 1, f_pounce: 1, f_look: 1, f_check: 1 };
-  function setMult(p) { p.mult = p.base * (p.master ? 1.2 : 1) * (1 + 0.08 * (p.plus || 0)) * (REACH[p.id] || SOON[p.id] ? 1 : 1 + p.boon); }
-  function haste(p) { return SOON[p.id] ? 1 + p.boon : 1; }
-  function wider(p) { return REACH[p.id] ? 1 + p.boon * 0.5 : 1; }
+  // The ways a move can get better, and which of them mean anything to which move. A card raises one.
+  var WAYS = {
+    power: { name: "Power", key: "pw", by: 0.6, col: 1 },
+    range: { name: "Range", key: "rg", by: 0.25, col: 0.4, top: 1.5 },
+    speed: { name: "Speed", key: "sp", by: 0.4, col: 0.66, top: 3 },
+    longer: { name: "Longer", key: "lo", by: 0.35, col: 0.6, top: 2 },
+    deeper: { name: "Slower Jitters", key: "dp", by: 0.15, col: 0.3, top: 0.5 },
+    more: { name: "More", key: "ct", by: 1, col: 0, top: 8 },
+  };
+  var CAN = {
+    ring: ["power", "range", "speed"], cone: ["power", "range", "speed"], bones: ["power", "range", "speed", "more"],
+    zoomies: ["power", "range", "speed"], dig: ["power", "range", "speed", "longer"], whirl: ["power", "range", "speed"],
+    howl: ["range", "speed", "longer"], snowball: ["power", "range", "speed"], sunbeam: ["power", "range", "speed"],
+    shield: ["range", "speed"], fetch: ["speed"], lullaby: ["range", "deeper"], f_dance: ["range", "speed", "longer"],
+    f_guard: ["power", "range", "speed", "longer"], f_wall: ["power", "range", "speed"], f_mane: ["power", "range", "speed", "more"],
+    f_pounce: ["range", "speed", "longer"], f_round: ["power", "range", "speed"], f_check: ["speed"],
+    f_blink: ["range", "deeper", "longer"], f_twins: ["power", "range", "speed"], f_look: ["range", "speed", "longer"],
+  };
+  function ways(p, past) {
+    var l = CAN[moveKind(p)] || ["speed"];
+    if (p.id === "sunpatch") l = l.concat("longer");
+    if (p.id === "moonsong") l = ["speed", "longer"];   // (it is heard everywhere already)
+    return l.filter(function (w) { var y = WAYS[w]; return !(y.top && p[y.key] >= y.top) && !(past && w === "more"); });
+  }
+  // how much a card raises it by: its colour adds to that, and past Master a step is a small one
+  function wayBy(c) {
+    var y = WAYS[c.way], q = RARITY[c.rar || 0];
+    if (c.way === "more") return c.rar >= 3 ? 2 : 1;
+    return y.by * (c.kind === "plus" ? 0.25 : 1) + q.add * y.col;
+  }
+  function setMult(p) { p.mult = p.base * (p.master ? 1.2 : 1) * (1 + p.pw); }
+  function every(p) { var d = POW[p.id]; return p.gear ? d.cd(p.lvl) : d.cd(1) * (p.master ? 0.85 : 1) / fast(p); }
 
   // A mastered move's own flourish, on top of the gold ring they all have. Some do theirs where the move lands
   // (see dig, zoomies, snowball, bones, the pounces); the rest are here.
@@ -2599,7 +2628,7 @@
         p.cd -= R.boost.bone > 0 ? dt * 2 : dt;
         if (p.cd <= 0) {
           if (def.fire(p)) {
-            p.cd = def.cd(p.lvl) * (p.master ? 0.85 : 1) / haste(p);
+            p.cd = every(p);
             if (p.master) goldEcho(p);
             else if (p.lvl > 1 && !p.gear && !p.o.hidden) shower(R.sparks, p.o.x, p.o.y - 6, (p.lvl - 1) * 3, 40 + 18 * p.lvl, ["#fff4dc", "#f6d98a"], 20, 0.4, 60);   // a little more to see with every level
           }
@@ -2636,16 +2665,20 @@
   }
 
   // the one thing you press: a burst all round you
+  function bigNow() {
+    var bm = R.bm.big;
+    return { rad: 46 * R.s.barkSize * (bm ? 1.2 : 1), dmg: (10 + 3 * eff("bark")) * (bm ? 1.2 * (1 + 0.08 * R.bp.big) : 1), cd: Math.max(1.7, 3.5 - 0.6 * eff("breath")) * (bm ? 0.85 : 1), hold: R.up.still ? 0.2 + 0.6 * eff("still") : 0 };
+  }
   function bigBark() {
     if (R.bigCd > 0 || R.falling) return;
-    var pl = R.pl, s = R.s, bm = R.bm.big, rad = 46 * s.barkSize * (bm ? 1.2 : 1);
-    var up = R.up, dmg = (10 + 3 * eff("bark")) * (bm ? 1.2 * (1 + 0.08 * R.bp.big) : 1);
-    R.bigCd = R.bigCdMax = Math.max(1.7, 3.5 - 0.6 * eff("breath")) * (bm ? 0.85 : 1);
+    var pl = R.pl, now = bigNow(), bm = R.bm.big, rad = now.rad;
+    var up = R.up, dmg = now.dmg;
+    R.bigCd = R.bigCdMax = now.cd;
     burst(pl.x, pl.y, rad, dmg, 250);
     clearShots(pl.x, pl.y - 4, rad + 6);
     // the Big Bark's own tricks (cards: see GENERIC)
     if (up.still) {   // Stopping Bark: whatever it reached stands where it is for a moment
-      var hold = 0.2 + 0.6 * eff("still"), sn = queryCircle(pl.x, pl.y, rad);
+      var hold = now.hold, sn = queryCircle(pl.x, pl.y, rad);
       for (var si = 0; si < sn; si++) { var se = Q[si], sh = se.k.boss ? 0.3 : hold; if (se.stun < sh) se.stun = sh; }
     }
     if (up.echo) R.bigEcho = { t: 0.45, x: pl.x, y: pl.y, rad: rad * 1.45, dmg: dmg * 0.5 };
@@ -2676,7 +2709,7 @@
     if (!POW[id]) return null;
     var slot = 0;
     for (var i = 0; i < R.powers.length; i++) if (R.powers[i].id === id) slot++;
-    var p = { id: id, lvl: 1, mult: mult || 1, base: mult || 1, boon: 0, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
+    var p = { id: id, lvl: 1, mult: mult || 1, base: mult || 1, pw: 0, rg: 0, sp: 0, lo: 0, dp: 0, ct: 0, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
     p.cd = POW[id].cd ? 0.6 + R.powers.length * 0.35 : 0;
     if (POW[id].init) POW[id].init(p);
     R.powers.push(p);
@@ -2690,10 +2723,10 @@
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
       if (moveKind(p) === "shield" && p.charge) {
-        var v = POW[p.id].v, push = v.push + (v.pushL || 0) * p.lvl;
-        p.charge = false; p.cd = POW[p.id].recharge(p.lvl) / haste(p);
+        var v = POW[p.id].v, push = (v.push + (v.pushL || 0)) * far(p);
+        p.charge = false; p.cd = POW[p.id].recharge(1) / fast(p);
         if (v.stun) for (var q = queryCircle(pl.x, pl.y, push), j = 0; j < q; j++) { var st = Q[j].k.boss ? v.stun * 0.3 : v.stun; if (Q[j].stun < st) Q[j].stun = st; }
-        burst(pl.x, pl.y, push, v.dmg + v.dmgL * p.lvl * p.mult, v.kb);
+        burst(pl.x, pl.y, push, (v.dmg + v.dmgL) * p.mult, v.kb);
         addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, push, 0);
         addFx(FX_CIRC, pl.x, pl.y - 4, 0.45, 0, push, 0, v.col);
         pl.inv = 0.8; shake(1.5);
@@ -3323,12 +3356,12 @@
       var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = p.master || (p.lvl >= MASTER && !p.gear && p.id !== "bark") ? "Master" + (p.plus ? " +" + p.plus : "") : "Lv " + p.lvl;
       if (p.id === "bark") { d = barkSays("little"); right = barkRight("little"); }
       else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
-      else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.base > 1 ? " His is twice as loud." : "") + (p.boon > 0 ? " Good cards have made it " + pct(p.boon) + " better." : "");
+      else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.base > 1 ? " His is twice as loud." : "") + " " + moveStats(p).map(function (q) { return q[0] + " " + num(q[1], q[2]); }).join(", ") + ".";
       return { label: p.name, right: right, desc: who + ". " + d, keep: true };
     });
     items.splice(1, 0, { label: "Big Bark", right: barkRight("big"), desc: "You. " + barkSays("big"), keep: true });
     items.push({ label: "Back" });
-    calmMenu({ title: "The pack's moves", width: 214, descLines: 5, items: items, onCancel: function () {} }, 0);
+    calmMenu({ title: "The pack's moves", width: 214, descLines: 7, items: items, onCancel: function () {} }, 0);
   }
 
   function goodMenu() {
@@ -3511,13 +3544,13 @@
     // the bark you do by yourself has four tricks to learn (barkCone, POW.bark)
     quick: { title: "Bark: Quick Bark", desc: "You bark more often.", icon: "delve/bark_cone", max: 3, w: 1.3 },
     wide: { title: "Bark: Wide Bark", desc: "Your bark opens out wider, and catches more of them at once.", icon: "delve/bark_cone", max: 2, w: 1.3 },
-    twice: { title: "Bark: Double Bark", desc: "Every bark is two: a second one straight after, a little softer.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 3 },
-    startle: { title: "Bark: Startling Bark", desc: "Whatever your bark catches is dizzy for a moment, and easier to shoo.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 2 },
+    twice: { title: "Bark: Double Bark", desc: "Every bark is two: a second one straight after, a little softer.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Second bark: 60% power", fix: 3 },
+    startle: { title: "Bark: Startling Bark", desc: "Whatever your bark catches is dizzy for a moment, and easier to shoo.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+30% power for 1.4s", fix: 2 },
     // the Big Bark (Space, B, the red button) has tricks of its own to learn
-    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 3, big: true },
+    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "Echo: 50% power, +45% range", fix: 3, big: true },
     breath: { title: "Big Bark: Deep Breath", desc: "Your Big Bark is ready again sooner.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
     still: { title: "Big Bark: Stopping Bark", desc: "Whatever your Big Bark reaches stands still for a moment.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
-    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 2, big: true },
+    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+35% power for 2.5s", fix: 2, big: true },
     paws: { title: "Quick Paws", desc: "The whole pack moves a little faster.", icon: "items/paw", max: 5, w: 1.6 },
     nose: { title: "Good Nose", desc: "Pick things up from further away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
     heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6, fix: 2 },
@@ -3539,27 +3572,94 @@
     { name: "Golden", col: "#f2b820", dark: "#9a6a10", w: 0.8, luck: 2, add: 0.45, up: 1 },
   ];
   var ROLLS = { bark: 1, quick: 1, wide: 1, breath: 1, still: 1, paws: 1, nose: 1, lucky: 1 };
+  function luckNow() { return 0.35 * eff("lucky") + Math.min(1.5, R.floor / 25); }
+  function rareOdds() { var l = luckNow(), t = 0, g = 0; for (var i = 0; i < RARITY.length; i++) { var w = RARITY[i].w * (1 + RARITY[i].luck * l); t += w; if (i >= 2) g += w; } return 100 * g / t; }
   function rollRarity(least) {
-    var luck = 0.35 * eff("lucky") + Math.min(1.5, R.floor / 25), total = 0, i, r;
+    var luck = luckNow(), total = 0, i, r;
     for (i = least; i < RARITY.length; i++) total += RARITY[i].w * (1 + RARITY[i].luck * luck);
     r = rnd() * total;
     for (i = least; i < RARITY.length; i++) { r -= RARITY[i].w * (1 + RARITY[i].luck * luck); if (r <= 0) return i; }
     return least;
   }
   delve.rarity = RARITY;
-  function gainWord(c) {
-    if (c.p) return REACH[c.p.id] ? "wider" : SOON[c.p.id] ? "sooner" : "stronger";
-    return "more";
+  // ---- what a card changes, in numbers
+  // What a move is worth just now: [what, how much, unit]. The sums are the ones in POW, word for word; if one
+  // changes there it must change here (follow/nums.js measures them against what the Jitters really feel).
+  var STATS = {
+    ring: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.rad + v.radL]]; },
+    cone: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.range + v.rangeL]]; },
+    bones: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Hits every", v.again / fast(p), "s"], ["Range", v.rad], [p.id === "bones" ? "Bones" : "Pinecones", v.n + 1 + p.ct]]; },
+    zoomies: function () { return [["Power", 17], ["Range", 146]]; },
+    dig: function (p) { return [["Power", 22], ["Range", 26], ["Hole lasts", 4.6 * lasts(p), "s"]]; },
+    whirl: function (p, v) { return [["Power", v.dmg + v.dmgL], ["Range", v.rad + v.radL]]; },
+    howl: function (p, v) { return [["Stops for", (v.dur + v.durL) * lasts(p), "s"], v.rad ? ["Range", v.rad + v.radL] : null]; },
+    snowball: function (p) { return [["Power", 13], ["Size", 13 * far(p)]]; },
+    sunbeam: function (p, v) { return [["Power", (v.dmg + v.dmgL) * (1 + v.splash)], ["Range", v.patch ? v.r + v.rL : 16], v.patch ? ["Lasts", (v.patch + 0.3) * lasts(p), "s"] : null]; },
+    shield: function (p, v) { return [["Back in", POW[p.id].recharge(1) / fast(p), "s"], ["Range", v.push + (v.pushL || 0)]]; },
+    lullaby: function (p, v) { return [["Slows by", 100 * (1 - slowTo(p, v.k - v.kL)), "%"], ["Range", v.rad + v.radL]]; },
+    f_dance: function (p) { return [["Cheers for", 3.6 * lasts(p), "s"], ["Range", 60]]; },
+    f_guard: function (p) { return [["Power", 17], ["Range", 60], ["Stuns for", lasts(p), "s"]]; },
+    f_wall: function (p) { return [["Power", 9], ["Hits every", 0.55 / fast(p), "s"], ["Range", 27]]; },
+    f_mane: function (p) { return [["Power", 11.5], ["Range", 63], ["Tufts", 8 + 2 * p.ct]]; },
+    f_pounce: function (p) { return [["Stops for", 1.85 * lasts(p), "s"], ["Range", 52]]; },
+    f_round: function () { return [["Power", 14.5], ["Range", 45]]; },
+    f_check: function (p) { return [["Every", POW.f_check.every(1) / fast(p), "s"]]; },
+    f_blink: function (p) { return [["Slows by", 100 * (1 - slowTo(p, 0.37)), "%"], ["Range", 46], ["Lasts", 2.5 * lasts(p), "s"]]; },
+    f_twins: function () { return [["Power", 18.5], ["Range", 66]]; },
+    f_look: function (p) { return [["Stops for", 3 * lasts(p), "s"], ["Range", 80]]; },
+  };
+  function moveStats(p) {
+    var def = POW[p.id], f = STATS[moveKind(p)], out = f ? f(p, def.v || {}).filter(Boolean) : [];
+    out.forEach(function (q) { if (q[0] === "Power") q[1] *= p.mult * R.s.dmg; else if (q[0] === "Range") q[1] *= far(p); });
+    if (def.cd) out.splice(1, 0, ["Every", every(p), "s"]);
+    return out;
+  }
+  delve.moveStats = moveStats;
+  // the same for you: the two barks, your paws, your nose, your luck
+  function packStats() {
+    var s = R.s, b = bigNow();
+    return [
+      ["Power", s.barkDmg * s.dmg], ["Every", POW.bark.cd(1), "s"], ["Range", 44 * s.barkSize], ["Opens", Math.min(1.9, 0.66 + 0.24 * eff("wide")) * 360 / Math.PI, "\u00b0"],
+      ["Big Bark", b.dmg * s.dmg], ["Big range", b.rad], ["Ready in", b.cd, "s"], ["Stops for", b.hold, "s"],
+      ["Speed", s.speed0], ["Pick up from", s.pickup], ["Biscuits", 100 * s.bisc, "%"], ["Rare or better", rareOdds(), "%"], ["Hearts", R.maxHp / 2],
+    ];
+  }
+  delve.packStats = packStats;
+  function num(v, u) { return (v >= 20 ? String(Math.round(v)) : String(+v.toFixed(u === "s" ? 2 : 1))) + (u || ""); }
+  // Try a card on, read everything before and after, and take it off again. Only what changed is worth saying.
+  function gains(c) {
+    var g = GENERIC[c.kind];
+    if (c.kind === "wind" || c.kind === "turkey") return ["Hearts +" + Math.min(c.kind === "wind" ? 2 : 99, (R.maxHp - R.hp) / 2)];
+    if (c.kind === "cheese") return ["Biscuits +10"];
+    var p = c.p, read = function () { return p ? moveStats(p) : packStats(); }, was = read(), now, out = [], k;
+    var keep = { up: R.up, boon: R.boon, bm: R.bm, bp: R.bp, hp: R.hp, maxHp: R.maxHp }, pk = p && { lvl: p.lvl, plus: p.plus, mult: p.mult, master: p.master, pw: p.pw, rg: p.rg, sp: p.sp, lo: p.lo, dp: p.dp, ct: p.ct };
+    ["up", "boon", "bm", "bp"].forEach(function (n) { var o = {}; for (var q in keep[n]) o[q] = keep[n][q]; R[n] = o; });
+    learn(c);
+    if (p && p.lvl >= MASTER) { p.master = true; setMult(p); }
+    if (tricks(LITTLE) >= TRICKS) R.bm.little = true;
+    if (tricks(BIG) >= TRICKS) R.bm.big = true;
+    recalc();
+    now = read();
+    for (k in keep) R[k] = keep[k];
+    if (p) for (k in pk) p[k] = pk[k];
+    recalc();
+    R.hp = keep.hp;
+    now.forEach(function (n, i) {
+      var a = was[i][1], b = n[1];
+      if (Math.abs(b - a) < 1e-6) return;
+      var d = n[2] === "%" || !a ? "" : n[0] === "Hearts" || n[0] === "Bones" || n[0] === "Pinecones" || n[0] === "Tufts" ? "" : " (" + (b > a ? "+" : "-") + Math.round(Math.abs(b / a - 1) * 100) + "%)";
+      out.push(a ? n[0] + " " + num(a, n[2]) + " > " + num(b, n[2]) + d : n[0] + " " + num(b, n[2]));
+    });
+    if (g && g.say) out.unshift(g.say);
+    return out.slice(0, 3);
   }
   function dress(c, least) {
     var rolls = c.kind === "power" || c.kind === "plus" || c.kind === "barkplus" || ROLLS[c.kind];
     c.rar = rolls ? rollRarity(least) : (GENERIC[c.kind] && GENERIC[c.kind].fix) || 0;
     var q = RARITY[c.rar];
-    if (!c.rar) return;
-    // what it adds, said in numbers: "Rare: 16% stronger", "Fine: a quarter more"
-    if (!rolls) c.extra = "";
-    else if (c.p || c.kind === "barkplus") c.extra = pct(c.p && REACH[c.p.id] ? q.add / 2 : q.add) + " " + gainWord(c);
-    else c.extra = ["", "a quarter more", "half as much again", "three quarters more", "twice as much"][c.rar];
+    // what the colour is worth: so much on top for a move, so many times the usual for a general card
+    c.extra = !c.rar || !rolls || c.p ? "" : c.kind === "barkplus" ? "+" + pct(Math.round(q.add / 0.08) * 0.08) + " extra" : "x" + (1 + q.up);
+    c.gain = gains(c);
   }
 
   function openLevelCards() {
@@ -3567,9 +3667,15 @@
     R.pendingLevels--;
     for (i = 0; i < R.powers.length; i++) {
       var p = R.powers[i];
-      // past Master there is always a little more: each step is a touch stronger, and its gold goes out further
-      if (p.master) pool.push({ kind: "plus", p: p, w: 1.5, title: p.name, sub: p.o.name + "  Master" + (p.plus ? " +" + p.plus : "") + " > Master +" + ((p.plus || 0) + 1), desc: "Already mastered. A little stronger again, and its ring of gold reaches further.", dog: p.o });
-      if (p.id !== "bark" && !p.gear && p.lvl < 5) pool.push({ kind: "power", p: p, w: 3, title: p.name, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "Mastered: it hits harder, comes round sooner, and goes off with a ring of gold." : POW[p.id].desc, dog: p.o });
+      // One card for each way it can get better; between them they are as likely as one card for the move.
+      // Past Master there is always a little more, in smaller steps.
+      if (p.id === "bark" || p.gear) continue;
+      var wl = ways(p, p.master);
+      for (g = 0; g < wl.length; g++) {
+        var wn = WAYS[wl[g]].name;
+        if (p.master) pool.push({ kind: "plus", way: wl[g], p: p, w: 1.5 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Master" + (p.plus ? " +" + p.plus : "") + " > +" + ((p.plus || 0) + 1), desc: "Already mastered, and a little better again.", dog: p.o });
+        else if (p.lvl < MASTER) pool.push({ kind: "power", way: wl[g], p: p, w: 3 / wl.length, title: p.name + ": " + wn, sub: p.o.name + "  Lv " + p.lvl + " > " + (p.lvl + 1 >= MASTER ? "Master" : p.lvl + 1), desc: p.lvl + 1 >= MASTER ? "Mastered: it hits harder, comes round sooner, and goes off with a ring of gold." : POW[p.id].desc, dog: p.o });
+      }
     }
     for (id in GENERIC) {
       g = GENERIC[id];
@@ -3594,6 +3700,7 @@
       for (i = 0; i < pool.length; i++) { r -= pool[i].w; if (r <= 0) break; }
       if (i >= pool.length) i = pool.length - 1;
       out.push(pool.splice(i, 1)[0]);
+      if (out[out.length - 1].p) for (i = 0; i < pool.length; i++) if (pool[i].p === out[out.length - 1].p) pool[i].w *= 0.5;   // (seldom three of one move)
     }
     R.cards = out; R.sel = 0; R.cardLock = 0.45; R.cardT = 0;
     R.cardHeld = heldDirs(); // an arrow held from walking must not spin the choice
@@ -3605,19 +3712,29 @@
     if (delve.autoPick) pickCard(clamp(delve.autoPick(out, R) | 0, 0, out.length - 1));
   }
 
+  // what a card does to the numbers, and nothing else (gains() tries this on to see)
+  function learn(c) {
+    var q = RARITY[c.rar || 0];
+    if (c.p) {
+      c.p[WAYS[c.way].key] += wayBy(c);
+      if (c.kind === "power") c.p.lvl++; else c.p.plus = (c.p.plus || 0) + 1;   // (a step each, not a step on a step)
+      setMult(c.p);
+    } else if (c.kind === "barkplus") R.bp[c.which] += 1 + Math.round(q.add / 0.08);   // (its colour is worth so many steps more)
+    else if (R.up[c.kind] !== undefined) {
+      R.up[c.kind]++;
+      if (ROLLS[c.kind]) R.boon[c.kind] = (R.boon[c.kind] || 0) + q.up;
+    }
+  }
   function pickCard(i) {
     var c = R.cards && R.cards[i], pl = R.pl;
     if (!c) return;
     var q = RARITY[c.rar || 0];
-    if (c.p) c.p.boon += q.add;
-    else if (ROLLS[c.kind]) R.boon[c.kind] = (R.boon[c.kind] || 0) + q.up;
-    if (c.kind === "power") { c.p.lvl++; setMult(c.p); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
-    else if (c.kind === "plus") { c.p.plus = (c.p.plus || 0) + 1; setMult(c.p); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }   // (a step each, not a step on a step)
-    else if (c.kind === "barkplus") R.bp[c.which] += 1 + Math.round(q.add / 0.08);   // (its colour is worth so many steps more)
+    learn(c);
+    if (c.kind === "power") { c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
+    else if (c.kind === "plus") { c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
     else if (c.kind === "wind") heal(4);
     else if (c.kind === "turkey") heal(99);
     else if (c.kind === "cheese") gainBiscuits(10, pl.x, pl.y - 20);
-    else R.up[c.kind]++;
     recalc();
     // the one you took stays a moment and goes off in its own colour, and the others fall away
     if (!delve.autoPick) R.cardOut = { cards: R.cards, i: i, t: 0, life: R.grant > 0 || R.pendingLevels > 0 ? 0.24 : 0.36 };
@@ -4563,7 +4680,7 @@
 
   // how tall a level-up card is: side by side (horiz) the picture is above the words, stacked it is beside them
   function cardH(c, horiz) {
-    var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.rl ? c.rl.length * 10 : 0) + (c.sub ? 10 : 0) + c.dn * 10 + 7;
+    var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.rl ? c.rl.length * 10 : 0) + (c.sub ? 10 : 0) + (c.gl ? c.gl.length * 10 : 0) + c.dn * 10 + 7;
     return !horiz && h < 36 ? 36 : h;
   }
   function drawCards(ctx) {
@@ -4580,20 +4697,21 @@
     var fitKey = (tw * 4096 + view.h) * (horiz ? -1 : 1);
     if (cards.fit !== fitKey) {
       cards.fit = fitKey;
-      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.rl = c.rar ? TB.wrap(RARITY[c.rar].name + (c.extra ? ": " + c.extra : ""), tw) : null; c.dn = c.dl.length; c.dcut = null; }
+      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.rl = c.rar ? TB.wrap(RARITY[c.rar].name + (c.extra ? ": " + c.extra : ""), tw) : null; c.dn = c.dl.length; c.dcut = null;
+        c.gl = []; for (j = 0; j < c.gain.length; j++) c.gl = c.gl.concat(TB.wrap(c.gain[j], tw)); }
       for (var room = view.h - 28, tries = 0; tries < 40; tries++) {
         var all = 0, tall = -1, tallH = 0;
         for (i = 0; i < n; i++) {
           hh = cardH(cards[i], horiz);
           all = horiz ? Math.max(all, hh) : all + hh + (i ? 4 : 0);
-          if (cards[i].dn > 2 && hh > tallH) { tall = i; tallH = hh; }
+          if (cards[i].dn > (cards[i].gl.length ? 0 : 2) && hh > tallH) { tall = i; tallH = hh; }
         }
         if (all <= room || tall < 0) break;
         cards[tall].dn--;
       }
       for (i = 0; i < n; i++) {
         c = cards[i];
-        if (c.dn < c.dl.length) c.dcut = TB.fit ? TB.fit(c.dl[c.dn - 1], tw, undefined, true) : c.dl[c.dn - 1] + "\u2026";
+        if (c.dn && c.dn < c.dl.length) c.dcut = TB.fit ? TB.fit(c.dl[c.dn - 1], tw, undefined, true) : c.dl[c.dn - 1] + "\u2026";
       }
     }
     hs.length = 0;
@@ -4643,6 +4761,7 @@
       for (j = 0; j < cd.tl.length; j++) { TB.text(ctx, cd.tl[j], tx, ty, { font: "b" }); ty += 12; }
       if (cd.rl) for (j = 0; j < cd.rl.length; j++) { TB.text(ctx, cd.rl[j], tx, ty, { color: q.dark }); ty += 10; }
       if (cd.sub) { TB.text(ctx, cd.sub, tx, ty, { color: TB.COL.goldDark }); ty += 10; }
+      for (j = 0; j < cd.gl.length; j++) { TB.text(ctx, cd.gl[j], tx, ty, { color: "#2f6b33" }); ty += 10; }
       for (j = 0; j < cd.dn; j++) { TB.text(ctx, cd.dcut && j === cd.dn - 1 ? cd.dcut : cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }
       if (ready) (function (idx) { ui.hot(x, y, cw, ch2, function () { if (R && R.cards && R.cardLock <= 0) { R.sel = idx; pickCard(idx); } }); })(i);
       y = y0;

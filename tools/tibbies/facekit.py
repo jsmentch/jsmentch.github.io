@@ -30,18 +30,19 @@ FR = {
     "W": "#fff4dc", "X": "#e6d0a8",                                    # chest: light, shade
     "n": "#1a1216", "e": "#1f1418", "h": "#fffdf8", "b": "#6b3a22",    # nose/black, eye, eye glint, brown of the eye
     "j": "#3a2b2f",                                                    # lip line, nostril shade (soft black)
+    "i": "#e2a196", "k": "#c17f78",                                    # inside of a frenchie's ear, and its shade (no coat repaints them)
     "t": "#f08a9a", "T": "#c85a70",                                    # tongue, tongue shade / inside of the mouth
 }
 assert len(set(FR.values())) == len(FR)
 HEAD, EARS, BODY = "HIJpPK", "RrEFQq", "ABDlLWX"
-STYLES = ["francois", "silky", "grand", "fluffy", "ruff", "sunny", "chibi"]
+STYLES = ["francois", "silky", "grand", "fluffy", "ruff", "sunny", "chibi", "frenchie"]
 MOODS = ["neutral", "happy", "blep", "tilt", "sleepy", "worried", "proud", "bark", "elder"]
-NO_ELDER = ("francois", "chibi")
+NO_ELDER = ("francois", "chibi", "frenchie")
 # where a collar goes: row, first x, last x, rows deep. The body from this row down is the same in every mood.
 # A fifth number: the band then climbs that many steps at each end (two pixels along, one up), following the
 # jaw round the neck, and the last step is in shade only, so it sinks into the ruff instead of stopping dead.
 COLLAR = {"francois": (23, 12, 19, 2, 3), "silky": (24, 8, 23, 2), "grand": (24, 6, 25, 2), "fluffy": (24, 8, 23, 2),
-          "ruff": (23, 10, 21, 2), "sunny": (24, 10, 21, 2), "chibi": (26, 9, 22, 1)}
+          "ruff": (23, 10, 21, 2), "sunny": (24, 10, 21, 2), "chibi": (26, 9, 22, 1), "frenchie": (26, 9, 22, 1)}
 
 
 def rows(text):
@@ -104,7 +105,7 @@ def check(style, moods):
     """Raises AssertionError with what is wrong. moods: {mood: [32 strings]}."""
     want = [m for m in MOODS if not (m == "elder" and style in NO_ELDER)]
     assert sorted(moods) == sorted(want), "moods must be exactly %s" % want
-    b = base("francois_neutral" if style == "francois" else style)
+    b = moods["neutral"] if style == "frenchie" else base("francois_neutral" if style == "francois" else style)
     assert moods["neutral"] in (b, finish(b)), "neutral must be the approved face, unchanged"
     cy = COLLAR[style][0]
     for m, g in moods.items():

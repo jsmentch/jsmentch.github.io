@@ -1094,7 +1094,7 @@
             who: TB.whoDog(dog, "happy"), onDone: function () {
               dog.wild = false;
               game.befriend(dog);
-              if (def.fact) setTimeout(function () { TB.toast("Tibbie fact: " + def.fact, "items/book", 7); }, 2400);
+              if (def.fact) setTimeout(function () { TB.toast((def.markings && def.markings.breed === "frenchie" ? "Frenchie fact: " : "Tibbie fact: ") + def.fact, "items/book", 7); }, 2400);
             },
           });
           return;
@@ -1114,7 +1114,7 @@
             dog.wild = false;
             if (dog.tangled) { dog.tangled = false; dog.frozen = false; if (dog.ownHome) dog.home = dog.ownHome; play.burst(dog.x, dog.y - 6, "nature/dust_0", 6); TB.sfx("dig"); }
             game.befriend(dog);
-            if (def.fact) setTimeout(function () { TB.toast("Tibbie fact: " + def.fact, "items/book", 7); }, 2400);
+            if (def.fact) setTimeout(function () { TB.toast((def.markings && def.markings.breed === "frenchie" ? "Frenchie fact: " : "Tibbie fact: ") + def.fact, "items/book", 7); }, 2400);
           },
         }); });
         return;

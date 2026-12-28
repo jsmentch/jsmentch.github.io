@@ -327,13 +327,13 @@
     "fact": "Tibbies are sensitive dogs: they sulk after a telling-off and cannot bear being shouted at."
   },
   {
-    "id": "kevin", "face": "fluffy",
+    "id": "kevin", "face": "frenchie",
     "name": "Kevin",
-    "coat": "red",
-    "markings": {"mask": false, "socks": true, "bib": false},
+    "coat": "gold",
+    "markings": {"mask": true, "socks": true, "bib": true, "breed": "frenchie"},
     "age": "adult",
     "trait": "fetches, never returns",
-    "bio": "Understands fetch perfectly and disagrees with the second half. Somewhere in the meadow is a spot with all the balls in it.",
+    "bio": "A small French bulldog with very large ears. Understands fetch perfectly and disagrees with the second half. Somewhere in the meadow is a spot with all the balls in it.",
     "zone": "meadow",
     "when": "any",
     "want": {"type": "item", "item": "round_things", "qty": 1},
@@ -344,7 +344,7 @@
       "meet": [
         "Throw it. Go on. Throw something.",
         "Got it. Mine. Good game.",
-        "I'm Kevin. I don't bring things back. I bring them somewhere better."
+        "I'm Kevin. I'm a frenchie. The ears are real. I don't bring things back. I bring them somewhere better."
       ],
       "hint": [
         "I had a tennis ball. It's in my spot. It's happy there. Now I've nothing to chase.",
@@ -371,7 +371,7 @@
         "I'll take that somewhere better!"
       ]
     },
-    "fact": "Tibbies are known to weigh up a command and cooperate only when they choose to."
+    "fact": "The French bulldog's tall, round ears are called bat ears."
   },
   {
     "id": "senge", "face": "ruff",
