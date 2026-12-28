@@ -21,6 +21,9 @@ def main(argv):
         print(__doc__)
         return 2
     secret = os.environ.get("LIONS_ADMIN") or getpass.getpass("Admin secret: ")
+    # a paste may arrive wrapped in the terminal's own paste marks, or with a space or line end on it
+    secret = secret.replace("\x1b[200~", "").replace("\x1b[201~", "").strip()
+    print("(read %d characters)" % len(secret))
     body = {"secret": secret, "do": argv[1]}
     if len(argv) > 2:
         body["id"] = argv[2]

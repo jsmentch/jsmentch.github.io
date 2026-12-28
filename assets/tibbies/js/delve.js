@@ -45,10 +45,12 @@
   var CHARM_MAX = 5;
   function ch(id) { var c = TB.state.delve.charms; return (c && c[id]) || 0; }
 
+  // How far along a general card is: its levels, and whatever its colours added (see RARITY).
+  function eff(id) { return (R.up[id] || 0) + (R.boon[id] || 0); }
   function recalc() {
-    var s = R.s, u = R.up;
+    var s = R.s, u = { bark: eff("bark"), paws: eff("paws"), nose: eff("nose"), lucky: eff("lucky"), heart: R.up.heart };
     s.barkSize = 1 + 0.12 * u.bark + 0.05 * ch("charm_bell");
-    s.barkDmg = 9 + 2.5 * u.bark;
+    s.barkDmg = (9 + 2.5 * u.bark) * (R.bm.little ? 1.2 * (1 + 0.08 * R.bp.little) : 1);
     s.speed0 = 64 * (1 + 0.07 * u.paws + 0.03 * ch("collar_red"));
     s.speed = s.speed0 * (R.boost && R.boost.tea > 0 ? 1.35 : 1);
     s.pickup = 26 * (1 + 0.3 * u.nose + 0.12 * ch("collar_blue"));
@@ -66,8 +68,9 @@
   // the numbers that set how hard the caves are
   var TUNE = {
     xpA: 8, xpB: 8, xpC: 2,                 // courage needed per level
+    deepXp: 0.04, deepXpMax: 2.5,           // from floor 6: a quiet floor gives this much of a level per floor of depth (see clearFloor)
     hp: 1, hpA: 0.35, hpB: 0.01,              // Jitter toughness, and how it grows over floors 1 to 5
-    hpD: 0.08, hpVet: 2.5, hpLoop: 0.16, hpStep: 1.2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
+    hpD: 0.17, hpVet: 2.5, hpLoop: 0.6, hpStep: 2,   // past floor 5: growth per floor, the Waiting Room's step up; past the bottom: growth per floor, and the step every five floors (see hpMult)
     spd: 1.15, spdF: 0.015, spdMax: 1.4,         // Jitter speed, and how it grows (floors 1 to 5)
     capA: 18, capB: 12, capMax: 66,           // how many may be up at once (floor 4 reaches capMax, and it stays there)
     intA: 0.6, intB: 0.05, intMin: 0.2,      // seconds between trickle groups
@@ -105,6 +108,11 @@
   function isVet(f) { return themeFloor(f) >= 16; }
   function isBoss(f) { return f % 5 === 0; }
   function kindOf(f) { return f <= 5 ? 0 : f <= 10 ? 1 : f <= 15 ? 2 : f <= 20 ? 3 : 4; } // which of TUNE's five bands a floor is in (see safe, rest, heartP)
+  // A boss met again, the second and third time the dream comes round, is a new colour, quicker, and takes more
+  // shooing still than the floor alone would ask (round(f): 0 the first time down).
+  function round(f) { return Math.floor((f - 1) / 20); }
+  var BOSS_HUE = [0, 150, 265, 60, 205, 320], BOSS_AGAIN = ["", ", back again", ", a third time", ", a fourth time", ", and again"];
+  function bossHue(f) { var n = round(f); return n ? BOSS_HUE[1 + ((n - 1) % (BOSS_HUE.length - 1))] : 0; }
   function bossKind(f) { var t = themeFloor(f); return t === 5 ? "boss_balloon" : t === 10 ? "boss_vacuum" : t === 15 ? "boss_storm" : "boss_cone"; }
   // Jitter toughness. Floors 1 to 5 climb as they always have. Past the first big dream the climb is a slow
   // straight line carried on from floor 4, the last ordinary floor before it (hpD a floor, about as fast as a
@@ -112,7 +120,8 @@
   // Room is a step up (hpVet): its Jitters are easier to walk round, so they can stand more shooing. Past the
   // bottom, in the dream that comes round again, it climbs for ever, and faster every five floors: somebody else
   // joins the pack each time (see helperArrives), and the dream has to get harder than the pack gets strong.
-  // (Measured with bots over a few thousand runs: see CHECKPOINTS for what a pack has by then.)
+  // (Measured with bots over a few thousand runs: see CHECKPOINTS for what a pack has by then. The growth from
+  // floor 6 down also pays for the colours on the cards, which make a pack about a third stronger: see RARITY.)
   function hpEarly(f) { var n = f - 1; return 1 + TUNE.hpA * n + TUNE.hpB * n * n; }
   function hpMult(f) {
     var t = Math.min(f, 20), m = t <= 5 ? hpEarly(t) : hpEarly(4) + TUNE.hpD * (t - 4) + (isVet(f) ? TUNE.hpVet : 0);
@@ -304,7 +313,64 @@
   }
 
   // ---------------------------------------------------------------- effects, floating text
-  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7, FX_FW = 8, FX_GOLD = 9;
+  var FX_POP = 0, FX_RING = 1, FX_CONE = 2, FX_SPR = 3, FX_TRAIL = 4, FX_BEAM = 5, FX_BOLT = 6, FX_CIRC = 7, FX_FW = 8, FX_GOLD = 9,
+    FX_SHOCK = 10, FX_ARC = 11, FX_LION = 12, FX_PILLAR = 13;
+  var GOLD = "#f8c838", PALE = "#fff6d0";
+  var LION = [
+    ".....MM...MM.....",
+    "...MMmmMMMmmMM...",
+    "..MmmmmmmmmmmmM..",
+    ".MmmFFmmmmmFFmmM.",
+    ".MmmFFFFFFFFFmmM.",
+    "MmmFFFFFFFFFFFmmM",
+    "MmmFEEFFFFFEEFmmM",
+    "MmmFFEFFFFFEFFmmM",
+    "MmmFFFFNNNFFFFmmM",
+    "MmmmFFFFNFFFFmmmM",
+    ".MmmFTOOOOOTFmmM.",
+    ".MmmmFOOOOOFmmmM.",
+    "..MmmFTOOOTFmmM..",
+    "..MMmmFFFFFmmMM..",
+    "...MMmmmmmmmMM...",
+    ".....MMMMMMM.....",
+  ], LIONC = { M: "#c98a20", m: "#f8c838", F: "#fff0c0", E: "#4a2c3c", N: "#8a4a3a", O: "#a8483c", T: "#ffffff" };
+  // Sparks: little squares that fly, fall and shrink. They have a pool of their own, so a busy floor never
+  // crowds the other effects out (and the other way round). list: R.sparks on the floor, R.cardSparks on the screen.
+  var MAXSP = 260;
+  function spark(list, x, y, vx, vy, life, c, s, g) {
+    if (list.length >= MAXSP) return;
+    list.push({ x: x, y: y, vx: vx, vy: vy, t: 0, life: life, c: c, s: s || 2, g: g === undefined ? 120 : g });
+  }
+  // n sparks thrown out all round; up: how much they are thrown upward as well
+  function shower(list, x, y, n, speed, cols, up, life, g) {
+    for (var i = 0; i < n; i++) {
+      var a = rnd() * TAU, v = speed * rr(0.35, 1);
+      spark(list, x, y, Math.cos(a) * v, Math.sin(a) * v * 0.8 - (up || 0) * rr(0.5, 1), (life || 0.6) * rr(0.6, 1.1), cols[i % cols.length], i % 3 ? 2 : 3, g);
+    }
+  }
+  function stepSparks(list, dt) {
+    for (var i = list.length - 1; i >= 0; i--) {
+      var q = list[i];
+      q.t += dt;
+      if (q.t >= q.life) { list[i] = list[list.length - 1]; list.length--; continue; }
+      q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    }
+  }
+  function drawSparks(ctx, list, cx, cy) {
+    for (var i = 0; i < list.length; i++) {
+      var q = list[i], z = q.t > q.life * 0.65 ? Math.max(1, q.s - 1) : q.s;
+      ctx.fillStyle = q.c;
+      ctx.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), z, z);
+    }
+  }
+  // light in straight lines, made of squares that get smaller as they go
+  function rays(ctx, x, y, r0, r1, n, phase, c) {
+    ctx.fillStyle = c;
+    for (var i = 0; i < n; i++) {
+      var a = phase + i * TAU / n, ca = Math.cos(a), sa = Math.sin(a);
+      for (var r = r0; r < r1; r += 5) { var z = r < r0 + (r1 - r0) * 0.4 ? 3 : r < r0 + (r1 - r0) * 0.75 ? 2 : 1; ctx.fillRect(Math.round(x + ca * r), Math.round(y + sa * r), z, z); }
+    }
+  }
 
   function addFx(type, x, y, life, a, b, c, key) {
     var fx = R.fx;
@@ -858,8 +924,9 @@
     e.dk = 0; e.kind = kind; e.k = k;
     e.x = clamp(x, X0, X1); e.y = clamp(y, Y0, Y1);
     e.vx = 0; e.vy = 0; e.mx = 0; e.my = 0;
-    e.hp = e.mhp = Math.max(1, Math.round(k.hp * (k.boss ? R.bossMult : R.hpMult)));
-    e.r = k.r; e.spd = k.spd * R.spdMult * (k.boss ? 1 : rr(0.9, 1.1));
+    var again = k.boss ? round(R.floor) : 0;
+    e.hp = e.mhp = Math.max(1, Math.round(k.hp * (k.boss ? R.bossMult * (1 + 0.2 * again) : R.hpMult)));
+    e.r = k.r; e.spd = k.spd * R.spdMult * (k.boss ? Math.min(1.6, 1 + 0.14 * again) : rr(0.9, 1.1));
     e.t = rnd() * 10; e.ph = rnd() * TAU;
     e.flash = 0; e.stun = 0; e.dizzy = 0; e.blinkT = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0;
     e.spawnT = 0.45; e.dead = false; e.state = 0; e.st = 0; e.a = 0; e.b = 0; e.c = 0; e.dx = 0; e.dy = 0;
@@ -1528,18 +1595,42 @@
   var POW = {};
 
   // the player's own bark: a short cone at whatever is nearest
+  // It has tricks of its own to learn (cards: see GENERIC): Quick Bark, Wide Bark, Double Bark, Startling Bark.
+  function barkCone(a, again) {
+    var pl = R.pl, s = R.s, up = R.up, gold = !again && R.bm.little && (R.barkN = (R.barkN || 0) + 1) % 3 === 0,
+      range = 44 * s.barkSize * (gold ? 1.5 : 1), half = Math.min(1.9, 0.66 + 0.24 * eff("wide"));   // mastered, every third bark is a golden one
+    if (up.startle) {   // whatever it catches is dizzy for a moment, and easier to shoo (hit() reads e.dizzy)
+      var n = queryCircle(pl.x, pl.y, range), ca = Math.cos(a), sa = Math.sin(a), ch = Math.cos(half);
+      for (var i = 0; i < n; i++) {
+        var e = Q[i], dx = e.x - pl.x, dy = e.y - pl.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if ((d < 12 || (dx * ca + dy * sa) / d >= ch) && !(e.dizzy > R.time + 1)) e.dizzy = R.time + 1.4;
+      }
+    }
+    coneHit(pl.x, pl.y, a, range, half, s.barkDmg * (again ? 0.6 : gold ? 1.5 : 1), again ? 70 : gold ? 170 : 110);
+    if (gold) { addFx(FX_ARC, pl.x, pl.y - 6, 0.34, a, range, half); for (var g = 0; g < 10; g++) { var ga = a + rr(-half, half) * 0.8, gv = rr(90, 190); spark(R.sparks, pl.x, pl.y - 6, Math.cos(ga) * gv, Math.sin(ga) * gv, rr(0.25, 0.45), g & 1 ? PALE : GOLD, 2, 0); } sfx("bark", pl.voice * 0.85, 0.35); }
+    else if (R.bm.little) addFx(FX_ARC, pl.x, pl.y - 6, 0.2, a, range * 0.8, half * 0.7);
+    addFx(FX_CONE, pl.x, pl.y - 6, 0.24, a, range, s.barkSize);
+    if (up.wide) { addFx(FX_CONE, pl.x, pl.y - 6, 0.2, a - 0.3 * up.wide, range * 0.92, s.barkSize); addFx(FX_CONE, pl.x, pl.y - 6, 0.2, a + 0.3 * up.wide, range * 0.92, s.barkSize); }
+    pl.barkT = 0.18; faceAngle(pl, a);
+    barkSfx(pl, again ? 0.2 : 0.3);
+  }
   POW.bark = {
-    cd: function () { return 0.9; },
+    cd: function () { return Math.max(0.42, 0.9 - 0.12 * eff("quick")) * (R.bm.little ? 0.85 : 1); },
     fire: function (p) {
-      var pl = R.pl, s = R.s, range = 44 * s.barkSize;
+      var pl = R.pl, range = 44 * R.s.barkSize;
       var e = nearest(pl.x, pl.y, range * 1.2 + 8);
       if (!e) return false;
       var a = Math.atan2(e.y - pl.y, e.x - pl.x);
-      coneHit(pl.x, pl.y, a, range, 0.66, s.barkDmg, 110);
-      addFx(FX_CONE, pl.x, pl.y - 6, 0.24, a, range, s.barkSize);
-      pl.barkT = 0.18; faceAngle(pl, a);
-      barkSfx(pl, 0.3);
+      barkCone(a, false);
+      if (R.up.twice) { p.againT = 0.17; p.againA = a; }   // Double Bark: and once more, a little softer
       return true;
+    },
+    tick: function (p, dt) {
+      if (!(p.againT > 0)) return;
+      p.againT -= dt;
+      if (p.againT > 0) return;
+      var pl = R.pl, e = nearest(pl.x, pl.y, 44 * R.s.barkSize * 1.2 + 8);
+      barkCone(e ? Math.atan2(e.y - pl.y, e.x - pl.x) : p.againA, true);
     },
   };
 
@@ -1625,6 +1716,7 @@
         addFx(FX_CONE, o.x, o.y - 6, v.life, a - 0.5, range * 0.85, v.size * 0.6);
         addFx(FX_CONE, o.x, o.y - 6, v.life, a + 0.5, range * 0.85, v.size * 0.6);
       }
+      p.fa = a; p.fr = range; p.fh = Math.max(0.45, v.half);
       coneHit(o.x, o.y, a, range, v.half + v.halfL * p.lvl, dmg, v.kb);
       addFx(FX_CONE, o.x, o.y - 6, v.life, a, range, v.size);
       o.barkT = 0.25; faceAngle(o, a);
@@ -1664,6 +1756,12 @@
     draw: function (p, ctx, cx, cy) {
       var pl = R.pl, v = POW[p.id].v, n = v.n + p.lvl, f = v.key + (Math.floor(R.time * v.fps) % 4);
       O.flip = false; O.img = null; O.alpha = null;
+      if (p.master) for (var b2 = 0; b2 < n; b2++) for (var q = 1; q < 9; q++) {
+        // mastered: each one draws a tail of gold behind it
+        var ta = p.ang + b2 * TAU / n - (v.spin > 0 ? 1 : -1) * q * 0.085, tz = q < 3 ? 3 : q < 6 ? 2 : 1;
+        ctx.fillStyle = q < 3 ? PALE : GOLD;
+        ctx.fillRect(Math.round(pl.x + Math.cos(ta) * v.rad - cx) - 1, Math.round(pl.y - 3 + Math.sin(ta) * v.rad * 0.82 - cy) - 1, tz, tz);
+      }
       for (var b = 0; b < n; b++) {
         var a = p.ang + b * TAU / n;
         TB.spr(ctx, f, pl.x + Math.cos(a) * v.rad - cx, pl.y - 3 + Math.sin(a) * v.rad * 0.82 - cy + 5, O);
@@ -1700,7 +1798,7 @@
       var step = Math.min(p.left, 310 * dt), now = R.time, dmg = (12 + 5 * p.lvl) * p.mult;
       o.x = clamp(o.x + p.ux * step, X0, X1); o.y = clamp(o.y + p.uy * step, Y0, Y1);
       p.left -= step; p.gap -= step;
-      if (p.gap <= 0) { p.gap = 10; addFx(FX_TRAIL, o.x, o.y - 5, 0.3, p.ang2); }
+      if (p.gap <= 0) { p.gap = 10; addFx(FX_TRAIL, o.x, o.y - 5, 0.3, p.ang2); if (p.master) for (var g = 0; g < 4; g++) spark(R.sparks, o.x, o.y - 4, -p.ux * 50 + rr(-40, 40), -p.uy * 50 + rr(-40, 20), rr(0.3, 0.6), g & 1 ? PALE : GOLD, 3, 60); }
       var n = queryCircle(o.x, o.y, 12);
       for (var i = 0; i < n; i++) {
         var e = Q[i];
@@ -1741,6 +1839,7 @@
         if (R.zones.length > 6) R.zones.shift();
         for (var i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-10, 10), o.y + rr(-4, 4), 0.4, 0, 0, -16, "delve/snow_puff_" + (i & 1));
         shake(1.2); popSfx();
+        if (p.master) { shower(R.sparks, o.x, o.y - 4, 26, 60, [GOLD, PALE, "#c98a4a"], 150, 0.9, 320); addFx(FX_SHOCK, o.x, o.y, 0.45, 0, rad + 16, 0); }
       } else { p.up -= dt; if (p.up <= 0) o.busy = null; }
     },
   };
@@ -1862,7 +1961,7 @@
       p.br = r;
       p.bx += p.ux * 105 * dt; p.by += p.uy * 105 * dt;
       p.puff -= dt;
-      if (p.puff <= 0) { p.puff = 0.12; addFx(FX_SPR, p.bx - p.ux * r, p.by - p.uy * r, 0.35, 0, 0, -6, "delve/snow_puff_" + ((R.tick >> 3) & 1)); }
+      if (p.puff <= 0) { p.puff = 0.12; if (p.master) shower(R.sparks, p.bx, p.by - r, 3, 40, [GOLD, "#ffffff"], 10, 0.4, 40); addFx(FX_SPR, p.bx - p.ux * r, p.by - p.uy * r, 0.35, 0, 0, -6, "delve/snow_puff_" + ((R.tick >> 3) & 1)); }
       var n = queryCircle(p.bx, p.by, r);
       for (i = 0; i < n; i++) {
         var e = Q[i];
@@ -1875,6 +1974,7 @@
         burst(p.bx, p.by, r + 12, dmg * 0.6, 120);
         for (i = 0; i < 5; i++) addFx(FX_SPR, p.bx + rr(-r, r), p.by + rr(-r, r) * 0.6, 0.45, 0, rr(-20, 20), -14, "delve/snow_puff_" + (i & 1));
         popSfx();
+        if (p.master) { shower(R.sparks, p.bx, p.by - r, 22, 130, [GOLD, "#ffffff", "#9ad0f2"], 40, 0.7, 200); addFx(FX_SHOCK, p.bx, p.by, 0.4, 0, r + 22, 0); }
         p.bt = 0;
       }
     },
@@ -1909,6 +2009,7 @@
       // the patch goes where most of them are, unless there is a boss to lie on
       if (best && v.patch && !best.k.boss) { var crowd = densest(R.pl.x, R.pl.y, 90); if (crowd && onScreen(crowd, -4)) best = crowd; }
       if (!best) return false;
+      p.fx = best.x; p.fy = best.y;
       var dmg = (v.dmg + v.dmgL * p.lvl) * p.mult, x = best.x, y = best.y;
       addFx(FX_BEAM, x, y, v.patch ? 0.6 : 0.38, 0, v.wide + v.wideL * p.lvl, 0, v.col);
       if (v.wilt) best.chill = Math.max(best.chill || 0, v.wilt);
@@ -1999,7 +2100,7 @@
     best: "Good for helping every other move.",
     v: { rad: 28, radL: 5, k: 0.5, kL: 0.05, dots: 18, spin: 0.9, col: "rgba(150,226,190,0.7)" },
     tick: function (p, dt) {
-      var o = p.o, v = POW[p.id].v, rad = v.rad + v.radL * p.lvl, k = v.k - v.kL * p.lvl;
+      var o = p.o, v = POW[p.id].v, rad = (v.rad + v.radL * p.lvl) * wider(p), k = v.k - v.kL * p.lvl;
       p.rad = rad;
       if (o.hidden) return;
       var n = queryCircle(o.x, o.y, rad);
@@ -2183,6 +2284,7 @@
       for (i = 0; i < 4; i++) addFx(FX_SPR, o.x + rr(-9, 9), o.y + 1, 0.45 + i * 0.08, 0, rr(-22, 22), -10, "delve/snow_puff_" + (i & 1));
       addFx(FX_CIRC, o.x, o.y - 6, 0.6, 0, rad, 0, "#f6c6d8");
       sfx("heart", 1.6, 0.35);
+      if (p.master) { shower(R.sparks, o.x, o.y, 22, 90, [GOLD, PALE, "#f6c6d8"], 90, 0.8, 260); addFx(FX_SHOCK, o.x, o.y, 0.45, 0, rad, 0); }
     },
   };
 
@@ -2243,7 +2345,7 @@
     every: function (l) { return 22 - 2.2 * l; },
     init: function (p) { p.wait = 9; },
     tick: function (p, dt) {
-      var o = p.o, pl = R.pl, every = POW.f_check.every(p.lvl);
+      var o = p.o, pl = R.pl, every = POW.f_check.every(p.lvl) / haste(p);
       if (o.busy === "check") {
         // on her way over to you
         var dx = pl.x - o.x, dy = pl.y - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -2282,7 +2384,7 @@
     desc: "A long, slow blink. Jitters near Kiko slow right down, shrink, and are easier to shoo. Wider and longer each level.",
     best: "Good against a crowd.",
     tick: function (p, dt) {
-      var o = p.o, rad = 40 + 6 * p.lvl, k = 0.42 - 0.05 * p.lvl, hold = 2.2 + 0.3 * p.lvl;
+      var o = p.o, rad = (40 + 6 * p.lvl) * wider(p), k = 0.42 - 0.05 * p.lvl, hold = 2.2 + 0.3 * p.lvl;
       p.rad = rad; p.hold = hold;
       p.ph = (p.ph || 0) + dt;
       if (p.ph >= hold + 1.6) p.ph = 0;
@@ -2355,6 +2457,7 @@
         var n = queryCircle(c.x, c.y, rad);
         for (var q = 0; q < n; q++) hit(Q[q], dmg, j.ux, j.uy, 150);
         addFx(FX_SPR, c.x, c.y + 3, 0.3, 0, 0, 0, "delve/pawstrike");
+        if (p.master) { addFx(FX_ARC, c.x - j.ux * 8, c.y - 4, 0.3, Math.atan2(j.uy, j.ux), rad + 12, 0.9); shower(R.sparks, c.x, c.y - 4, 8, 90, [GOLD, PALE], 30, 0.45); }
       }
     },
   };
@@ -2398,26 +2501,108 @@
   };
 
   var MASTER = 5;
+  // What a move is worth: whose it is, mastery, the steps past it, and what its cards' colours added (p.boon).
+  // A move that does not shoo has no use for strength: its boon makes it come round sooner (haste) or reach
+  // further (the circles), so that a good card is a good card whoever it is for.
+  var REACH = { lullaby: 1, warmbed: 1, f_blink: 1 };
+  var SOON = { howl: 1, moonsong: 1, fetch: 1, shield: 1, company: 1, f_dance: 1, f_pounce: 1, f_look: 1, f_check: 1 };
+  function setMult(p) { p.mult = p.base * (p.master ? 1.2 : 1) * (1 + 0.08 * (p.plus || 0)) * (REACH[p.id] || SOON[p.id] ? 1 : 1 + p.boon); }
+  function haste(p) { return SOON[p.id] ? 1 + p.boon : 1; }
+  function wider(p) { return REACH[p.id] ? 1 + p.boon * 0.5 : 1; }
+
+  // A mastered move's own flourish, on top of the gold ring they all have. Some do theirs where the move lands
+  // (see dig, zoomies, snowball, bones, the pounces); the rest are here.
+  function flourish(p, gr) {
+    var o = p.o, x = o.x, y = o.y - 5, k = moveKind(p), sp = R.sparks, i, a;
+    if (k === "cone") { addFx(FX_ARC, x, y, 0.36, p.fa || 0, (p.fr || 60) * 1.05, p.fh || 0.7); for (i = 0; i < 10; i++) { a = (p.fa || 0) + rr(-0.5, 0.5); spark(sp, x, y, Math.cos(a) * rr(90, 200), Math.sin(a) * rr(90, 200), rr(0.25, 0.5), i & 1 ? PALE : GOLD, 2, 0); } }
+    else if (k === "ring" || k === "f_guard") { var big = p.rad || 90; addFx(FX_SHOCK, R.pl.x, R.pl.y - 4, 0.5, 0, big, 0); addFx(FX_SHOCK, R.pl.x, R.pl.y - 4, 0.65, 0.1, big * 0.75, 0, PALE); shower(sp, x, y, 12, 130, [GOLD, PALE], 0, 0.5, 0); }
+    else if (k === "whirl" || k === "f_round") { for (i = 0; i < 18; i++) { a = i * TAU / 18; spark(sp, x + Math.cos(a) * 12, y + Math.sin(a) * 10, Math.cos(a + 1.1) * 110, Math.sin(a + 1.1) * 90, rr(0.3, 0.5), i & 1 ? PALE : GOLD, 3, 0); } }
+    else if (k === "howl") { for (i = 0; i < 16; i++) spark(sp, x + rr(-90, 90), y - rr(30, 90), rr(-6, 6), rr(20, 60), rr(0.7, 1.3), i % 3 ? PALE : "#9ad0f2", 2, 10); }
+    else if (k === "sunbeam" || k === "f_look") { var tx = p.fx || p.tx || x, ty = p.fy || p.ty || y; addFx(FX_PILLAR, tx, ty, 0.45, 0, 7, 0); shower(sp, tx, ty, 16, 90, [GOLD, PALE, "#ffffff"], 60, 0.6); }
+    else if (k === "f_dance") shower(sp, x, y - 8, 34, 90, [GOLD, "#f2a0b4", "#9ad0f2", "#8fd67f", PALE], 130, 1.2, 160);
+    else if (k === "f_mane") shower(sp, x, y, 20, 150, [GOLD, PALE], 0, 0.5, 0);
+    else if (k === "fetch" || k === "f_check") shower(sp, x, y - 6, 14, 40, [GOLD, "#f2a0b4"], 90, 0.8, 140);
+    else if (k === "shield") { for (i = 0; i < 12; i++) { a = i * TAU / 12; spark(sp, R.pl.x + Math.cos(a) * 15, R.pl.y - 6 + Math.sin(a) * 13, Math.cos(a) * 12, -20, 0.7, i & 1 ? PALE : GOLD, 2, 0); } }
+    else if (k === "lullaby" || k === "f_blink" || k === "f_wall") addFx(FX_SHOCK, x, y + 4, 0.7, 0, Math.max(gr, p.rad || 0), 0);
+  }
   function goldEcho(p) {
     var o = p.o;
     if (!o || o.hidden || R.en.length === 0) return;
     var gr = Math.min(60, 34 + 3 * (p.plus || 0));
     addFx(FX_GOLD, o.x, o.y - 4, 0.5, p.pid, gr, 0);
+    flourish(p, gr);
     burst(o.x, o.y, gr, 5 * p.mult, 150);
+  }
+
+  // ---- the moment a move is mastered: everything holds its breath, a light comes down on whoever it is, and
+  // then it goes out as one big gold ring that sends whatever is close a good way off.
+  // The two barks are mastered by learning five of their own tricks (they have no levels: see GENERIC).
+  var LITTLE = ["quick", "wide", "twice", "startle"], BIG = ["echo", "breath", "still", "rally"], TRICKS = 5;
+  function tricks(list) { var n = 0; for (var i = 0; i < list.length; i++) n += R.up[list[i]] || 0; return n; }
+  function mastered(name, o, line) { R.mastQ.push({ t: 0, name: name, o: o, line: line }); }
+  function beginMast() {
+    var m = R.mast = R.mastQ.shift();
+    m.life = R.mastQ.length ? 0.9 : 1.5;
+    if (!m.o.busy && !m.o.cat) pose(m.o, "happy", 1.6);
+    sfx("master", 1, 1);
+    shower(R.sparks, m.o.x, m.o.y - 6, 30, 70, [GOLD, PALE], 120, 1.2, 150);
+    if (delve.autoPick) endMast();
+  }
+  function endMast() {
+    var o = R.mast.o;
+    R.mast = null;
+    input.consume("confirm"); input.consume("bark");
+    addFx(FX_SHOCK, o.x, o.y - 4, 0.6, 0, 120, 0); addFx(FX_SHOCK, o.x, o.y - 4, 0.8, 0.2, 90, 0, PALE); addFx(FX_GOLD, o.x, o.y - 4, 0.8, 0, 105, 0);
+    shower(R.sparks, o.x, o.y - 6, 40, 190, [GOLD, PALE, "#ffffff"], 0, 0.8, 0);
+    burst(o.x, o.y, 100, 12, 300); clearShots(o.x, o.y - 4, 100);
+    shake(3);
+    if (R.pl.inv < 1) R.pl.inv = 1;
+  }
+  function updateMast(dt) {
+    var m = R.mast, o = m.o;
+    m.t += dt; o.t += dt;
+    stepSparks(R.sparks, dt);
+    if (rnd() < 0.5) spark(R.sparks, o.x + rr(-14, 14), o.y + 2, 0, rr(-90, -50), rr(0.5, 0.9), rnd() < 0.5 ? PALE : GOLD, 2, 0);
+    if (m.t >= m.life || (m.t > 0.45 && (input.pressed("confirm") || input.pressed("bark")))) endMast();
+  }
+  function drawMast(ctx) {
+    var m = R.mast, o = m.o, cx = Math.round(R.cam.x), cy = Math.round(R.cam.y), x = Math.round(o.x - cx), y = Math.round(o.y - cy), k = Math.min(1, m.t / 0.3), i;
+    ctx.fillStyle = "rgba(28,20,32," + (0.62 * k).toFixed(2) + ")"; ctx.fillRect(0, 0, view.w, view.h);
+    // the light: wide and faint, narrow and bright
+    for (i = 0; i < 3; i++) { var w = Math.round((26 - i * 8) * k); ctx.fillStyle = "rgba(255,232,150," + (0.14 + i * 0.07).toFixed(2) + ")"; ctx.fillRect(x - w, 0, w * 2, y + 3); }
+    rays(ctx, x, y - 8, 22, 22 + 50 * k, 10, m.t * 0.7, GOLD);
+    rays(ctx, x, y - 8, 18, 18 + 32 * k, 10, -m.t * 0.5 + 0.3, PALE);
+    oval(ctx, x, y + 1, Math.round(26 * k), Math.round(9 * k), "rgba(248,200,56,0.5)");
+    var keep = o.hidden; o.hidden = false; drawDog(ctx, o, cx, cy); o.hidden = keep;
+    drawSparks(ctx, R.sparks, cx, cy);
+    var ty = Math.max(24, Math.round(view.h * 0.2) - Math.round((1 - k) * 16));
+    if (Math.abs(ty + 16 - y) < 44) ty = Math.min(view.h - 60, y + 26);   // never over the one it is about
+    TB.text(ctx, m.name, view.w / 2, ty, { font: "b", align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    TB.text(ctx, "MASTERED", view.w / 2, ty + 14, { font: "b", align: "center", color: TB.COL.gold, shadow: TB.COL.plum });
+    var ls = TB.wrap(m.line, Math.min(view.w - 16, 240));
+    for (i = 0; i < ls.length; i++) TB.text(ctx, ls[i], view.w / 2, ty + 29 + i * 10, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    if (m.t > 0.45) ui.hot(0, 0, view.w, view.h, function () { if (R && R.mast) endMast(); });
+    plain();
   }
 
   function updatePowers(dt) {
     var ps = R.powers;
+    if (!R.bm.little && tricks(LITTLE) >= TRICKS) { R.bm.little = true; recalc(); mastered("Your Bark", R.pl, "Stronger, sooner, and every third one is golden."); }
+    if (!R.bm.big && tricks(BIG) >= TRICKS) { R.bm.big = true; mastered("Big Bark", R.pl, "The little lion. Bigger, stronger, and ready sooner."); }
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], def = POW[p.id];
       // A move taken all the way to level 5 is mastered: it hits harder, comes round sooner, and every time
       // it goes off a ring of gold goes out from whoever did it and shoos what is close (see goldEcho).
-      if (p.lvl >= MASTER && !p.master && !p.gear && p.id !== "bark") { p.master = true; p.mult *= 1.2; p.mult0 = p.mult; }
+      if (p.lvl >= MASTER && !p.master && !p.gear && p.id !== "bark") { p.master = true; setMult(p); mastered(p.name, p.o, "Stronger, sooner, and every one ends in gold."); }
       if (def.tick) def.tick(p, dt);
       if (def.cd) {
         p.cd -= R.boost.bone > 0 ? dt * 2 : dt;
         if (p.cd <= 0) {
-          if (def.fire(p)) { p.cd = def.cd(p.lvl) * (p.master ? 0.85 : 1); if (p.master) goldEcho(p); }
+          if (def.fire(p)) {
+            p.cd = def.cd(p.lvl) * (p.master ? 0.85 : 1) / haste(p);
+            if (p.master) goldEcho(p);
+            else if (p.lvl > 1 && !p.gear && !p.o.hidden) shower(R.sparks, p.o.x, p.o.y - 6, (p.lvl - 1) * 3, 40 + 18 * p.lvl, ["#fff4dc", "#f6d98a"], 20, 0.4, 60);   // a little more to see with every level
+          }
           else p.cd = 0.2;
         }
       } else if (p.master) {
@@ -2453,21 +2638,29 @@
   // the one thing you press: a burst all round you
   function bigBark() {
     if (R.bigCd > 0 || R.falling) return;
-    var pl = R.pl, s = R.s, rad = 46 * s.barkSize;
-    var up = R.up, dmg = 10 + 3 * up.bark;
-    R.bigCd = R.bigCdMax = 3.5 - 0.6 * (up.breath || 0);
+    var pl = R.pl, s = R.s, bm = R.bm.big, rad = 46 * s.barkSize * (bm ? 1.2 : 1);
+    var up = R.up, dmg = (10 + 3 * eff("bark")) * (bm ? 1.2 * (1 + 0.08 * R.bp.big) : 1);
+    R.bigCd = R.bigCdMax = Math.max(1.7, 3.5 - 0.6 * eff("breath")) * (bm ? 0.85 : 1);
     burst(pl.x, pl.y, rad, dmg, 250);
     clearShots(pl.x, pl.y - 4, rad + 6);
     // the Big Bark's own tricks (cards: see GENERIC)
     if (up.still) {   // Stopping Bark: whatever it reached stands where it is for a moment
-      var hold = 0.2 + 0.6 * up.still, sn = queryCircle(pl.x, pl.y, rad);
+      var hold = 0.2 + 0.6 * eff("still"), sn = queryCircle(pl.x, pl.y, rad);
       for (var si = 0; si < sn; si++) { var se = Q[si], sh = se.k.boss ? 0.3 : hold; if (se.stun < sh) se.stun = sh; }
     }
     if (up.echo) R.bigEcho = { t: 0.45, x: pl.x, y: pl.y, rad: rad * 1.45, dmg: dmg * 0.5 };
     if (up.rally) { R.rally = Math.max(R.rally || 0, R.time + 2.5); addFx(FX_GOLD, pl.x, pl.y - 4, 0.6, 0, rad * 0.6, 0); }
     addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, rad, 1);
+    addFx(FX_SHOCK, pl.x, pl.y - 4, 0.36, 0, rad, 0, bm ? GOLD : "#fff4dc");
+    var learnt = tricks(BIG);
+    shower(R.sparks, pl.x, pl.y - 6, bm ? 34 : 8 + learnt * 3, bm ? 210 : 130, bm ? [GOLD, PALE, "#ffffff"] : ["#fff4dc", "#f6d98a"], 0, 0.45, 0);
+    if (bm) {
+      addFx(FX_LION, pl.x, pl.y, 0.7);
+      addFx(FX_SHOCK, pl.x, pl.y - 4, 0.5, 0.1, rad * 0.8, 0, PALE); addFx(FX_SHOCK, pl.x, pl.y - 4, 0.64, 0.2, rad * 1.05, 0);
+      sfx("bark", pl.voice * 0.6, 0.6);
+    }
     pl.barkT = 0.25; pl.hop = 0.25;
-    shake(1.5);
+    shake(bm ? 3 : 1.5 + learnt * 0.2);
     R.barkAt = R.time; sfx("bark", pl.voice, 0.9);
     // everybody with you who is a dog barks too (the cats do not). It adds nothing to the shoo: it is company.
     // The big ones can be heard under yours: Braxton's bark is very low.
@@ -2483,7 +2676,7 @@
     if (!POW[id]) return null;
     var slot = 0;
     for (var i = 0; i < R.powers.length; i++) if (R.powers[i].id === id) slot++;
-    var p = { id: id, lvl: 1, mult: mult || 1, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
+    var p = { id: id, lvl: 1, mult: mult || 1, base: mult || 1, boon: 0, o: owner, name: name || id, pid: R.powers.length % 16, slot: slot, cd: 0, ang: rnd() * TAU, wave: 0, bt: 0, show: 0, charge: false };
     p.cd = POW[id].cd ? 0.6 + R.powers.length * 0.35 : 0;
     if (POW[id].init) POW[id].init(p);
     R.powers.push(p);
@@ -2498,7 +2691,7 @@
       var p = ps[i];
       if (moveKind(p) === "shield" && p.charge) {
         var v = POW[p.id].v, push = v.push + (v.pushL || 0) * p.lvl;
-        p.charge = false; p.cd = POW[p.id].recharge(p.lvl);
+        p.charge = false; p.cd = POW[p.id].recharge(p.lvl) / haste(p);
         if (v.stun) for (var q = queryCircle(pl.x, pl.y, push), j = 0; j < q; j++) { var st = Q[j].k.boss ? v.stun * 0.3 : v.stun; if (Q[j].stun < st) Q[j].stun = st; }
         burst(pl.x, pl.y, push, v.dmg + v.dmgL * p.lvl * p.mult, v.kb);
         addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, push, 0);
@@ -2650,7 +2843,8 @@
       pl: null, comps: [], powers: [],
       en: [], free: [], picks: [], pickFree: [], fx: [], fxFree: [], haz: [], hazFree: [], shots: [], shotFree: [],
       zones: [], texts: [], dl: [],
-      s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0, echo: 0, breath: 0, still: 0, rally: 0 }, bigCdMax: 3.5, bigEcho: null,
+      s: {}, up: { bark: 0, paws: 0, nose: 0, heart: 0, lucky: 0, echo: 0, breath: 0, still: 0, rally: 0, quick: 0, wide: 0, twice: 0, startle: 0 }, bigCdMax: 3.5, bigEcho: null,
+      boon: {}, bm: { little: false, big: false }, bp: { little: 0, big: 0 }, sparks: [], cardSparks: [], cardOut: null, mast: null, mastQ: [], promise: 0,
       hp: 10, maxHp: 10, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
       biscuits: 0, items: [], charmsGot: [], rescued: null, treats: 0, triumph: false,
       boost: { cheese: 0, tea: 0, bone: 0 }, blanket: false, goodCd: 6,
@@ -2672,6 +2866,7 @@
     R.hp = R.maxHp;
     // you are yourself, or (once the game has been beaten) anybody you care to be: st.delve.as, chosen with the team
     var as = playingAs(), being = as || st.as, bd = being && TB.game && TB.game.dogDef ? TB.game.dogDef(being) : null;
+    R.asId = as || "";
     R.pl = makeDog(bd ? bd : { id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);
     R.pl.id = "you"; R.pl.spins = false;
     if (!as) { R.pl.name = st.name || "Pup"; if (bd) { var own = {}; for (var dk in bd) own[dk] = bd[dk]; own.name = R.pl.name; R.pl.def = own; } }
@@ -2807,7 +3002,7 @@
     var band = t === 11 ? "Festival night" : t === 16 ? "The Waiting Room" : "";
     R.banner = {
       title: n > BOTTOM ? "Floor " + n : n === BOTTOM ? "Floor " + n + ", the bottom" : "Floor " + n + " of " + BOTTOM,
-      sub: boss ? KINDS[bossKind(n)].name : n === BOTTOM + 1 ? "The dream comes round again"
+      sub: boss ? KINDS[bossKind(n)].name + BOSS_AGAIN[Math.min(round(n), BOSS_AGAIN.length - 1)] : n === BOTTOM + 1 ? "The dream comes round again"
         : step > 0 && n % 5 === 1 ? (R.bump > LP.hurt[Math.min(step, LP.hurt.length) - 1] ? "Harder again. A bump costs more now" : "Harder again") : band ? band + ". " + usual : usual,
       t: 0,
     };
@@ -2880,6 +3075,10 @@
     // said once, the first time a floor goes quiet
     var fl = TB.state && TB.state.flags;
     if (fl && !fl.caveRun) { fl.caveRun = 1; TB.toast(input.touch ? "It is quiet now, so you can run. Drag a little further." : "It is quiet now, so you can run. Hold Shift.", "ui/i_paw", 5); }
+    // The deeper the floor, the more courage there is in having quietened it: a share of a level that grows with
+    // depth (a quarter of one on floor 6, most of one at the bottom, two by floor 50). A level costs more and
+    // more, and without this the cards would come slower the further down a pack went.
+    if (R.floor >= 6) { R.xp += R.xpNeed * Math.min(TUNE.deepXpMax, TUNE.deepXp * R.floor); gainXp(0); }
     // a breath on the quiet floor: from floor 6 down a little courage comes back with it
     var rest = TUNE.rest[kindOf(R.floor)];
     if (rest && heal(rest)) { addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); sfx("heart", 1, 0.8); }
@@ -2959,6 +3158,7 @@
       } else gainBiscuits(10, c.x, c.y - 26);
     }
     if (boss && themeFloor(R.floor) >= 10) { R.items.push("star"); TB.toast("A fallen star, still warm.", "items/star", 3.5); }
+    if (boss) R.promise = 1;   // (the next cards are Rare at least)
     // moonstones: every boss chest holds some (more the deeper it is), a plain chest now and then
     var stones = boss ? Math.max(1, Math.ceil(themeFloor(R.floor) / 5)) : R.floor >= 3 && rnd() < 0.2 ? 1 : 0;
     if (stones) {
@@ -2990,15 +3190,14 @@
     return pool;
   }
   function helperArrives(x, y) {
-    var pool = helpersLeft(), i, lvl = 0, n = 0;
+    var pool = helpersLeft(), i;
     if (!pool.length) return;
-    for (i = 0; i < R.comps.length; i++) if (R.comps[i].power) { lvl += R.comps[i].power.lvl; n++; }
     var def = pool[(rnd() * pool.length) | 0];
     freeSpot(x, y, 30);
     var c = joinPack(def);
     c.x = tmpX; c.y = tmpY; c.hop = 0.35;
     if (c.twin) { c.twin.x = tmpX + 8; c.twin.y = tmpY; }
-    if (c.power && n && R.floor >= BOTTOM) c.power.lvl = clamp(Math.round(lvl / n), 1, 5);
+    // (their move starts at level 1, however far down they arrive: it is yours to bring on)
     R.helper = def.id;
     for (i = 0; i < 5; i++) addFx(FX_SPR, c.x + rr(-8, 8), c.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
     sfx("heart", 1, 1);
@@ -3099,16 +3298,35 @@
     R.fadeOut = 0.32;
   }
 
+  // Who went down and with what, as numbers into fixed lists (net.js goodRun, the server's okRun).
+  function snapshot() {
+    var who = TB.look.everybody(), gs = TB.net ? TB.net.gears() : [""], ups = TB.net ? TB.net.UPS : [];
+    function mv(c) { var p = c.power, i = who.indexOf(c.id); return [i < 0 ? 0 : i, p ? Math.min(5, p.lvl) : 0, p ? Math.min(499, p.plus || 0) : 0]; }
+    var out = { f: R.floor, t: R.comps.slice(0, 8).map(mv), g: [Math.max(0, gs.indexOf(R.gear.toy || "")), R.gear.toyT || 0, Math.max(0, gs.indexOf(R.gear.wear || "")), R.gear.wearT || 0],
+      u: ups.map(function (k) { return Math.min(9, R.up[k] || 0); }) };
+    if (R.echoes && R.echoes[0]) { out.a = mv(R.echoes[0]); out.a[0] = Math.max(0, who.indexOf(R.asId || "")); }
+    return out;
+  }
+  // the general cards by name, for the score board's card
+  delve.upNames = function () { var o = {}; for (var k in GENERIC) o[k] = GENERIC[k].title; return o; };
+
   // what everybody's move does: to read before a dream, or in the middle of one
+  function pct(b) { return Math.round(b * 100) + "%"; }
+  function barkRight(w) { return R.bm[w] ? "Master" + (R.bp[w] ? " +" + R.bp[w] : "") : tricks(w === "big" ? BIG : LITTLE) + " of " + TRICKS; }
+  function barkSays(w) {
+    var a = w === "big" ? "The one you press: it shoos everything close to you, all round." : "Your own bark, at whatever is nearest.";
+    return a + (R.bm[w] ? (w === "big" ? " Mastered." : " Mastered: every third one is golden.") : " Learn five of its tricks from the cards to master it.");
+  }
   function movesMenu() {
     var GD = TB.data && TB.data.gear;
     var items = R.powers.map(function (p) {
       var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = p.master || (p.lvl >= MASTER && !p.gear && p.id !== "bark") ? "Master" + (p.plus ? " +" + p.plus : "") : "Lv " + p.lvl;
-      if (p.id === "bark") d = "Your own bark, at whatever is nearest. Bigger Bark makes it reach further and shoo harder.";
+      if (p.id === "bark") { d = barkSays("little"); right = barkRight("little"); }
       else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
-      else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.mult > 1 ? " His is twice as loud." : "");
+      else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.base > 1 ? " His is twice as loud." : "") + (p.boon > 0 ? " Good cards have made it " + pct(p.boon) + " better." : "");
       return { label: p.name, right: right, desc: who + ". " + d, keep: true };
     });
+    items.splice(1, 0, { label: "Big Bark", right: barkRight("big"), desc: "You. " + barkSays("big"), keep: true });
     items.push({ label: "Back" });
     calmMenu({ title: "The pack's moves", width: 214, descLines: 5, items: items, onCancel: function () {} }, 0);
   }
@@ -3153,11 +3371,12 @@
     if (R.triumph && outcome === "woke") outcome = "triumph";
     var got = R.biscuits, kept = outcome === "faint" || outcome === "bail" ? Math.ceil(got / 2) : got;
     R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), charms: R.charmsGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed, from: R.from, bosses: R.bossesDown.slice(), firstCone: !!R.firstCone };
-    R.phase = "end"; R.cardT = 0; R.cards = null;
+    R.phase = "end"; R.cardT = 0; R.cards = null; R.cardOut = null; R.mast = null; R.mastQ.length = 0;
     ui.toasts.length = 0; // the card says it all
     if (!R.committed) {
       R.committed = true;
       st.delve.best = Math.max(st.delve.best || 0, R.floor);
+      if (R.floor > R.bestBefore) st.delve.bestRun = snapshot();   // for the score board, if they put it there
       st.delve.runs = (st.delve.runs || 0) + 1;
       st.delve.banked = (st.delve.banked || 0) + kept;
       if (R.treats) st.delve.treats = (st.delve.treats || 0) + R.treats;
@@ -3289,19 +3508,59 @@
   // ---------------------------------------------------------------- level-up cards
   var GENERIC = {
     bark: { title: "Bigger Bark", desc: "Your bark reaches further and shoos harder.", icon: "delve/bark_cone", max: 6, w: 2 },
+    // the bark you do by yourself has four tricks to learn (barkCone, POW.bark)
+    quick: { title: "Bark: Quick Bark", desc: "You bark more often.", icon: "delve/bark_cone", max: 3, w: 1.3 },
+    wide: { title: "Bark: Wide Bark", desc: "Your bark opens out wider, and catches more of them at once.", icon: "delve/bark_cone", max: 2, w: 1.3 },
+    twice: { title: "Bark: Double Bark", desc: "Every bark is two: a second one straight after, a little softer.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 3 },
+    startle: { title: "Bark: Startling Bark", desc: "Whatever your bark catches is dizzy for a moment, and easier to shoo.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 2 },
     // the Big Bark (Space, B, the red button) has tricks of its own to learn
-    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, big: true },
+    echo: { title: "Big Bark: Echo", desc: "Your Big Bark comes back off the walls a moment later, wider and softer.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 3, big: true },
     breath: { title: "Big Bark: Deep Breath", desc: "Your Big Bark is ready again sooner.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
     still: { title: "Big Bark: Stopping Bark", desc: "Whatever your Big Bark reaches stands still for a moment.", icon: "delve/bark_cone", max: 2, w: 1.3, big: true },
-    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, big: true },
+    rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark the whole pack shoos harder for a little while.", icon: "delve/bark_cone", max: 1, w: 1.3, fix: 2, big: true },
     paws: { title: "Quick Paws", desc: "The whole pack moves a little faster.", icon: "items/paw", max: 5, w: 1.6 },
     nose: { title: "Good Nose", desc: "Pick things up from further away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
-    heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6 },
-    lucky: { title: "Lucky Tail", desc: "More biscuits from everything.", icon: "items/biscuit", max: 5, w: 1.2 },
+    heart: { title: "Brave Heart", desc: "One more heart, and it arrives full.", icon: "items/heart", max: 3, w: 1.6, fix: 2 },
+    lucky: { title: "Lucky Tail", desc: "More biscuits from everything, and better luck with the cards.", icon: "items/biscuit", max: 5, w: 1.2 },
     wind: { title: "Second Wind", desc: "A green bean break. Two hearts back.", icon: "items/green_bean", w: 1 },
-    turkey: { title: "Turkey Dinner", desc: "Every heart back. All meats are good meats.", icon: "items/turkey", w: 0.5 },
+    turkey: { title: "Turkey Dinner", desc: "Every heart back. All meats are good meats.", icon: "items/turkey", w: 0.5, fix: 3 },
     cheese: { title: "A Bit of Cheese", desc: "Worth ten biscuits. Possibly more to some.", icon: "items/cheese", w: 0.5 },
   };
+
+  // How good a card came up. Its colour says how much it adds on top of what it always does: strength to a
+  // move that shoos, and so on (see setMult), or part of a level to a general card. up: that part.
+  // Lucky Tail and the depth of the floor both make the colours likelier, and the first card after a big dream
+  // is shooed is Rare at least. fix (GENERIC): a card that has only one of itself to give is always the same colour.
+  var RARITY = [
+    { name: "", col: "#d9c79a", w: 60, luck: 0, add: 0, up: 0 },
+    { name: "Fine", col: "#5fae52", dark: "#3f7d3a", w: 26, luck: 0.3, add: 0.08, up: 0.25 },
+    { name: "Rare", col: "#4f8fdc", dark: "#2f62a4", w: 10, luck: 0.8, add: 0.16, up: 0.5 },
+    { name: "Wonderful", col: "#a06ad8", dark: "#7443aa", w: 3.2, luck: 1.3, add: 0.28, up: 0.75 },
+    { name: "Golden", col: "#f2b820", dark: "#9a6a10", w: 0.8, luck: 2, add: 0.45, up: 1 },
+  ];
+  var ROLLS = { bark: 1, quick: 1, wide: 1, breath: 1, still: 1, paws: 1, nose: 1, lucky: 1 };
+  function rollRarity(least) {
+    var luck = 0.35 * eff("lucky") + Math.min(1.5, R.floor / 25), total = 0, i, r;
+    for (i = least; i < RARITY.length; i++) total += RARITY[i].w * (1 + RARITY[i].luck * luck);
+    r = rnd() * total;
+    for (i = least; i < RARITY.length; i++) { r -= RARITY[i].w * (1 + RARITY[i].luck * luck); if (r <= 0) return i; }
+    return least;
+  }
+  delve.rarity = RARITY;
+  function gainWord(c) {
+    if (c.p) return REACH[c.p.id] ? "wider" : SOON[c.p.id] ? "sooner" : "stronger";
+    return "more";
+  }
+  function dress(c, least) {
+    var rolls = c.kind === "power" || c.kind === "plus" || c.kind === "barkplus" || ROLLS[c.kind];
+    c.rar = rolls ? rollRarity(least) : (GENERIC[c.kind] && GENERIC[c.kind].fix) || 0;
+    var q = RARITY[c.rar];
+    if (!c.rar) return;
+    // what it adds, said in numbers: "Rare: 16% stronger", "Fine: a quarter more"
+    if (!rolls) c.extra = "";
+    else if (c.p || c.kind === "barkplus") c.extra = pct(c.p && REACH[c.p.id] ? q.add / 2 : q.add) + " " + gainWord(c);
+    else c.extra = ["", "a quarter more", "half as much again", "three quarters more", "twice as much"][c.rar];
+  }
 
   function openLevelCards() {
     var pool = [], i, id, g;
@@ -3318,9 +3577,16 @@
       if (g.max && R.up[id] >= g.max) continue;
       if (id === "wind") { if (missing < 2) continue; w = 0.8 + missing * 0.35; }
       if (id === "turkey") { if (missing < 5) continue; }
-      pool.push({ kind: id, w: w, title: g.title, sub: g.max ? "Lv " + R.up[id] + " > " + (R.up[id] + 1) : "", desc: g.desc, icon: g.icon === "items/turkey" && !(TB.sheets.items && TB.sheets.items.frames.turkey) ? art2("turkey", "items/momo") : g.icon });
+      // a bark somebody has begun to teach is worth finishing
+      var tl = LITTLE.indexOf(id) >= 0 ? "little" : BIG.indexOf(id) >= 0 ? "big" : null, tn = tl ? tricks(tl === "big" ? BIG : LITTLE) : 0;
+      if (tl && tn >= 2 && !R.bm[tl]) w *= 1.6;
+      pool.push({ kind: id, w: w, title: g.title, sub: tl && !R.bm[tl] ? (tn + 1 >= TRICKS ? "Master!" : "Trick " + (tn + 1) + " of " + TRICKS) : g.max ? "Lv " + R.up[id] + " > " + (R.up[id] + 1) : "", desc: g.desc, icon: g.icon === "items/turkey" && !(TB.sheets.items && TB.sheets.items.frames.turkey) ? art2("turkey", "items/momo") : g.icon });
     }
-    var out = [];
+    ["little", "big"].forEach(function (w) {
+      if (R.bm[w]) pool.push({ kind: "barkplus", which: w, w: 1.5, title: w === "big" ? "Big Bark" : "Your Bark", sub: "Master" + (R.bp[w] ? " +" + R.bp[w] : "") + " > Master +" + (R.bp[w] + 1), desc: "Already mastered. A little stronger again.", icon: "delve/bark_cone" });
+    });
+    var out = [], least = R.promise > 0 ? 2 : 0;
+    if (R.promise > 0) R.promise--;
     while (out.length < 3 && pool.length) {
       var total = 0, r;
       for (i = 0; i < pool.length; i++) total += pool[i].w;
@@ -3331,24 +3597,39 @@
     }
     R.cards = out; R.sel = 0; R.cardLock = 0.45; R.cardT = 0;
     R.cardHeld = heldDirs(); // an arrow held from walking must not spin the choice
+    var best = 0;
+    for (i = 0; i < out.length; i++) { dress(out[i], least); best = Math.max(best, out[i].rar); }
+    R.cardSparks.length = 0;
     sfx("levelup", 1, 0.9);
+    if (best >= 3) sfx("rare", best > 3 ? 1.2 : 1, 0.8);
     if (delve.autoPick) pickCard(clamp(delve.autoPick(out, R) | 0, 0, out.length - 1));
   }
 
   function pickCard(i) {
     var c = R.cards && R.cards[i], pl = R.pl;
     if (!c) return;
-    if (c.kind === "power") { c.p.lvl++; c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
-    else if (c.kind === "plus") { c.p.plus = (c.p.plus || 0) + 1; c.p.mult = (c.p.mult0 || c.p.mult) * (1 + 0.08 * c.p.plus); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }   // (a step each, not a step on a step)
+    var q = RARITY[c.rar || 0];
+    if (c.p) c.p.boon += q.add;
+    else if (ROLLS[c.kind]) R.boon[c.kind] = (R.boon[c.kind] || 0) + q.up;
+    if (c.kind === "power") { c.p.lvl++; setMult(c.p); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }
+    else if (c.kind === "plus") { c.p.plus = (c.p.plus || 0) + 1; setMult(c.p); c.p.o.hop = 0.35; if (!c.p.o.busy) pose(c.p.o, "happy", 0.8); }   // (a step each, not a step on a step)
+    else if (c.kind === "barkplus") R.bp[c.which] += 1 + Math.round(q.add / 0.08);   // (its colour is worth so many steps more)
     else if (c.kind === "wind") heal(4);
     else if (c.kind === "turkey") heal(99);
     else if (c.kind === "cheese") gainBiscuits(10, pl.x, pl.y - 20);
     else R.up[c.kind]++;
     recalc();
+    // the one you took stays a moment and goes off in its own colour, and the others fall away
+    if (!delve.autoPick) R.cardOut = { cards: R.cards, i: i, t: 0, life: R.grant > 0 || R.pendingLevels > 0 ? 0.24 : 0.36 };
     R.cards = null;
     if (pl.inv < 0.7) pl.inv = 0.7;
-    sfx("select", 1, 1);
-    addFx(FX_CIRC, pl.x, pl.y - 6, 0.5, 0, 30, 0, "#f2c040");
+    sfx("select", 1 + 0.08 * (c.rar || 0), 1);
+    if (c.rar >= 2) sfx("rare", 0.9 + 0.1 * c.rar, 0.6);
+    // and on the floor it goes into whoever it was for
+    var to = c.p ? c.p.o : pl, col = c.rar ? q.col : GOLD;
+    addFx(FX_PILLAR, to.x, to.y, 0.5, 0, 5 + 2 * (c.rar || 0), 0, col);
+    addFx(FX_SHOCK, to.x, to.y - 4, 0.5, 0, 26 + 8 * (c.rar || 0), 0, col);
+    shower(R.sparks, to.x, to.y - 6, 10 + 8 * (c.rar || 0), 90, [col, PALE], 70, 0.8, 160);
   }
 
   function updateCards(dt) {
@@ -3427,6 +3708,7 @@
       f.t += dt;
       if (f.t >= f.life) { R.fxFree.push(f); fx[i] = fx[fx.length - 1]; fx.length--; }
     }
+    stepSparks(R.sparks, dt);
     var ts = R.texts;
     for (i = ts.length - 1; i >= 0; i--) { ts[i].t += dt; if (ts[i].t > 0.9) ts.splice(i, 1); }
     if (R.shake > 0) R.shake = Math.max(0, R.shake - dt * 14);
@@ -3502,7 +3784,7 @@
     if (e.kind === "boss_vacuum" && e.state === 0 && e.st < 0.45) sx += (R.tick & 2) ? 1 : -1;
     if (k.fw && e.state === 1 && e.spawnT <= 0) sx += (R.tick & 2) ? 1 : -1; // a rocket fizzing, a fountain about to throw (see drawFwTells)
     var fly = k.fw === 2 && e.state === 2 && k.sheet === "delve2" && has2("rocket_fly0_0"); // the rocket has eight pictures of itself in flight
-    var img = white ? whiteOf(k) : null;
+    var img = white ? whiteOf(k) : k.boss && bossHue(R.floor) ? TB.hued(k.sheet, bossHue(R.floor)) : null;
     var sc = e.scale, flip = e.kind === "hairdryer" ? R.pl.x < e.x : e.face < 0;
     if (e.lull > 0 && !k.boss) sc *= 0.76;
     if (fly) { O.flip = false; O.img = img; O.alpha = alpha < 1 ? alpha : null; TB.spr(ctx, FW_FLY[e.a & 7][f1 ? 1 : 0], sx, sy - lift - 8, O); }
@@ -3744,8 +4026,8 @@
           // a mastered move: a ring of gold and white sparks, turning as it opens
           r = f.b * (1 - (1 - k) * (1 - k));
           ctx.globalAlpha = clamp(1.3 - k * 1.3, 0, 1);
-          for (var gi = 0; gi < 14; gi++) {
-            var ga = gi * TAU / 14 + f.a + k * 1.6, gs = gi % 2 ? 1 : 2;
+          for (var gi = 0; gi < 22; gi++) {
+            var ga = gi * TAU / 22 + f.a + k * 1.6, gs = gi % 2 ? 2 : k < 0.6 ? 3 : 2;
             ctx.fillStyle = gi % 2 ? "#fff6d0" : "#f8c838";
             ctx.fillRect(Math.round(x + Math.cos(ga) * r) - 1, Math.round(y + Math.sin(ga) * r * 0.82) - 1, gs, gs);
           }
@@ -3787,6 +4069,41 @@
           if (has2("fw_burst_0")) { O.alpha = k > 0.8 ? 0.6 : null; TB.spr(ctx, FW_BURST[f.c > 2 ? 0 : f.c][Math.min(3, (k * 4) | 0)], x, y, O); }
           else { O.alpha = 0.7; TB.spr(ctx, "delve/hit_" + Math.min(2, (k * 3) | 0), x, y, O); }
           O.alpha = null;
+          break;
+        case FX_SHOCK: // a ring you can feel: thick to begin with, thin by the end
+          r = f.b * (1 - (1 - k) * (1 - k) * (1 - k));
+          ctx.globalAlpha = clamp(1.4 - k * 1.4, 0, 1);
+          dots(ctx, x, y, r, 0.82, clamp((r * 1.5) | 0, 12, 90), f.a, f.key || GOLD, k < 0.35 ? 3 : k < 0.7 ? 2 : 1);
+          ctx.globalAlpha = 1;
+          break;
+        case FX_ARC: // a crescent thrown along a direction: a is where to, b how far, c half how wide
+          r = f.b * (1 - (1 - k) * (1 - k));
+          ctx.globalAlpha = clamp(1.4 - k * 1.4, 0, 1);
+          for (var row = 0; row < 3; row++) {
+            ctx.fillStyle = row === 0 ? PALE : f.key || GOLD;
+            var rad = r - row * 4, na = Math.max(5, (rad * f.c * 0.5) | 0);
+            if (rad > 4) for (var ai = -na; ai <= na; ai++) {
+              var aa = f.a + f.c * ai / na, az = Math.abs(ai) > na * 0.7 ? 1 : 3 - row;
+              if (az > 0) ctx.fillRect(Math.round(x + Math.cos(aa) * rad), Math.round(y + Math.sin(aa) * rad * 0.9), az, az);
+            }
+          }
+          ctx.globalAlpha = 1;
+          break;
+        case FX_LION: // the little lion, as it feels from inside: a face of light that comes up over the pup and roars
+          var lz = k < 0.12 ? 2 : 3, lw2 = LION[0].length * lz / 2, ly = Math.round(y - 16 - LION.length * lz - k * 8);
+          ctx.globalAlpha = clamp(k < 0.15 ? k * 5 : 1.4 - k * 1.4, 0, 0.62);
+          for (var lr = 0; lr < LION.length; lr++) for (var lc = 0; lc < LION[lr].length; lc++) {
+            var lp = LIONC[LION[lr].charAt(lc)];
+            if (lp) { ctx.fillStyle = lp; ctx.fillRect(Math.round(x - lw2) + lc * lz, ly + lr * lz, lz, lz); }
+          }
+          ctx.globalAlpha = 1;
+          break;
+        case FX_PILLAR:
+          ctx.globalAlpha = clamp(1.1 - k * 1.1, 0, 1) * 0.55;
+          var pw2 = Math.max(1, Math.round(f.b * (1 - k * 0.6)));
+          ctx.fillStyle = f.key || GOLD; ctx.fillRect(Math.round(x) - pw2, -8, pw2 * 2, Math.round(y) + 8);
+          ctx.fillStyle = PALE; ctx.fillRect(Math.round(x) - (pw2 >> 1), -8, pw2 & ~1, Math.round(y) + 8);
+          ctx.globalAlpha = 1;
           break;
         case FX_CIRC:
           r = f.b * (1 - (1 - k) * (1 - k));
@@ -3905,6 +4222,7 @@
       else TB.spr(ctx, "delve/enemy_shot", s2.x - cx, s2.y - cy + 2 + wob, O);
     }
     drawFx(ctx, cx, cy);
+    drawSparks(ctx, R.sparks, cx, cy);
     var ts = R.texts;
     for (i = 0; i < ts.length; i++) {
       var t = ts[i];
@@ -3934,7 +4252,7 @@
 
   // ---------------------------------------------------------------- HUD
   function drawHud(ctx) {
-    var narrow = view.w < 300, i, live = R.phase === "play" && !R.cards && !ui.busy() && !R.falling && R.fadeOut <= 0;
+    var narrow = view.w < 300, i, live = R.phase === "play" && !R.cards && !R.cardOut && !R.mast && !ui.busy() && !R.falling && R.fadeOut <= 0;
     ctx.fillStyle = "rgba(43,29,42,0.6)";
     ctx.fillRect(0, 0, view.w, narrow ? 26 : 14);
     // courage
@@ -4002,7 +4320,7 @@
 
     // banner
     var b = R.banner;
-    if (b && !R.cards && R.phase === "play") {
+    if (b && !R.cards && !R.cardOut && !R.mast && R.phase === "play") {
       var a = b.t < 0.25 ? b.t / 0.25 : clamp(((b.small ? 2.2 : 2.6) - b.t) / 0.5, 0, 1), yy = Math.round(view.h * 0.26);
       TB.text(ctx, b.title, cx, yy, { font: "b", align: "center", color: TB.COL.cream, shadow: TB.COL.plum, alpha: a });
       if (b.sub) {
@@ -4245,16 +4563,16 @@
 
   // how tall a level-up card is: side by side (horiz) the picture is above the words, stacked it is beside them
   function cardH(c, horiz) {
-    var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.sub ? 10 : 0) + c.dn * 10 + 7;
+    var h = (horiz ? 32 : 6) + c.tl.length * 12 + (c.rl ? c.rl.length * 10 : 0) + (c.sub ? 10 : 0) + c.dn * 10 + 7;
     return !horiz && h < 36 ? 36 : h;
   }
   function drawCards(ctx) {
-    var cards = R.cards, n = cards.length, i, j;
-    ctx.fillStyle = "rgba(28,20,32,0.6)";
+    var out = R.cards ? null : R.cardOut, cards = R.cards || out.cards, n = cards.length, i, j, ok2 = out ? out.t / out.life : 0;
+    ctx.fillStyle = "rgba(28,20,32," + (0.6 * (out ? 1 - ok2 : Math.min(1, R.cardT / 0.15))).toFixed(2) + ")";
     ctx.fillRect(0, 0, view.w, view.h);
     var cw = Math.floor((view.w - 12 - (n - 1) * 4) / n), horiz = cw >= 86 && view.h < 300;
     if (horiz) cw = Math.min(cw, 108); else cw = Math.min(view.w - 10, 214);
-    var tw = horiz ? cw - 12 : cw - 42, hs = R.cardHs || (R.cardHs = []), maxH = 0, c, hh;
+    var tw = horiz ? cw - 13 : cw - 46, hs = R.cardHs || (R.cardHs = []), maxH = 0, c, hh;
     // The text is laid out once for this size of screen (c.dn: how many lines of the description are shown).
     // Three long descriptions, one above the other, are taller than a small phone: then the tallest cards lose
     // their last lines and end in an ellipsis, until all three fit. Every move is told in full under "The pack's
@@ -4262,7 +4580,7 @@
     var fitKey = (tw * 4096 + view.h) * (horiz ? -1 : 1);
     if (cards.fit !== fitKey) {
       cards.fit = fitKey;
-      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.dn = c.dl.length; c.dcut = null; }
+      for (i = 0; i < n; i++) { c = cards[i]; c.tw = tw; c.tl = TB.wrap(c.title, tw, "b"); c.dl = TB.wrap(c.desc, tw); c.rl = c.rar ? TB.wrap(RARITY[c.rar].name + (c.extra ? ": " + c.extra : ""), tw) : null; c.dn = c.dl.length; c.dcut = null; }
       for (var room = view.h - 28, tries = 0; tries < 40; tries++) {
         var all = 0, tall = -1, tallH = 0;
         for (i = 0; i < n; i++) {
@@ -4285,11 +4603,32 @@
     var top = Math.max(22, Math.round((view.h - totalH) / 2) + 6);
     TB.text(ctx, "Courage level " + R.level, view.w / 2, top - 19, { font: "b", align: "center", color: TB.COL.gold, shadow: TB.COL.plum });
     var x = horiz ? Math.round((view.w - (cw * n + 4 * (n - 1))) / 2) : Math.round((view.w - cw) / 2), y = top;
-    var ready = R.cardLock <= 0;
+    var ready = R.cardLock <= 0 && !out;
     for (i = 0; i < n; i++) {
-      var cd = cards[i], ch2 = horiz ? maxH : hs[i], sel = i === R.sel && !input.touch;
+      var cd = cards[i], ch2 = horiz ? maxH : hs[i], sel = i === (out ? out.i : R.sel) && (out || !input.touch), q = RARITY[cd.rar || 0], taken = out && i === out.i;
+      // in: one after another from below, a little past and back. out: the rest drop away.
+      var ka = out ? 1 : clamp((R.cardT - i * 0.07) / 0.24, 0, 1), y0 = y, ks = 1 - ka;
+      y += out ? (taken ? 0 : Math.round(ok2 * ok2 * (view.h - y + 20))) : Math.round(ks * ks * ks * (view.h - y) - Math.sin(ka * Math.PI) * 5 * ka);
+      var mx2 = x + cw / 2, my2 = y + ch2 / 2;
+      if (cd.rar >= 4 && !out) rays(ctx, mx2, my2, Math.min(cw, ch2) * 0.4, Math.max(cw, ch2) * 0.5 + 22, 16, R.cardT * 0.5, q.col);
       TB.box(ctx, sel ? "ui/panel_light" : "ui/panel", x, y, cw, ch2);
+      if (cd.rar) {
+        // its colour: a wash, a border two pixels thick, and from Wonderful up a gleam that goes across
+        ctx.globalAlpha = 0.13; ctx.fillStyle = q.col; ctx.fillRect(x + 3, y + 3, cw - 6, ch2 - 6); ctx.globalAlpha = 1;
+        frame1(ctx, x + 1, y + 1, cw - 2, ch2 - 2, q.col); frame1(ctx, x + 2, y + 2, cw - 4, ch2 - 4, q.col);
+        if (cd.rar >= 3) {
+          var gl = ((R.cardT * 0.55 + i * 0.3) % 1.6) * (cw + ch2);
+          ctx.fillStyle = "rgba(255,255,255,0.35)";
+          for (var gy = 3; gy < ch2 - 3; gy += 1) { var gx = Math.round(gl - gy * 0.6); if (gx > 3 && gx < cw - 9) ctx.fillRect(x + gx, y + gy, 5, 1); }
+          if (!out && rnd() < (cd.rar > 3 ? 0.35 : 0.15)) spark(R.cardSparks, x + rnd() * cw, y + (rnd() < 0.5 ? 0 : ch2), rr(-12, 12), rr(-30, -8), rr(0.5, 1), rnd() < 0.5 ? PALE : q.col, 2, 0);
+        }
+      }
       if (sel) frame1(ctx, x - 1, y - 1, cw + 2, ch2 + 2, TB.COL.gold);
+      if (sel && cd.rar) frame1(ctx, x - 2, y - 2, cw + 4, ch2 + 4, TB.COL.cream);
+      if (taken) {
+        if (!out.lit) { out.lit = true; for (j = 0; j < 14 + 12 * (cd.rar || 0); j++) { var sa = rnd() * TAU; spark(R.cardSparks, mx2 + Math.cos(sa) * cw * 0.45, my2 + Math.sin(sa) * ch2 * 0.45, Math.cos(sa) * rr(60, 170), Math.sin(sa) * rr(60, 170), rr(0.3, 0.6), j & 1 ? PALE : cd.rar ? q.col : GOLD, j % 3 ? 2 : 3, 60); } }
+        for (j = 0; j < 3; j++) { var gw = Math.round(ok2 * (10 + 8 * j)) + 1; frame1(ctx, x - gw, y - gw, cw + gw * 2, ch2 + gw * 2, j === 1 ? PALE : cd.rar ? q.col : GOLD); }
+      }
       var ix = horiz ? x + Math.floor(cw / 2) : x + 20, iy = horiz ? y + 29 : y + Math.floor(ch2 / 2) + 12;
       if (cd.dog) {
         // whoever's move it is, sitting: a tibbie, a friend or a cat. One too big for the card shows a face instead.
@@ -4302,12 +4641,15 @@
       else { var fr = TB.frame(cd.icon); plain(); if (fr) TB.spr(ctx, cd.icon, ix, iy - 4 - Math.floor((16 - fr.h) / 2), O); }
       var tx = horiz ? x + 6 : x + 38, ty = horiz ? y + 32 : y + 5;
       for (j = 0; j < cd.tl.length; j++) { TB.text(ctx, cd.tl[j], tx, ty, { font: "b" }); ty += 12; }
+      if (cd.rl) for (j = 0; j < cd.rl.length; j++) { TB.text(ctx, cd.rl[j], tx, ty, { color: q.dark }); ty += 10; }
       if (cd.sub) { TB.text(ctx, cd.sub, tx, ty, { color: TB.COL.goldDark }); ty += 10; }
       for (j = 0; j < cd.dn; j++) { TB.text(ctx, cd.dcut && j === cd.dn - 1 ? cd.dcut : cd.dl[j], tx, ty, { color: TB.COL.inkSoft }); ty += 10; }
       if (ready) (function (idx) { ui.hot(x, y, cw, ch2, function () { if (R && R.cards && R.cardLock <= 0) { R.sel = idx; pickCard(idx); } }); })(i);
+      y = y0;
       if (horiz) x += cw + 4; else y += ch2 + 4;
     }
-    if (!input.touch && ready) TB.text(ctx, "Arrows to choose, Space to take it", view.w / 2, Math.min(view.h - 16, (horiz ? top + maxH : y) + 3), { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
+    drawSparks(ctx, R.cardSparks, 0, 0);
+    if (!input.touch && ready && !out) TB.text(ctx, "Arrows to choose, Space to take it", view.w / 2, Math.min(view.h - 16, (horiz ? top + maxH : y) + 3), { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
   }
 
   var END_TITLE = { faint: "You wake in the good bed.", bail: "You wake with a start.", woke: "You wake up, rested.", triumph: "You were very brave." };
@@ -4461,7 +4803,10 @@
       if (ui.busy()) return;
       if (R.fadeOut > 0) { R.fadeOut -= dt; if (R.fadeOut <= 0) startFloor(R.floor + 1); return; }
       if (R.fade > 0) R.fade -= dt * 2.5;
-      if (R.cards) { updateCards(dt); return; }
+      if (R.cards) { stepSparks(R.cardSparks, dt); updateCards(dt); return; }
+      if (R.cardOut) { stepSparks(R.cardSparks, dt); updateFx(dt); R.cardOut.t += dt; if (R.cardOut.t >= R.cardOut.life) R.cardOut = null; return; }
+      if (R.mast) { updateMast(dt); return; }
+      if (R.mastQ.length && !R.falling) { beginMast(); return; }
       // a run begun from a checkpoint is handed its level-ups one at a time, before anything moves
       if (R.grant > 0 && !R.pendingLevels) { R.grant--; R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; }
       if (R.pendingLevels > 0 && !R.falling) { openLevelCards(); if (R.cards) return; }
@@ -4481,7 +4826,8 @@
       if (R.fadeOut > 0) dark = Math.max(dark, 1 - R.fadeOut / 0.32);
       if (R.falling > 0) dark = Math.max(dark, (1 - R.falling / 1.7) * 0.7);
       if (dark > 0) { ctx.fillStyle = "rgba(28,20,32," + clamp(dark, 0, 1).toFixed(2) + ")"; ctx.fillRect(0, 0, view.w, view.h); }
-      if (R.cards) drawCards(ctx);
+      if (R.mast) drawMast(ctx);
+      if (R.cards || R.cardOut) drawCards(ctx);
       if (R.phase === "end") drawEndCard(ctx);
     },
     exit: function () {
@@ -4494,6 +4840,7 @@
   delve.start = function (opts) { TB.setScene(scene, opts || {}); };
   // for tests
   delve.run = function () { return R; };
+  delve.end = function (how) { if (R && R.phase === "play") endRun(how || "faint"); };
   delve.goto = function (n) { if (R && R.phase === "play") startFloor(n); };
   // shoo whichever big dream is up, as the last bark would
   delve.bossNow = function () { if (!R || R.phase !== "play" || !R.boss || R.boss.dead) return false; shoo(R.boss); return true; };

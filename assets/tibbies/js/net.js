@@ -28,8 +28,19 @@
     return !!e && typeof e === "object" && (typeof n === "string" ? n.length >= 1 && n.length <= 12 && !!TB.cleanName(n) : Array.isArray(n) && within(n[0], net.NAMES.length) && within(n[1], net.TITLES.length)) &&
       Array.isArray(l) && within(l[0], L.ANIMALS.length) && within(l[1], L.COATS.length) && within(l[2], 16) && within(l[3], L.NECKS.length) && within(l[4], L.HATS.length);
   };
+  // what went down on a deepest trip (the server's okRun says what each part is). Lists others' numbers point into:
+  net.UPS = ["bark", "paws", "nose", "heart", "lucky", "echo", "breath", "still", "rally", "quick", "wide", "twice", "startle"];   // (new ones go on the end)
+  net.gears = function () { return [""].concat(Object.keys((TB.data && TB.data.gear) || {})); };
+  net.goodRun = function (r) {
+    var who = TB.look.everybody().length, gs = net.gears().length;
+    function mv(m) { return Array.isArray(m) && m.length === 3 && within(m[0], who) && within(m[1], 6) && within(m[2], 500); }
+    return !!r && typeof r === "object" && Array.isArray(r.t) && r.t.length <= 8 && r.t.every(mv) && (r.a === undefined || mv(r.a)) &&
+      Array.isArray(r.g) && r.g.length === 4 && within(r.g[0], gs) && within(r.g[1], 4) && within(r.g[2], gs) && within(r.g[3], 4) &&
+      Array.isArray(r.u) && r.u.length <= 16 && r.u.every(function (v) { return within(v, 10); });
+  };
   net.board = function (r) {   // -> { floors, pong, book }, only the rows that make sense
     function rows(a, k, max) { return (Array.isArray(a) ? a : []).filter(function (e) { return net.good(e) && within(e[k], max); }); }
+    (Array.isArray(r.floors) ? r.floors : []).forEach(function (e) { if (e && e.r !== undefined && !net.goodRun(e.r)) delete e.r; });
     return { floors: rows(r.floors, "v", 1e6), pong: rows(r.pong, "v", 1e6), book: rows(r.book, "w", net.NOTES.length) };
   };
   function later(until) { var t = Date.now(); net.restUntil = Math.min(+until > t ? +until : t + 3600000, t + 26 * 3600000); }
@@ -122,9 +133,12 @@
     var st = TB.state;
     if (!net.on() || !st || (st.flags && st.flags.testOpen && net.URL)) { if (cb) cb(null); return; }
     var f = Math.min(mine()[0], me.okF || 0), p = me.okP ? mine()[1] : 0, was = me.sent || [0, 0];
-    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), net.myName(), TB.look.of(st)]);
+    // the team and loadout of the deepest trip go with its floor (delve.js keeps them in the save)
+    var br = st.delve && st.delve.bestRun, run = br && br.f === f && net.goodRun(br) ? { t: br.t, g: br.g, u: br.u } : undefined;
+    if (run && br.a) run.a = br.a;
+    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), net.myName(), TB.look.of(st), run || 0]);
     if (me.sum === sum || (!f && !p)) { if (cb) cb(null); return; }
-    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p }, function (r) {
+    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, run: run }, function (r) {
       if (r.ok) { me.sent = [Math.max(f, was[0]), Math.max(p, was[1])]; me.sum = sum; store(); }
       if (cb) cb(r);
     });

@@ -796,6 +796,19 @@
       blip(E, "triangle", at, NOTE.C6 * p, 0.6, 0.07 * v, { a: 0.01, hold: 0.2, vib: 0.004 });
       blip(E, "sine", at, NOTE.E6 * p, 0.6, 0.05 * v, { a: 0.01, hold: 0.2 });
     } },
+    // a good card has come up: a quick run of high bells
+    rare: { gap: 0.12, jit: 0, len: 0.8, snap: "key", fn: function (t, p, v) {
+      var ns = [NOTE.G5, NOTE.C6, NOTE.E6], i;
+      for (i = 0; i < 3; i++) blip(E, "sine", t + 0.05 + i * 0.06, ns[i] * p, 0.35, 0.09 * v, { a: 0.004, hold: 0.05 });
+      blip(E, "triangle", t + 0.23, NOTE.C6 * 2 * p, 0.5, 0.05 * v, { a: 0.006, hold: 0.1, vib: 0.004 });
+    } },
+    // a move is mastered: a low note underneath, a climb, and a chord that stays
+    master: { gap: 0.4, jit: 0, len: 2, snap: "key", fn: function (t, p, v) {
+      var ns = [NOTE.C5, NOTE.G5, NOTE.C6, NOTE.E6], i;
+      blip(E, "triangle", t, NOTE.C5 / 4 * p, 1.5, 0.16 * v, { a: 0.02, hold: 0.8 });
+      for (i = 0; i < 4; i++) blip(E, "pulse", t + i * 0.09, ns[i] * p, 0.14, 0.08 * v);
+      for (i = 0; i < 4; i++) blip(E, "triangle", t + 0.38, ns[i] * p, 1.1, 0.06 * v, { a: 0.015, hold: 0.5, vib: 0.004 });
+    } },
     chest: { gap: 0.3, jit: 0, len: 1, snap: "key", fn: function (t, p, v) {
       blip(D, "sine", t, 160 * p, 0.1, 0.2 * v, { to: 72 * p });
       hiss(D, t, 0.05, 0.07 * v, { type: "lowpass", f: 800 });

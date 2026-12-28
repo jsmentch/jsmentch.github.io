@@ -213,6 +213,34 @@
 
   // A copy of a sheet where every opaque pixel is one colour (font tinting, flashes, silhouettes).
   var tintCache = {};
+  // A sheet with every colour turned round the wheel by so many degrees (greys stay grey): the same drawing
+  // in another colour, for something that has come back. Made once and kept.
+  TB.hued = function (sheetName, deg) {
+    var k = sheetName + "|h" + deg;
+    if (tintCache[k]) return tintCache[k];
+    var sh = sheets[sheetName];
+    if (!sh) return null;
+    var c = document.createElement("canvas");
+    c.width = sh.img.width; c.height = sh.img.height;
+    var x = c.getContext("2d"), id;
+    x.drawImage(sh.img, 0, 0);
+    try { id = x.getImageData(0, 0, c.width, c.height); } catch (e) { return null; }
+    var d = id.data, a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    // (the usual hue matrix: a turn about the grey axis)
+    var m = [0.213 + cs * 0.787 - sn * 0.213, 0.715 - cs * 0.715 - sn * 0.715, 0.072 - cs * 0.072 + sn * 0.928,
+      0.213 - cs * 0.213 + sn * 0.143, 0.715 + cs * 0.285 + sn * 0.14, 0.072 - cs * 0.072 - sn * 0.283,
+      0.213 - cs * 0.213 - sn * 0.787, 0.715 - cs * 0.715 + sn * 0.715, 0.072 + cs * 0.928 + sn * 0.072];
+    for (var i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      var r = d[i], g = d[i + 1], b = d[i + 2];
+      d[i] = Math.max(0, Math.min(255, r * m[0] + g * m[1] + b * m[2]));
+      d[i + 1] = Math.max(0, Math.min(255, r * m[3] + g * m[4] + b * m[5]));
+      d[i + 2] = Math.max(0, Math.min(255, r * m[6] + g * m[7] + b * m[8]));
+    }
+    x.putImageData(id, 0, 0);
+    tintCache[k] = c;
+    return c;
+  };
   TB.tinted = function (sheetName, color) {
     var k = sheetName + "|" + color;
     if (tintCache[k]) return tintCache[k];

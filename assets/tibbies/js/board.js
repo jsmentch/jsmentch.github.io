@@ -123,12 +123,14 @@
           if (mine && e.id === mine) { ctx.fillStyle = "rgba(242,192,64,0.3)"; ctx.fillRect(x + 6, ry, w - 12, rowH - 1); }
           else if ((m.scroll + i) % 2) { ctx.fillStyle = "rgba(120,80,40,0.07)"; ctx.fillRect(x + 6, ry, w - 12, rowH - 1); }
           var tx = x + 40;
+          if (page === 0 && e.r) (function (row) { ui.hot(x + 6, ry, w - 26, rowH - 1, function () { TB.sfx("select"); board.trip(row); }); })(e);
           if (page < 2) { TB.text(ctx, String(m.scroll + i + 1), x + 21, ry + 9, { align: "right", color: m.scroll + i < 3 ? TB.COL.goldDark : TB.COL.dim }); tx = x + 54; }
           // (a mastiff is taller than a row: clipped to it, and nobody is shrunk)
           ctx.save(); ctx.beginPath(); ctx.rect(tx - 32, ry, 32, rowH - 1); ctx.clip();
           TB.look.draw(ctx, d, "sit", "down", m.t + i, tx - 16, ry + (big ? 38 : 22), false, { shadow: false });
           ctx.restore();
           var right = page < 2 ? String(e.v) : "", rw = right ? TB.measure(right, "b") + 14 : 0;
+          if (page === 0 && e.r) { TB.spr(ctx, "items/paw", x + w - 34 - rw, ry + 5, { tl: true, alpha: 0.55 }); rw += 16; }
           if (page < 2) { TB.text(ctx, TB.fit(net.nameOf(e.n), x + w - 18 - rw - tx), tx + 4, ry + 9); TB.text(ctx, right, x + w - 20, ry + 8, { font: "b", align: "right", color: TB.COL.goldDark }); }
           else { TB.text(ctx, TB.fit(net.nameOf(e.n), x + w - 12 - tx), tx + 4, ry + 3, { color: TB.COL.goldDark }); TB.text(ctx, TB.fit(net.NOTES[e.w] || "", x + w - 12 - tx), tx + 4, ry + 14); }
         }
@@ -138,6 +140,25 @@
     };
     ui.push(m);
     return m;
+  };
+
+  // Who went down on somebody's deepest trip, and with what (a row of the floors page that has a paw on it).
+  board.trip = function (e) {
+    var r = e.r, who = TB.look.everybody(), gs = net.gears(), GD = TB.data.gear || {}, names = TB.delve && TB.delve.upNames ? TB.delve.upNames() : {}, items = [];
+    function lvl(m) { return !m[1] ? "" : m[1] >= 5 ? "Master" + (m[2] ? " +" + m[2] : "") : "Lv " + m[1]; }
+    function def(i) { return who[i] && TB.game.dogDef ? TB.game.dogDef(who[i]) : null; }
+    if (r.a) { var ad = def(r.a[0]); items.push({ label: ad ? "Went as " + ad.name : "Their own move", right: lvl(r.a), desc: ad ? (ad.id === "francois" ? "The Tibbie Dance" : ad.powerName || "Bark") + "." : "", keep: true, icon: "items/paw" }); }
+    r.t.forEach(function (m) {
+      var d = def(m[0]);
+      if (d) items.push({ label: d.name, right: lvl(m), desc: m[1] ? (d.id === "francois" ? "The Tibbie Dance" : d.powerName || "Bark") + "." : "Came along.", keep: true, icon: "items/heart" });
+    });
+    [[r.g[0], r.g[1], "Carried."], [r.g[2], r.g[3], "Worn."]].forEach(function (g) {
+      var id = gs[g[0]], gd = id && GD[id];
+      if (gd && g[1]) items.push({ label: TB.game.gearName(id, g[1]), right: ["I", "II", "III"][g[1] - 1] || "", desc: g[2], keep: true, icon: gd.icon });
+    });
+    net.UPS.forEach(function (k, i) { if (r.u[i] && names[k]) items.push({ label: names[k], right: "Lv " + r.u[i], desc: "A card taken on the way down.", keep: true, icon: "items/star" }); });
+    if (!items.length) items.push({ label: "Went down alone", keep: true });
+    TB.menu({ title: TB.fit(net.nameOf(e.n), 110) + ", floor " + e.v, width: 190, hideUnder: true, items: items });
   };
 
   // the first letters of what the server knows you by, to mark your own row

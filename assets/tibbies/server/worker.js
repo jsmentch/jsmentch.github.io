@@ -10,7 +10,7 @@
  * whatever is not in storage: so its storage is four values (day, scores, book, visits), four rows to wake up. */
 
 // How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000 };
+const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000, who: 64, gear: 16 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
 const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
@@ -25,6 +25,19 @@ const whole = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 0
 const okName = (n) => typeof n === "string" ? n.length >= 1 && n.length <= 12 && n === n.trim() && /^[\w \-'\u2019\u00c0-\u00ff]+$/.test(n)
   : Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
 const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
+// what went down on somebody's deepest trip: who they went as (a), the team (t), each [who, level of their move,
+// steps past Master]; cave gear (g: carried, its make, worn, its make); the general cards taken (u). Numbers only.
+const okMove = (m) => Array.isArray(m) && m.length === 3 && whole(m[0], LIMITS.who) && whole(m[1], 6) && whole(m[2], 500);
+function okRun(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  if (!Array.isArray(r.t) || r.t.length > 8 || !r.t.every(okMove)) return null;
+  if (r.a !== undefined && r.a !== null && !okMove(r.a)) return null;
+  if (!Array.isArray(r.g) || r.g.length !== 4 || !whole(r.g[0], LIMITS.gear) || !whole(r.g[1], 4) || !whole(r.g[2], LIMITS.gear) || !whole(r.g[3], 4)) return null;
+  if (!Array.isArray(r.u) || r.u.length > 16 || !r.u.every((v) => whole(v, 10))) return null;
+  const out = { t: r.t, g: r.g, u: r.u };
+  if (r.a) out.a = r.a;
+  return out;
+}
 const okKey = (k) => typeof k === "string" && /^[0-9a-f]{32}$/.test(k);
 
 async function hash(text, bytes) {
@@ -212,7 +225,11 @@ export class Hall {
       if (!whole(b.floor, LIMITS.floor + 1) || !whole(b.pong, LIMITS.pong + 1)) return answer({ ok: false }, 400);
       if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
       const had = this.scores.get(id), was = had || { f: 0, p: 0, ft: now, pt: now };
+      if (b.run !== undefined && !okRun(b.run)) return answer({ ok: false }, 400);
       const v = { n: b.name, l: b.look, f: Math.max(was.f, b.floor), p: Math.max(was.p, b.pong), ft: b.floor > was.f ? now : was.ft, pt: b.pong > was.p ? now : was.pt };
+      // the trip that made the floor stays with it: a new one only with a floor at least as deep
+      const r = b.run && b.floor >= was.f ? okRun(b.run) : b.floor > was.f ? null : was.r;
+      if (r) v.r = r;
       if (JSON.stringify(v) !== JSON.stringify(had)) { this.scores.set(id, v); this.trimScores(); await this.keep("scores"); }
       return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id) }, board: this.board() });
     }
@@ -229,7 +246,7 @@ export class Hall {
   rank(k, id) { return this.best(k).findIndex((e) => e[0] === id) + 1; }
   // nobody's id goes out whole: the first eight letters are enough for the game to mark your own row
   board() {
-    const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: e[1][k] }));
+    const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: e[1][k], ...(k === "f" && e[1].r ? { r: e[1].r } : {}) }));
     const book = [...this.book].sort((a, b) => b[1].t - a[1].t).slice(0, 60).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, w: e[1].w }));
     return { ok: true, floors: top("f"), pong: top("p"), book: book, here: this.people().length };
   }

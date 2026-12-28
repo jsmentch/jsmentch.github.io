@@ -331,9 +331,9 @@
       if (t.icon) { TB.spr(ctx, t.icon, x + 4, yy + Math.floor((h - 16) / 2), { tl: true }); tx += 18; }
       for (var j = 0; j < lines.length; j++) TB.text(ctx, lines[j], tx, yy + 5 + j * 10 + Math.floor((h - 8 - lines.length * 10) / 2));
       ctx.globalAlpha = 1;
-      // A long one can be put away with a tap, once it has been up long enough to have been seen (so a
-      // toast that pops up under a finger is not gone before it was read). The target is a little taller than the toast.
-      if (t.life >= 4 && t.t > 0.4 && t.life - t.t > 0.25) {
+      // Any of them can be put away with a tap or a click, once it has been up a moment (so a toast that pops
+      // up under a finger is not gone before it was seen). The target is a little taller than the toast.
+      if (t.t > 0.3 && t.life - t.t > 0.25) {
         (function (toast) { ui.hot(x - 2, yy - 2, w + 4, Math.max(h + 4, 20), function () { toast.t = Math.max(toast.t, toast.life - 0.25); }); })(t);
       }
       y += h + 3;
