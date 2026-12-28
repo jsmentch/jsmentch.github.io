@@ -22,12 +22,14 @@
           { label: "Bag", icon: "items/bone", keep: true, onPick: screens.bag },
           { label: "Cave gear", icon: "items/lantern", keep: true, onPick: function () { screens.gear(false); } },
           { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
+          st.as ? null : { label: "Your look", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
+          TB.net && TB.net.available() ? { label: "Other tibbies", icon: "items/letter", keep: true, onPick: TB.board.open } : null,
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
           { label: "Sound: " + (st.settings.sound ? "on" : "off"), icon: "items/bell", keep: true, onPick: function () { st.settings.sound = !st.settings.sound; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
           { label: "Music: " + (st.settings.music ? "on" : "off"), icon: "items/note", keep: true, onPick: function () { st.settings.music = !st.settings.music; if (TB.audio && TB.audio.apply) TB.audio.apply(); } },
           { label: "How to play", icon: "items/bubble_question", onPick: screens.help },
           { label: "Save and quit", icon: "items/key", onPick: function () { TB.play.save(); TB.setScene(TB.title); } },
-        ];
+        ].filter(Boolean);
       },
     });
   };
@@ -390,7 +392,7 @@
           TB.text(ctx, TB.fit(d.breed || "", dw - 53), dx + 47, dy + 20, { color: TB.COL.inkSoft });
           if (kn === 2) { TB.spr(ctx, "ui/i_heart", dx + 47, dy + 31, { tl: true }); TB.text(ctx, "Friend", dx + 58, dy + 31, { color: TB.COL.inkSoft }); }
         } else {
-          TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age);
+          TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age, TB.faceStyle(d));
           TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
           var coat = (D.coats[d.coat] || {}).name || d.coat;
           TB.text(ctx, d.id === "francois" ? "Gold · Head Lookout" : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
@@ -650,7 +652,8 @@
             var hop = d.fr || d.me ? 0 : (Math.sin(t * 0.7 + j * 1.9 + r) > 0.985 ? -1 : 0);
             ctx.fillStyle = "rgba(28,20,32,0.3)"; ctx.fillRect(dx - 7, dy - 3, 14, 3);
             var k2 = d.pup && TB.has("tibbie/pup_up_idle") ? "tibbie/pup_up_idle" : key;
-            TB.spr(ctx, k2, dx, dy + hop, { img: TB.coatImage(d.coat, d.markings) });
+            if (d.me && st.as) TB.look.draw(ctx, { as: st.as }, "sit", "down", t, dx, dy, false, { shadow: false });
+            else TB.spr(ctx, k2, dx, dy + hop, { img: TB.coatImage(d.coat, d.markings) });
           }
           // (a cat is narrower than a lion: drawn after the row, so that no lion's shoulder is across her)
           for (j = 0; j < seg.length; j++) {
@@ -735,37 +738,51 @@
     TB.menu({ desc: false, width: 110, y: Math.round(view.h * 0.62), items: items, noCancel: true });
   };
 
-  // Nothing is forgotten until the name has been given: the coat menu can be backed out of (to the
-  // title), and the name card has a Back button (to the coats, at the coat that was chosen).
-  function newGame(startAt) {
+  // Nothing is forgotten until the name has been given: the designer can be backed out of (to the title),
+  // and the name card has a Back button (to the designer, as it was left).
+  function begin(set, back) {
+    TB.askName(set.as ? "What is your name?" : "What is your name, little lion?", "", function (name) {
+      TB.store.reset();
+      var st = TB.state;
+      st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null;
+      st.name = name || "Pup";
+      st.started = true;
+      title.menuOpen = false;
+      TB.setScene(TB.play);
+    }, back);
+  }
+  function newGame() {
     title.menuOpen = true;
-    var coats = D.coatIds;
+    if (!TB.won()) { newTibbie(null, function () { title.menuOpen = false; }); return; }
+    // the game has been beaten: come back as anybody
+    TB.menu({
+      title: "Who are you?", width: 180, onCancel: function () { title.menuOpen = false; },
+      items: [
+        { label: "A tibbie", icon: "ui/i_paw", iconDx: 3, iconDy: 4, desc: "Design your own.", onPick: function () { newTibbie(null, newGame); } },
+        { label: "Another animal", icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "A mastiff, a collie, a cat. You have seen the valley through once, so come back as anybody.", onPick: newAnimal },
+      ],
+    });
+  }
+  function newTibbie(was, back) {
+    was = was || { coat: "cream", markings: { bib: true } };
+    TB.look.design(was, function (r) { begin(r, function () { newTibbie(r, back); }); }, back);
+  }
+  function newAnimal() {
     var m = TB.menu({
-      // twoTap: the first tap on a coat shows it in the little preview, the second takes it
-      title: "Your coat", width: 150, x: 8, desc: false, twoTap: true,
-      onCancel: function () { title.menuOpen = false; title.preview = null; title.coatMenu = null; },
-      items: coats.map(function (id, idx) {
-        return { label: D.coats[id].name, onPick: function () {
-          title.preview = null; title.coatMenu = null;
-          TB.askName("What is your name, little lion?", "", function (name) {
-            TB.store.reset();
-            var st = TB.state;
-            st.coat = id;
-            st.markings = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
-            st.name = name || "Pup";
-            st.started = true;
-            title.menuOpen = false;
-            TB.setScene(TB.play);
-          }, function () { newGame(idx); });
-        } };
+      title: "Another animal", width: 186, twoTap: true, onCancel: newGame,
+      items: TB.look.ANIMALS.slice(1).map(function (id) {
+        var f = D.friends[id];
+        return { label: f.breed, right: "like " + f.name, desc: f.cat ? "Small, quick to sit, and nobody's fool." : f.small ? "Small, and in charge." : f.mid ? "Quick on the feet. Good company." : "Very big. Very gentle.", onPick: function () { begin({ as: id }, newAnimal); } };
       }),
     });
-    m.sel = TB.clamp(startAt || 0, 0, Math.max(0, coats.length - 1));
-    title.preview = function () { return coats[m.sel] || "cream"; };
-    title.coatMenu = m;
+    title.animal = function () {
+      var slim = view.w < 270;   // (looked at every time: a phone can be turned round)
+      m.cfg.x = slim ? undefined : 6; m.cfg.y = slim ? 72 : undefined; m.cfg.maxRows = slim ? 7 : undefined;
+      return ui.top() === m ? TB.look.ANIMALS[m.sel + 1] : null;
+    };
   }
 
-  title.exit = function () { title.preview = null; title.coatMenu = null; ui.clear(); };
+  title.exit = function () { title.animal = null; ui.clear(); };
 
   title.update = function (dt) {
     title.t += dt;
@@ -814,27 +831,13 @@
     else TB.text(ctx, "a Tibetan spaniel game", cx, ly + 66, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
     if (!ui.busy() && Math.floor(t * 1.6) % 2 === 0) TB.text(ctx, input.touch ? "Tap to begin" : "Press Enter or click", cx, Math.round(h * 0.62) - 14, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
     TB.text(ctx, "for François", w - 5, h - 12, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
-    // coat preview while choosing
-    if (title.preview && title.coatMenu && ui.top() === title.coatMenu) {
-      var id = title.preview();
-      var mk = { mask: id !== "white" && id !== "cream", socks: id === "blacktan" || id === "parti" || id === "red", bib: id !== "black" && id !== "chocolate" };
-      var px = Math.min(w - 50, 8 + 150 + Math.round((w - 158) / 2)), py = Math.round(h / 2) - 30;
-      var cm = title.coatMenu && title.coatMenu.cfg;
-      if (cm) { cm.y = undefined; cm.maxRows = undefined; }
-      if (w < 250) {   // narrow phone: the menu would cover it there, so it goes above the menu
-        // the menu's height, as TB.menu will lay it out: rows are taller on touch, where it also has a line for "Tap again to choose"
-        var rh = ui.rowH(), foot = input.touch ? 14 : 0;
-        var mh = 26 + foot + rh * Math.min(D.coatIds.length, Math.max(3, Math.floor((h - 42 - foot) / rh)));
-        var room = h - 16 - (84 + mh);   // lowest the pair can start and still fit, clear of "for François" in the corner
-        px = Math.round(w / 2);
-        if (cm && room < 4) { cm.maxRows = Math.max(3, Math.floor((h - 130 - foot) / rh)); mh = 26 + foot + rh * Math.min(D.coatIds.length, cm.maxRows); room = h - 16 - (84 + mh); }   // short and narrow: the menu gives up rows
-        if (cm && room >= 4) { py = Math.min(room, Math.round(h * 0.1) + 84) + 8; cm.y = py + 76; }   // under the logo when there is room
-        else py = Math.max(12, Math.round((h - mh) / 2) - 78);
-      }
-      TB.box(ctx, "ui/panel", px - 30, py - 8, 60, 78);
-      TB.drawPortrait(ctx, id, mk, px - 16, py, "happy");
-      var fr = "tibbie/side_walk_" + (Math.floor(t * 8) % 4);
-      TB.spr(ctx, TB.has(fr) ? fr : "tibbie/side_idle", px, py + 60, { img: TB.coatImage(id, mk) });
+    // who it would be, while choosing another animal
+    var an = title.animal && title.animal();
+    if (an) {
+      var narrow = w < 270, px = narrow ? Math.round(w / 2) : Math.min(w - 44, 198 + Math.round((w - 198) / 2)), py = narrow ? 12 : Math.round(h / 2) - 44;
+      TB.box(ctx, "ui/panel", px - (narrow ? 58 : 36), py - 6, narrow ? 116 : 72, narrow ? 62 : 100);
+      TB.spr(ctx, TB.friendSpr(an, "portrait"), px - (narrow ? 50 : 16), py + (narrow ? 8 : 0), { tl: true });
+      TB.look.draw(ctx, { as: an }, "walk", "right", t, px + (narrow ? 26 : 0), py + (narrow ? 48 : 84), false);
     }
     if (!ui.busy()) ui.hot(0, 0, w, h, function () { title.openMenu(); });
   };

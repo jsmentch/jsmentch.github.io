@@ -409,6 +409,7 @@
       started: false,
       name: "Pup",
       coat: "cream",
+      as: null,          // a friend's id, when the player is not a tibbie (look.js)
       markings: { mask: true, socks: false, bib: true },
       x: 0, y: 0, dir: "down",
       biscuits: 0,

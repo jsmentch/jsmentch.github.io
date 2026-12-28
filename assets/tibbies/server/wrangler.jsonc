@@ -1,0 +1,12 @@
+{
+  // Little Lions: the shared part. Runs on Cloudflare's free plan. See tools/tibbies/PLAN-multiplayer.md
+  "name": "little-lions",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "HALL", "class_name": "Hall" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall"] }],
+  // To switch everything off by hand: add a variable OPEN with the value 0 in the dashboard.
+  // (keep_vars: the next deploy then leaves it alone)
+  "keep_vars": true
+}

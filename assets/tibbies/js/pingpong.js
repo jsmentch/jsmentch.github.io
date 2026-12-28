@@ -617,7 +617,8 @@
     } else key = "tibbie/up_idle";
     if (P.hop > 0) z = Math.sin((P.hop / 0.35) * Math.PI) * 4;
     drawShadow(ctx, x, y);
-    TB.spr(ctx, key, x, y + 2 - Math.round(z), { img: img });
+    if (st.as) TB.look.draw(ctx, { as: st.as }, over ? (won ? "happy" : "sit") : Math.abs(P.v) > 0.3 ? "walk" : "idle", over ? "down" : "up", G.clock, x, y - Math.round(z), P.v < 0, { shadow: false });
+    else TB.spr(ctx, key, x, y + 2 - Math.round(z), { img: img });
     paddlePos(P, x, y - 11 - Math.round(z), Math.round(L.top + L.lineP * L.th), pad);
     drawPaddle(ctx, pad.x, pad.y, pad.x >= x);
     if (G.phase === "serve" && G.server === "p") drawRestingBall(ctx, L, pad.x + (pad.x >= x ? 1 : -1), pad.y - 7);

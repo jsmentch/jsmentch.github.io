@@ -5,6 +5,7 @@
   D.roster = [
  {
   "id": "yak",
+  "face": "chibi",
   "name": "Yak",
   "coat": "chocolate",
   "markings": {
@@ -58,6 +59,7 @@
  },
  {
   "id": "norbu",
+  "face": "grand",
   "name": "Norbu",
   "coat": "sable",
   "markings": {
@@ -111,6 +113,7 @@
  },
  {
   "id": "gary",
+  "face": "sunny",
   "name": "Gary",
   "coat": "blacktan",
   "markings": {
@@ -166,6 +169,7 @@
  },
  {
   "id": "tashi",
+  "face": "ruff",
   "name": "Tashi",
   "coat": "red",
   "markings": {
@@ -221,6 +225,7 @@
  },
  {
   "id": "waffles",
+  "face": "fluffy",
   "name": "Waffles",
   "coat": "parti",
   "markings": {
@@ -274,6 +279,7 @@
  },
  {
   "id": "tsampa",
+  "face": "sunny",
   "name": "Tsampa",
   "coat": "cream",
   "markings": {
@@ -329,6 +335,7 @@
  },
  {
   "id": "metok",
+  "face": "ruff",
   "name": "Metok",
   "coat": "parti",
   "markings": {
@@ -385,6 +392,7 @@
  },
  {
   "id": "kevin",
+  "face": "fluffy",
   "name": "Kevin",
   "coat": "red",
   "markings": {
@@ -440,6 +448,7 @@
  },
  {
   "id": "senge",
+  "face": "ruff",
   "name": "Sengé",
   "coat": "gold",
   "markings": {
@@ -495,6 +504,7 @@
  },
  {
   "id": "jampa",
+  "face": "silky",
   "name": "Jampa",
   "coat": "black",
   "markings": {
@@ -548,6 +558,7 @@
  },
  {
   "id": "pickle",
+  "face": "fluffy",
   "name": "Pickle",
   "coat": "blacktan",
   "markings": {
@@ -603,6 +614,7 @@
  },
  {
   "id": "noodle",
+  "face": "chibi",
   "name": "Noodle",
   "coat": "black",
   "markings": {
@@ -658,6 +670,7 @@
  },
  {
   "id": "dawa",
+  "face": "grand",
   "name": "Dawa",
   "coat": "silver",
   "markings": {
@@ -711,6 +724,7 @@
  },
  {
   "id": "nyima",
+  "face": "fluffy",
   "name": "Nyima",
   "coat": "gold",
   "markings": {
@@ -766,6 +780,7 @@
  },
  {
   "id": "pema",
+  "face": "silky",
   "name": "Pema",
   "coat": "white",
   "markings": {
@@ -821,6 +836,7 @@
  },
  {
   "id": "dolma",
+  "face": "silky",
   "name": "Dolma",
   "coat": "chocolate",
   "markings": {
@@ -874,6 +890,7 @@
  },
  {
   "id": "pekka",
+  "face": "ruff",
   "name": "Pekka",
   "coat": "silver",
   "markings": {
@@ -929,6 +946,7 @@
  },
  {
   "id": "lhamo",
+  "face": "grand",
   "name": "Lhamo",
   "coat": "sable",
   "markings": {
@@ -984,6 +1002,7 @@
  },
  {
   "id": "brenda",
+  "face": "sunny",
   "name": "Brenda",
   "coat": "white",
   "markings": {
@@ -1039,6 +1058,7 @@
  },
  {
   "id": "tsering",
+  "face": "sunny",
   "name": "Tsering",
   "coat": "cream",
   "markings": {

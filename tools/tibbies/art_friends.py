@@ -312,10 +312,11 @@ def gonpo_head(p, cx, cy, turn=0, mouth=False, asleep=False):
 
 def gonpo_mane(p, cx, cy, rx, ry):
     c = GP
-    p.ell(cx, cy, rx, ry, c["M"])
-    for dx, dy, r in [(-rx + 1, 4, 3.4), (rx - 1, 4, 3.4), (-rx + 3, 8, 3.2), (rx - 3, 8, 3.2), (-rx + 2, -2, 3), (rx - 2, -2, 3),
-                      (-6, -ry + 1, 3), (6, -ry + 1, 3), (0, -ry, 3)]:
-        p.ell(cx + dx, cy + dy, r, r, c["M"])
+    # one smooth round mass, a little fuller than an ellipse and with no tufts on its edge: the head is a ball
+    for y in range(int(cy - ry - 2), int(cy + ry + 3)):
+        for x in range(int(cx - rx - 2), int(cx + rx + 3)):
+            if abs((x - cx) / (rx + 0.6)) ** 2.3 + abs((y - cy) / (ry + (1.6 if y < cy else 0.6))) ** 2.3 <= 1.0:   # a pixel taller on top
+                p.px(x, y, c["M"])
     p.ell(cx, cy + ry * 0.55, rx * 0.95, ry * 0.5, c["K"], clip=True, only=[c["M"]])
     p.ell(cx - 3, cy - ry * 0.6, rx * 0.6, ry * 0.3, c["L"], clip=True, only=[c["M"]])
     # strands
@@ -557,11 +558,13 @@ def gonpo_side(f=0):
     # the mane, the collar round the neck, then the head out in front of it
     cx, cy = 33, 19 + by
     gonpo_mane(p, cx, cy, 9, 11.5)
-    for y in range(int(cy - 12), int(cy + 9)):                  # the kekhor, seen edge on: a red crescent
+    p.ell(37.5, 12.5 + by, 5.5, 6, c["M"])                      # the crest of the neck runs into the skull: one line, no notch
+    p.ell(36, 8.5 + by, 3, 1.4, c["L"], clip=True, only=[c["M"]])
+    for y in range(int(cy - 7), int(cy + 9)):                  # the kekhor, seen edge on: a red crescent, inside the coat
         t = (y - (cy - 2)) / 10.0
         x0 = int(round(cx + 5.5 - 3.5 * t * t))
         for x in range(x0, x0 + 3):
-            p.px(x, y, c["Q"] if (x * 2 + y) % 4 == 0 else (c["r"] if x == x0 else c["R"]))
+            p.px(x, y, c["Q"] if (x * 2 + y) % 4 == 0 else (c["r"] if x == x0 else c["R"]), clip=True)
     hx, hy = 42, 12 + by
     p.ell(hx - 4.5, hy + 0.5, 2.4, 4, c["K"])                        # ear
     p.ell(hx, hy, 6.2, 5.8, c["M"])
@@ -646,15 +649,15 @@ FLUFF_HEAD_LOOK = G("""
     ..GEoCWWtTWWWWCCoEFGG...
     ...ooCCooooCCCCCooGG....
 """, FLUFF, 24)
-# sitting: a narrow ruff under the chin, widening to the haunches, the two front paws together
+# sitting: a narrow ruff under the chin, widening to the haunches (18 wide: he is fluffy, not wide), the two front paws together
 FLUFF_BODY = G(half("""
-    .....cCWWWWW
-    ....cCCWWWWW
-    ...ccCCCWWWW
-    ...cCCCCWWWW
-    ..scCCCcCWWW
-    ..scCCccWWWW
-    ..sscccsWWW.
+    ......cCWWWW
+    .....cCCWWWW
+    ....ccCCCWWW
+    ....cCCCCWWW
+    ...scCCCcCWW
+    ...scCCccWWW
+    ...ssccsWWW.
 """), FLUFF, 24)
 # the plume, behind and to one side when sitting: two leans of it, for the wag
 FLUFF_TAIL = (G("""
@@ -680,13 +683,13 @@ FLUFF_TAIL = (G("""
 """, FLUFF, 9))
 # on four feet, coming towards you: the skirt of the coat, one paw planted and one lifted
 FLUFF_STAND = G("""
-    ....cCWWWWWWWWWWWWCc....
-    ...cCCWWWWWWWWWWWWCCc...
-    ...cCWWWWCWWWWCWWWWCc...
-    ...scCWWWWWWWWWWWWCcs...
-    ....scWWWWWccCWWWCcs....
-    .....oWWWWWo.oCWWCo.....
-    .....WWWWWW.....ss......
+    .....cCWWWWWWWWWWCc.....
+    ....cCCWWWWWWWWWWCCc....
+    ....cCWWWCWWWWCWWWCc....
+    ....scCWWWWWWWWWWCcs....
+    .....scWWWWccCWWCcs.....
+    ......oWWWWo.oCWCo......
+    ......WWWWW....ss.......
 """, FLUFF, 24)
 # the plume seen from the front, standing up behind one shoulder
 FLUFF_CREST = G("""

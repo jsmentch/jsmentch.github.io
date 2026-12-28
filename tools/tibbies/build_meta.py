@@ -69,7 +69,9 @@ def francois(name):
 
 # favicon: the portrait on a warm tile
 fav = blank(32, 32, "#f2c040")
-fav.alpha_composite(francois("portrait_neutral"), (0, 0))
+import facekit  # the close-up faces have a sheet of their own now
+_g = facekit.load("francois")["neutral"]
+fav.alpha_composite(facekit.collar(facekit.render(_g, facekit.face_mapping(facekit.coats()["fox"], {"mask": 1, "bib": 1})), _g, "francois"), (0, 0))
 fav.resize((64, 64), Image.NEAREST).save(os.path.join(OUT, "favicon.png"))
 
 # easter-egg strip: sit, then four trot frames (24x24 each)

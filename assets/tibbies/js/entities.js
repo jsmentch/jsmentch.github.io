@@ -120,6 +120,8 @@
     }
   }
 
+  TB.drawPhones = function (ctx, state, sx, sy) { drawAccessory(ctx, { dir: "down", accessory: "headphones", state: state }, sx, sy); };
+
   // feet box against the world
   Dog.prototype.blockedAt = function (x, y) {
     return TB.world.boxBlocked(x, y - 3, 4, 3, this.ignoreLock);
@@ -742,17 +744,18 @@
 
   // draw a dog's portrait (32x32) at x,y top-left. mood: neutral, happy, blep, tilt, sleepy, worried
   // mood: neutral, happy, blep, tilt, sleepy, worried, proud, bark; age "pup" or "elder" swaps in that face when calm
-  TB.drawPortrait = function (ctx, coat, markings, x, y, mood, age) {
-    var key = "tibbie/portrait_" + (mood || "neutral");
-    if (age === "pup" && TB.has("tibbie/portrait_pup")) key = "tibbie/portrait_pup";
-    else if (age === "elder" && (!mood || mood === "neutral") && TB.has("tibbie/portrait_elder")) key = "tibbie/portrait_elder";
-    if (!TB.has(key)) key = "tibbie/portrait_neutral";
+  // face: which kind of face (TB.faceStyle(dog)); a pup has the round one whatever is asked
+  TB.drawPortrait = function (ctx, coat, markings, x, y, mood, age, face) {
+    var style = age === "pup" ? "chibi" : face || (markings && markings.face) || "silky", key = "faces/" + style + "_" + (mood || "neutral");
+    if (age === "elder" && (!mood || mood === "neutral") && TB.has("faces/" + style + "_elder")) key = "faces/" + style + "_elder";
+    if (!TB.has(key)) key = "faces/" + style + "_neutral";
+    if (!TB.has(key)) key = "faces/silky_neutral";
     if (!TB.has(key)) {
       // fall back to the sitting sprite
       TB.spr(ctx, "tibbie/sit_down", x + 16, y + 28, { img: TB.coatImage(coat, markings) });
       return;
     }
-    TB.spr(ctx, key, x, y, { tl: true, img: TB.coatImage(coat, markings) });
+    TB.spr(ctx, key, x, y, { tl: true, img: TB.faceImage(coat, markings) });
   };
 
   // A small face (16 by 16, top-left at x,y) for a list: the 32 by 32 portrait at half size, each pixel the
@@ -764,11 +767,11 @@
     if (c === undefined) {
       c = null;
       var def = TB.game && TB.game.dogDef ? TB.game.dogDef(id) : null, key = def && def.friend ? TB.friendSpr(id, "portrait") : null;
-      if (def && (key ? TB.has(key) : !def.friend && TB.has("tibbie/portrait_neutral"))) {
+      if (def && (key ? TB.has(key) : !def.friend && TB.has("faces/silky_neutral"))) {
         var big = document.createElement("canvas"), bc;
         big.width = big.height = 32; bc = big.getContext("2d");
         if (key) TB.spr(bc, key, 0, 0, { tl: true });
-        else TB.drawPortrait(bc, def.coat, def.markings, 0, 0, "neutral", id === "francois" ? null : def.age);
+        else TB.drawPortrait(bc, def.coat, def.markings, 0, 0, "neutral", id === "francois" ? null : def.age, TB.faceStyle(def));
         c = document.createElement("canvas"); c.width = c.height = 16;
         var cc = c.getContext("2d");
         cc.imageSmoothingEnabled = true; cc.imageSmoothingQuality = "high";
@@ -784,7 +787,7 @@
   TB.whoDog = function (dog, mood) {
     return {
       name: dog.name, voice: dog.voice,
-      portrait: function (ctx, x, y) { TB.drawPortrait(ctx, dog.coat, dog.markings, x, y, mood, dog.id === "francois" ? null : dog.age); },
+      portrait: function (ctx, x, y) { TB.drawPortrait(ctx, dog.coat, dog.markings, x, y, mood, dog.id === "francois" ? null : dog.age, TB.faceStyle(dog)); },
     };
   };
   TB.whoCat = function (c) {

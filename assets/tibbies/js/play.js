@@ -85,6 +85,7 @@
     pl.ignoreLock = false;
     if ((st.flags.wearing === "crown" && !TB.inv.count("flower_crown")) || (st.flags.wearing === "headphones" && !TB.inv.count("headphones"))) st.flags.wearing = null;
     pl.accessory = st.flags.wearing || null;
+    if (st.as) TB.look.dress(pl, st.as);   // a new game as somebody who is not a tibbie
     if (pl.blockedAt(pl.x, pl.y)) { var f = world.nearestFree(Math.floor(pl.x / T), Math.floor(pl.y / T), 12); pl.x = f.tx * T + 8; pl.y = f.ty * T + 11; }
     TB.player = pl;
     TB.actors.push(pl);
@@ -1056,7 +1057,7 @@
             onDone: function (won) {
               TB.state.lastSeen = Date.now(); // a long match is not time away from the valley
               TB.setScene(play);
-              if (won) { st.stats.pingpongWins++; game.earn(15, false, TB.player.x, TB.player.y - 20); }
+              if (won) { st.stats.pingpongWins++; if (TB.net) TB.net.score(); game.earn(15, false, TB.player.x, TB.player.y - 20); }
               TB.say([one(S(won ? "francois.pingpong_lose" : "francois.pingpong_win", [won ? "Well played. I let you have that one." : "Experience. It counts for something."]))], { who: TB.whoDog(play.francois, won ? "neutral" : "happy") });
             },
           });
@@ -1724,7 +1725,7 @@
         else TB.say(["A ping-pong table. It needs a second player. François comes by in the afternoon."]);
         break;
       case "radio":
-        TB.say([one(S("francois.music", ["More low end. Less everything else."]))], { who: { name: "François, Executive Producer", voice: 0.62, portrait: function (c, x, y) { TB.drawPortrait(c, TB.FRANCOIS.coat, TB.FRANCOIS.markings, x, y, "neutral"); } } });
+        TB.say([one(S("francois.music", ["More low end. Less everything else."]))], { who: { name: "François, Executive Producer", voice: 0.62, portrait: function (c, x, y) { TB.drawPortrait(c, TB.FRANCOIS.coat, TB.FRANCOIS.markings, x, y, "neutral", null, "francois"); } } });
         break;
       case "bed":
         TB.menu({ title: "The good bed", desc: false, width: 150, items: [
@@ -1780,7 +1781,25 @@
   // Who comes down: up to three, each bringing a move. The choice is remembered for next time.
   function chooseTeam(done) {
     var st = TB.state, MAX = 3, all = game.cavers(), P = (TB.delve && TB.delve.powers) || {};
-    function ok(id) { return all.indexOf(id) >= 0; }
+    var won = TB.won();
+    function being() { return won && st.delve.as && game.dogDef(st.delve.as) ? st.delve.as : ""; }
+    // nobody goes down twice over: whoever you are being cannot also come along (nor can the brother of one)
+    function isYou(id) { var b = being(), d = b && game.dogDef(b); return !!b && (id === b || id === d.twinOf); }
+    function ok(id) { return all.indexOf(id) >= 0 && !isYou(id); }
+    // once the game has been beaten you may go down as anybody at all, and bring their move
+    function whoMenu() {
+      var ids = TB.look.everybody();
+      var wm = TB.menu({
+        title: "Go down as", width: 220, side: 390,
+        items: ids.map(function (id) {
+          var d = id && game.dogDef(id), lead = d && d.twinOf ? game.dogDef(d.twinOf) : d, mv = d && moveOf(lead), pw = mv ? P[mv.id] || {} : {};
+          return { label: d ? d.name : st.name + " (you)", right: mv ? mv.name : "", icon: being() === id ? "ui/i_check" : "ui/i_paw", iconDx: 3, iconDy: 4,
+            desc: d ? (d.breed ? d.breed + ". " : "") + "Your own bark, and " + mv.name + ": " + (pw.desc || "A bark.") : "Yourself, and your own bark.",
+            onPick: function () { st.delve.as = id || null; team = team.filter(ok); TB.sfx("heart"); } };
+        }),
+      });
+      wm.sel = Math.max(0, ids.indexOf(being()));
+    }
     var team = (st.delve && st.delve.team ? st.delve.team : st.followers).filter(ok).slice(0, MAX);
     function moveOf(def) {
       if (def.id === "francois") return { id: "f_dance", name: "The Tibbie Dance", more: "" };
@@ -1806,9 +1825,11 @@
       },
       items: function () {
         var rows = [];
+        if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You have seen this through once. Go down as anybody you like.", onPick: whoMenu });
         // a brave sticker marks whoever was at the bottom of the caves when The Cone was shooed
         var brave = (st.delve && st.delve.brave) || {}, stickArt = TB.has("delve2/sticker");
         all.forEach(function (id) {
+          if (isYou(id)) return;
           var def = game.dogDef(id), mv = moveOf(def), pw = P[mv.id] || {}, on = team.indexOf(id) >= 0, bro = broOf(def);
           var mark = !on && brave[id] ? (stickArt ? "delve2/sticker" : "ui/i_star") : null, wide = mark && stickArt; // the sticker is 16 by 16, the other marks 8 by 8
           rows.push({

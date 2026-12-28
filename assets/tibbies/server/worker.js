@@ -1,0 +1,346 @@
+/* Little Lions: the shared part. Score board, guest book and the Far Meadow.
+ *
+ * Nobody can send words. Every message is a few whole numbers that point into lists the game already has
+ * (names, phrases, looks), so there is nothing to approve or to filter. No accounts are kept: a player is known
+ * by the SHA-256 of a random key made in their own browser. An address is only ever kept as a hash with a salt
+ * that is thrown away every day, to stop one place from using up everybody's share.
+ *
+ * It closes itself for the rest of the day (UTC) when it has done a day's work (BUDGET, well inside Cloudflare's
+ * free limits). Everything is in one Durable Object, the Hall, which sleeps when nobody is about and forgets
+ * whatever is not in storage: so its storage is four values (day, scores, book, visits), four rows to wake up. */
+
+// How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
+const LIMITS = { animals: 11, coats: 11, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, floor: 120, pong: 2000 };
+// a day's work for all; and for one address: calls, meadow messages, and people never seen before
+const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
+const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
+const KEEP = { scores: 1500, book: 1000, visits: 60, addresses: 3000 };
+const ROOM = { people: 24, perAddress: 4, w: 480, h: 320, tick: 200, hello: 10000, idle: 330000, longest: 6 * 3600000, perSecond: 12 };
+const ORIGINS = ["https://jeffmentch.com", "https://www.jeffmentch.com", "http://localhost:4000", "http://127.0.0.1:4000"];
+const DAY = 86400000, BODY = 1024, SAVE = 10000;
+
+const whole = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < max;
+const okName = (n) => Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
+const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
+const okKey = (k) => typeof k === "string" && /^[0-9a-f]{32}$/.test(k);
+
+async function hash(text, bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  let s = "";
+  for (let i = 0; i < bytes; i++) s += d[i].toString(16).padStart(2, "0");
+  return s;
+}
+const idOf = (key) => hash("little-lions:" + key, 12);
+
+// one household: an IPv4 address, or the first half of an IPv6 one (the rest is theirs to change at will)
+function household(ip) {
+  if (!ip || !ip.includes(":")) return ip || "?";
+  const [a, b] = ip.toLowerCase().split("::"), head = a ? a.split(":") : [], tail = b ? b.split(":") : [];
+  while (ip.includes("::") && head.length + tail.length < 8) head.push("0");
+  return head.concat(tail).slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+
+function answer(body, status, origin) {
+  const h = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin" };
+  if (origin) h["Access-Control-Allow-Origin"] = origin;
+  return new Response(JSON.stringify(body), { status: status || 200, headers: h });
+}
+// a browser cannot read why a socket was refused: so it is let in, told, and shown out
+function tell(msg) {
+  const pair = new WebSocketPair();
+  pair[1].accept(); pair[1].send(JSON.stringify(msg)); pair[1].close(4003, "no");
+  return new Response(null, { status: 101, webSocket: pair[0] });
+}
+// no more than BODY bytes, whatever the length is said to be. null: too long
+async function shortText(request) {
+  if (+(request.headers.get("Content-Length") || 0) > BODY) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader(), dec = new TextDecoder();
+  let n = 0, s = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return s + dec.decode();
+    n += value.byteLength;
+    if (n > BODY) { reader.cancel().catch(() => {}); return null; }
+    s += dec.decode(value, { stream: true });
+  }
+}
+
+// remembered between calls, for as long as Cloudflare keeps this copy: when a closed Hall opens, and the board
+let restUntil = 0, shown = null, shownAt = 0;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url), from = request.headers.get("Origin"), origin = ORIGINS.includes(from) ? from : null;
+    if (from && !origin) return answer({ ok: false }, 403);
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin || ORIGINS[0], "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" } });
+    }
+    const want = request.method + " " + url.pathname, socket = want === "GET /meadow";
+    if (!["GET /board", "POST /score", "POST /book", "POST /forget", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
+    // a browser always says where it comes from when it opens a socket or posts
+    if (want !== "GET /board" && !origin) return answer({ ok: false }, 403);
+    if (socket && (request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return answer({ ok: false }, 426, origin);
+    const now = Date.now(), until = env.OPEN === "0" ? now + 3600000 : restUntil;
+    if (until > now) return socket ? tell(["resting", until]) : answer({ ok: false, resting: true, until: until }, 200, origin);
+    if (want === "GET /board" && shown && now - shownAt < 30000) return answer(shown, 200, origin);
+    try {
+      const headers = { "X-From": household(request.headers.get("CF-Connecting-IP")) };
+      let ask;
+      if (socket) { ask = new Request(request); ask.headers.set("X-From", headers["X-From"]); }
+      else if (request.method === "POST") {
+        const body = await shortText(request);
+        if (body === null) return answer({ ok: false }, 400, origin);
+        ask = new Request(request.url, { method: "POST", headers, body });
+      } else ask = new Request(request.url, { headers });
+      const res = await env.HALL.get(env.HALL.idFromName("main")).fetch(ask);
+      if (res.status === 101) return res;
+      const r = await res.json();
+      if (r.resting) restUntil = r.until;
+      if (socket) return tell(r.resting ? ["resting", r.until] : [r.full ? "full" : "slow"]);
+      if (r.ok && want === "GET /board") { shown = r; shownAt = now; }
+      if (r.ok && r.board) { shown = r.board; shownAt = now; }
+      if (r.ok && want === "POST /forget") shown = null;
+      return answer(r, res.status, origin);
+    } catch (e) {
+      return socket ? tell(["away"]) : answer({ ok: false }, 503, origin);
+    }
+  },
+};
+
+export class Hall {
+  // (here and not exported: Cloudflare takes every export of this file for something it should run)
+  static LIMITS = LIMITS;
+  static BUDGET = BUDGET;
+  static EACH = EACH;
+  static household = household;
+  static shortText = shortText;
+
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env;
+    this.now = () => Date.now();
+    this.scores = new Map(); this.book = new Map(); this.visits = new Map();
+    this.day = null;              // today: { day, salt, calls, talk, rows, fresh, who: { hashed address: [calls, talk, fresh, shown out] } }
+    this.saving = null; this.moved = new Map(); this.timer = null;
+    this.rate = new Map();        // hashed address -> [minute, calls]
+    this.pace = new Map();        // connection -> [second, messages, strikes]
+    if (ctx.setWebSocketAutoResponse && typeof WebSocketRequestResponsePair !== "undefined") {
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    }
+    ctx.blockConcurrencyWhile(async () => {
+      for (const k of ["scores", "book", "visits"]) this[k] = new Map((await ctx.storage.get(k)) || []);
+      this.day = (await ctx.storage.get("day")) || null;
+    });
+  }
+
+  // ---- a day's work
+  today() {
+    const day = Math.floor(this.now() / DAY);
+    if (!this.day || this.day.day !== day) this.day = { day: day, salt: crypto.randomUUID(), calls: 0, talk: 0, rows: 0, fresh: 0, noise: 0, who: {} };
+    return this.day;
+  }
+  spent() { const d = this.today(); return d.calls >= BUDGET.calls || d.talk >= BUDGET.talk || d.noise >= BUDGET.noise || d.rows >= BUDGET.rows; }
+  until() { return (this.today().day + 1) * DAY; }
+  // what one address has done today. (More addresses than we care to count: the rest share one)
+  who(a) {
+    const w = this.today().who;
+    if (!w[a] && Object.keys(w).length >= KEEP.addresses) a = "others";
+    return w[a] || (w[a] = [0, 0, 0, 0]);
+  }
+  // counted: false when it is one too many. A refusal is not charged to everybody
+  spend(what, a) {
+    const mine = this.who(a), i = what === "calls" ? 0 : 1;
+    if (mine[i] >= EACH[what] && a !== "?") return false;
+    mine[i]++; this.today()[what]++;
+    this.later();
+    return true;
+  }
+  // The count is stored a moment later (and a waiting timer keeps the Hall from dozing off before it is)
+  later() { if (!this.saving) this.saving = setTimeout(() => this.save(), SAVE); }
+  save() { clearTimeout(this.saving); this.saving = null; this.today().rows++; return this.ctx.storage.put("day", this.day); }
+  keep(name) { this.today().rows++; this.later(); return this.ctx.storage.put(name, [...this[name]]); }
+  // Somebody never seen before: so many a day, or a script with a new key each time would push everybody out
+  admit(id, a) {
+    if (this.scores.has(id) || this.book.has(id) || this.visits.has(id)) return true;
+    const d = this.today(), mine = this.who(a);
+    if (d.fresh >= BUDGET.fresh || mine[2] >= EACH.fresh) return false;
+    d.fresh++; mine[2]++; this.later();
+    return true;
+  }
+  async rest() {
+    if (this.closed !== this.day.day) { this.closed = this.day.day; await this.save(); }
+    for (const [ws, p] of this.open()) this.shut(ws, p, 4001, ["resting", this.until()]);
+  }
+
+  // ---- calls
+  async fetch(request) {
+    if (this.spent()) { await this.rest(); return answer({ ok: false, resting: true, until: this.until() }); }
+    const now = this.now(), a = await hash(this.today().salt + (request.headers.get("X-From") || "?"), 8);
+    const minute = Math.floor(now / 60000), r = this.rate.get(a);
+    if (this.rate.size > 2000) this.rate.clear();
+    if (!r || r[0] !== minute) this.rate.set(a, [minute, 1]);
+    else if (++r[1] > EACH.minute) return answer({ ok: false, slow: true }, 429);
+    if (!this.spend("calls", a)) return answer({ ok: false, slow: true }, 429);
+    const path = new URL(request.url).pathname;
+    if (path === "/board") return answer(this.board());
+    if (path === "/meadow") return this.join(a);
+    let b = null;
+    try { b = JSON.parse(await request.text()); } catch (e) {}
+    if (!b || typeof b !== "object" || !okKey(b.key)) return answer({ ok: false }, 400);
+    const id = await idOf(b.key);
+    if (path === "/forget") { await this.forget(id); return answer({ ok: true }); }
+    if (!okName(b.name) || !okLook(b.look)) return answer({ ok: false }, 400);
+    if (path === "/score") {
+      if (!whole(b.floor, LIMITS.floor + 1) || !whole(b.pong, LIMITS.pong + 1)) return answer({ ok: false }, 400);
+      if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
+      const had = this.scores.get(id), was = had || { f: 0, p: 0, ft: now, pt: now };
+      const v = { n: b.name, l: b.look, f: Math.max(was.f, b.floor), p: Math.max(was.p, b.pong), ft: b.floor > was.f ? now : was.ft, pt: b.pong > was.p ? now : was.pt };
+      if (JSON.stringify(v) !== JSON.stringify(had)) { this.scores.set(id, v); this.trimScores(); await this.keep("scores"); }
+      return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id) }, board: this.board() });
+    }
+    if (!whole(b.note, LIMITS.notes)) return answer({ ok: false }, 400);
+    if (!this.admit(id, a)) return answer({ ok: false, tomorrow: true });
+    const v = { n: b.name, l: b.look, w: b.note, t: now }, had = this.book.get(id);
+    if (!had || JSON.stringify([had.n, had.l, had.w]) !== JSON.stringify([v.n, v.l, v.w])) {
+      this.book.set(id, v); this.trim(this.book, KEEP.book); await this.keep("book");
+    }
+    return answer({ ok: true, board: this.board() });
+  }
+
+  best(k) { return [...this.scores].filter((e) => e[1][k] > 0).sort((a, b) => b[1][k] - a[1][k] || a[1][k + "t"] - b[1][k + "t"]); }
+  rank(k, id) { return this.best(k).findIndex((e) => e[0] === id) + 1; }
+  // nobody's id goes out whole: the first eight letters are enough for the game to mark your own row
+  board() {
+    const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: e[1][k] }));
+    const book = [...this.book].sort((a, b) => b[1].t - a[1].t).slice(0, 60).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, w: e[1].w }));
+    return { ok: true, floors: top("f"), pong: top("p"), book: book, here: this.people().length };
+  }
+  trimScores() {
+    if (this.scores.size <= KEEP.scores) return;
+    // whoever is furthest from the top of both lists goes
+    const place = new Map([...this.scores.keys()].map((id) => [id, 1e9]));
+    for (const k of ["f", "p"]) this.best(k).forEach((e, i) => place.set(e[0], Math.min(place.get(e[0]), i)));
+    let last = null;
+    for (const e of place) if (!last || e[1] > last[1]) last = e;
+    this.scores.delete(last[0]);
+  }
+  trim(map, keep) {
+    while (map.size > keep) {
+      let old = null;
+      for (const e of map) if (!old || e[1].t < old[1].t) old = e;
+      map.delete(old[0]);
+    }
+  }
+  async forget(id) {
+    for (const [ws, p] of this.people()) if (p.id === id) this.shut(ws, p, 4000, null, true);
+    for (const k of ["scores", "book", "visits"]) if (this[k].delete(id)) await this.keep(k);
+  }
+
+  // ---- the Far Meadow. What is known of a connection is in its attachment, which outlives the Hall's sleep:
+  // { c: connection, a: hashed address, t: last heard, b: since, no, id, n, l, x, y, d, s, out: gone (though it may linger) }
+  open() {
+    const out = [];
+    for (const ws of this.ctx.getWebSockets()) { const p = ws.deserializeAttachment(); if (p && !p.out) out.push([ws, p]); }
+    return out;
+  }
+  people(but) { return this.open().filter((e) => e[1].no && e[1].no !== but); }
+  // Those who never said hello, and those who have done nothing for longer than the game itself allows.
+  // (A ping is no sign of life: a script can send those for ever)
+  sweep() {
+    const now = this.now();
+    for (const [ws, p] of this.open()) if (now - p.t > (p.no ? ROOM.idle : ROOM.hello) || now - p.b > ROOM.longest) this.shut(ws, p, 4002);
+  }
+  // room for one more? (apart from join, so that the practice server can use it)
+  seat(ws, a) {
+    this.sweep();
+    if (this.who(a)[3] && a !== "?") return false;   // shown out for shouting: not again today
+    const all = this.open();
+    if (all.length >= ROOM.people || all.filter((e) => e[1].a === a).length >= ROOM.perAddress) return false;
+    this.ctx.acceptWebSocket(ws);
+    ws.serializeAttachment({ c: crypto.randomUUID(), a: a, t: this.now(), b: this.now() });
+    return true;
+  }
+  join(a) {
+    const pair = new WebSocketPair();
+    if (!this.seat(pair[1], a)) return answer({ ok: false, full: true });
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  shout(msg, but) {
+    const s = JSON.stringify(msg);
+    for (const [ws] of this.people(but)) { try { ws.send(s); } catch (e) {} }
+  }
+  static card(p) { return { id: p.no, n: p.n, l: p.l, x: p.x, y: p.y, d: p.d, s: p.s }; }
+
+  async webSocketMessage(ws, data) {
+    const p = ws.deserializeAttachment(), now = this.now();
+    // Cloudflare counts whatever arrives, and nothing makes a rude client hang up when it is shown out: so all of
+    // it is counted here too, and whoever was shown out gets no new connection today
+    this.today().noise++; this.later();
+    if (!p || p.out) return;
+    if (typeof data !== "string" || data.length > 256) return this.showOut(ws, p);
+    // too many a second: not listened to, and after a while let go
+    const sec = Math.floor(now / 1000);
+    let r = this.pace.get(p.c);
+    if (!r) this.pace.set(p.c, (r = [sec, 0, 0]));
+    if (r[0] !== sec) { r[0] = sec; r[1] = 0; }
+    if (++r[1] > ROOM.perSecond) { if (++r[2] > 60) this.showOut(ws, p); return; }
+    if (this.spent()) return this.rest();
+    if (!this.spend("talk", p.a)) return this.showOut(ws, p);
+    let m = null;
+    try { m = JSON.parse(data); } catch (e) {}
+    if (!Array.isArray(m)) return;
+    if (m[0] === "hi") {
+      if (p.no || p.joining || !okKey(m[1]) || !okName(m[2]) || !okLook(m[3])) return;
+      p.joining = 1; ws.serializeAttachment(p);
+      const id = await idOf(m[1]), still = ws.deserializeAttachment();
+      if (!still || still.out) return;
+      // the same player in another tab: that one steps out
+      for (const [w2, q] of this.people()) if (q.id === id) this.shut(w2, q, 4005, null, true);
+      let no = this.lastNo || 0;
+      for (const [, q] of this.people()) no = Math.max(no, q.no);
+      const me = { c: p.c, a: p.a, no: no + 1, b: p.b, id: id, n: m[2], l: m[3], x: 200 + Math.floor(Math.random() * 80), y: 236 + Math.floor(Math.random() * 30), d: 0, s: 0, t: now };
+      this.lastNo = me.no;
+      ws.serializeAttachment(me);
+      const here = new Set(this.people().map((q) => q[1].id));
+      const nap = [...this.visits].filter((e) => !here.has(e[0])).sort((x, y) => y[1].t - x[1].t).slice(0, 12).map((e) => ({ n: e[1].n, l: e[1].l, x: e[1].x, y: e[1].y }));
+      ws.send(JSON.stringify(["welcome", me.no, this.people(me.no).map((q) => Hall.card(q[1])), nap, me.x, me.y]));
+      this.shout(["in", Hall.card(me)], me.no);
+      return;
+    }
+    if (!p.no) return;
+    if (m[0] === "m") {
+      if (!whole(m[1], ROOM.w) || !whole(m[2], ROOM.h) || !whole(m[3], 4) || !whole(m[4], 7)) return;
+      p.x = m[1]; p.y = m[2]; p.d = m[3]; p.s = m[4];
+      this.moved.set(p.no, [p.no, p.x, p.y, p.d, p.s]);
+      if (!this.timer) this.timer = setTimeout(() => { this.timer = null; const at = [...this.moved.values()]; this.moved.clear(); if (at.length) this.shout(["at", at]); }, ROOM.tick);
+    } else if (m[0] === "say" && whole(m[1], LIMITS.says)) this.shout(["say", p.no, m[1]], p.no);
+    else if (m[0] === "bark") this.shout(["bark", p.no], p.no);
+    else if (m[0] === "pet" && whole(m[1], 1e9)) this.shout(["pet", p.no, m[1]], p.no);
+    else return;
+    p.t = now; ws.serializeAttachment(p);
+  }
+
+  // Out: told why if there is something to tell, and a nap is left where they last stood
+  shut(ws, p, code, msg, quiet) {
+    const saved = this.gone(ws, p, quiet);
+    try { if (msg) ws.send(JSON.stringify(msg)); } catch (e) {}
+    try { ws.close(code, "bye"); } catch (e) {}
+    return saved;
+  }
+  showOut(ws, p) { this.who(p.a)[3]++; return this.shut(ws, p, 4004); }
+  gone(ws, p, quiet) {
+    if (p.out) return;
+    p.out = 1;
+    try { ws.serializeAttachment(p); } catch (e) {}
+    this.pace.delete(p.c);
+    if (!p.no) return;
+    this.moved.delete(p.no);
+    this.shout(["out", p.no]);
+    if (quiet || this.spent() || !this.admit(p.id, p.a)) return;
+    this.visits.set(p.id, { n: p.n, l: p.l, x: p.x, y: p.y, t: this.now() });
+    this.trim(this.visits, KEEP.visits);
+    return this.keep("visits");
+  }
+  async webSocketClose(ws) { const p = ws.deserializeAttachment(); if (p) await this.gone(ws, p); try { ws.close(); } catch (e) {} }
+  async webSocketError(ws) { const p = ws.deserializeAttachment(); if (p) await this.gone(ws, p); }
+}

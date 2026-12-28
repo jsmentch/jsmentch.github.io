@@ -1481,6 +1481,7 @@
   // is a sit. walkT keeps the walk going for a moment after the last step, and the facing is taken from a
   // smoothed heading with a margin either side of the diagonal, so neither flickers.
   function updateComps(dt) {
+    updateEchoes(dt);
     var cs = R.comps, pl = R.pl, sp = R.s.speed * (pl.running && pl.moving ? RUN : 1);
     var fx = pl.x - trailX[trailH], fy = pl.y - trailY[trailH], frac = Math.min(1, Math.sqrt(fx * fx + fy * fy) / 2);
     for (var i = 0; i < cs.length; i++) {
@@ -2630,9 +2631,14 @@
     R.cardHeld = heldDirs();
     recalc();
     R.hp = R.maxHp;
-    R.pl = makeDog({ id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);
+    // you are yourself, or (once the game has been beaten) anybody you care to be: st.delve.as, chosen with the team
+    var as = playingAs(), being = as || st.as, bd = being && TB.game && TB.game.dogDef ? TB.game.dogDef(being) : null;
+    R.pl = makeDog(bd ? bd : { id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);
+    R.pl.id = "you"; R.pl.spins = false;
+    if (!as) { R.pl.name = st.name || "Pup"; if (bd) { var own = {}; for (var dk in bd) own[dk] = bd[dk]; own.name = R.pl.name; R.pl.def = own; } }
     addPower("bark", R.pl, 1, "Bark");
-    party.forEach(function (def) { joinPack(def); });
+    if (as) addEcho(bd);
+    party.forEach(function (def) { if (def.id !== as && def.id !== (bd && as && bd.twinOf)) joinPack(def); });
     // cave gear: one thing carried, one thing worn
     var G = TB.game, D = TB.data;
     if (G && G.gearWorn && D && D.gear) {
@@ -2645,6 +2651,39 @@
       if (wear) { R.gear.wear = wear; R.gear.wearT = G.gearTier(wear); R.khata = wear === "khata"; }
     }
     resolveArt();
+  }
+
+  // who the player is being, down here: an id, or null for themselves
+  function playingAs() {
+    var d = TB.state.delve || {};
+    return d.as && TB.won && TB.won() && TB.game && TB.game.dogDef && TB.game.dogDef(d.as) ? d.as : null;
+  }
+  // Whoever you are being brings their own move. Many moves fling, bury or pose whoever makes them, and nothing
+  // may do that to the player: so the move belongs to an echo, who stands exactly where you stand, unseen, and
+  // is only there (thinly) while the move is under way. An echo is nobody: not in the trail, the party or the cards.
+  function addEcho(def) {
+    var c = makeDog(def, R.pl.x, R.pl.y), P = POW[def.power] ? def.power : null;
+    c.echo = true; c.name = "You";
+    R.echoes = [c];
+    if (def.id === "francois") c.power = addPower("f_dance", c, 1, "The Tibbie Dance");
+    else if (def.twin || def.twinOf) {
+      // the brothers: whichever one you are, the other is there for the move
+      var b = makeDog(TB.game.dogDef(def.twin || def.twinOf), R.pl.x, R.pl.y), lead = TB.game.dogDef(def.twinOf || def.id);
+      b.echo = true; b.twinOf = c; c.twin = b; R.echoes.push(b);
+      c.power = addPower(lead.power, c, 1, lead.powerName);
+    } else c.power = addPower(P || "ring", c, 1, def.powerName || "Bark");
+  }
+  function updateEchoes(dt) {
+    var es = R.echoes, pl = R.pl;
+    for (var i = 0; es && i < es.length; i++) {
+      var c = es[i];
+      c.t += dt;
+      if (c.barkT > 0) { c.barkT -= dt; if (!c.busy && pl.barkT < c.barkT) pl.barkT = Math.min(0.18, c.barkT); }
+      if (c.spin > 0) c.spin -= dt;
+      if (c.hop > 0) { c.hop -= dt; if (c.hop <= 0) { c.hopD = 0; c.hopH = 0; } }
+      if (c.poseT > 0) { c.poseT -= dt; if (c.poseT <= 0) c.state = ""; }
+      if (!c.busy) { c.x = pl.x; c.y = pl.y; c.dir = pl.dir; c.moving = pl.moving; c.hidden = false; }
+    }
   }
 
   function joinPack(def) {
@@ -2689,6 +2728,7 @@
     R.coat = wearing("coat");
     pl.x = PW / 2; pl.y = PH / 2 + 8; pl.kx = 0; pl.ky = 0; pl.dir = "down"; pl.state = ""; pl.inv = 1.5;
     trailReset(pl.x, pl.y);
+    for (i = 0; R.echoes && i < R.echoes.length; i++) { R.echoes[i].busy = null; R.echoes[i].hidden = false; R.echoes[i].state = ""; }
     for (i = 0; i < R.comps.length; i++) {
       var c = R.comps[i];
       c.busy = null; c.hidden = false; c.state = ""; c.x = pl.x - Math.min(c.lag || (i + 1) * 8, 40) * 1.6; c.y = pl.y; c.dir = "right";
@@ -2825,6 +2865,7 @@
       var brave = D.brave || (D.brave = {});
       brave.you = 1;
       for (i = 0; i < R.comps.length; i++) if (R.comps[i].id) brave[R.comps[i].id] = 1;
+      for (i = 0; R.echoes && i < R.echoes.length; i++) brave[R.echoes[i].id] = 1;
       if (first) R.firstCone = true;
     }
     TB.store.write();
@@ -2900,6 +2941,7 @@
     var G = TB.game, here = {}, pool = [], i;
     if (!G || !G.cavers || !G.dogDef || R.comps.length >= PARTY_MAX) return pool;
     for (i = 0; i < R.comps.length; i++) { here[R.comps[i].id] = 1; }
+    for (i = 0; R.echoes && i < R.echoes.length; i++) here[R.echoes[i].id] = 1; // (you are being them)
     G.cavers().forEach(function (id) {
       var def = G.dogDef(id);
       if (!def || here[id] || def.twinOf) return;   // (Sprinkles comes with Leo, never by himself)
@@ -3022,7 +3064,7 @@
   function movesMenu() {
     var GD = TB.data && TB.data.gear;
     var items = R.powers.map(function (p) {
-      var P = POW[p.id], who = p.o === R.pl ? "You" : p.o.name, d, right = "Lv " + p.lvl;
+      var P = POW[p.id], who = p.o === R.pl || p.o.echo ? "You" : p.o.name, d, right = "Lv " + p.lvl;
       if (p.id === "bark") d = "Your own bark, at whatever is nearest. Bigger Bark makes it reach further and shoo harder.";
       else if (p.gear) { var g = GD && GD[p.id.slice(2)]; d = g ? g.tiers[p.lvl - 1] : ""; right = ["I", "II", "III"][p.lvl - 1] || ""; who = "Carried"; }
       else d = (P.desc || "") + (P.best ? " " + P.best : "") + (p.mult > 1 ? " His is twice as loud." : "");
@@ -3083,8 +3125,11 @@
       st.biscuits = (st.biscuits || 0) + kept;
       for (i = 0; i < R.items.length; i++) TB.inv.add(R.items[i], 1);
       TB.store.write();
+      if (TB.won) TB.won();               // (remembers it, if this was the first time)
+      if (TB.net) TB.net.score();
     }
     for (i = 0; i < R.comps.length; i++) { var c = R.comps[i]; c.busy = null; c.hidden = false; }
+    for (i = 0; R.echoes && i < R.echoes.length; i++) { R.echoes[i].busy = null; R.echoes[i].hidden = false; }
     sfx(outcome === "faint" ? "back" : "levelup", 1, 0.9);
   }
 
@@ -3536,7 +3581,7 @@
       }
     }
     plain();
-    TB.spr(ctx, "delve/shadow_s", x, y, O);
+    TB.spr(ctx, pl.big || pl.mid ? "delve/shadow_m" : "delve/shadow_s", x, y, O);
   }
 
   // a tall thing by the wall (a crystal, a plant) that stands in front of the player and over them: how much, 0..1.
@@ -3554,7 +3599,8 @@
     var sx = Math.round(d.x - cx), sy = Math.round(d.y - cy), me = d === R.pl;
     plain();
     // (the player's own shadow is on the ground already, under everybody: see drawYou)
-    if (!me) TB.spr(ctx, d.big || d.mid ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O);
+    if (d.echo) O.alpha = 0.55;
+    if (!me && !d.echo) TB.spr(ctx, d.big || d.mid ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O);
     var key = dogFrame(d); // tibbie, pup, friend dog or cat: the one frame helper
     O.img = d.img;
     var z = d.hop > 0 ? Math.round(Math.sin(clamp(d.hop / (d.hopD || 0.3), 0, 1) * Math.PI) * (d.hopH || 4)) : 0;
@@ -3562,7 +3608,7 @@
       var rim = rimOf(key, O.flip), f = rim ? TB.frame(key) : null;
       if (f) ctx.drawImage(rim, sx - f.ax - 1, sy + 2 - z - f.ay - 1);
       if (d.inv > 0 && !R.falling && !R.cleared && ((R.tick >> 2) & 1)) O.alpha = 0.4;
-      if (d.hurtT > 0) { var w = whiteDog(); if (w) { O.img = w; O.alpha = null; } }
+      if (d.hurtT > 0) { var w = d.friend ? TB.tinted(key.slice(0, key.indexOf("/")), "#ffffff") : whiteDog(); if (w) { O.img = w; O.alpha = null; } }
     } else if (d.see > 0.004 && R.phase === "play") {
       // Jitters are close and this one is in the way: thin, so the player and the Jitters show through.
       // The shadow above stays whole, and so do the effects of the moves. Never on the cards (see updateSee too).
@@ -3728,6 +3774,7 @@
       dl.push(e);
     }
     for (i = 0; i < R.comps.length; i++) dl.push(R.comps[i]);
+    for (i = 0; R.echoes && i < R.echoes.length; i++) if (R.echoes[i].busy) dl.push(R.echoes[i]);
     // (the player is not in this list: the player is drawn after it, so that nobody stands in front of them.
     // A Jitter on top of the player is still drawn, whole, and the player over it.)
     if (R.chest) dl.push(R.chest);
@@ -4001,7 +4048,7 @@
     plain();
     key = dogFrame(d, "portrait");
     if (key) TB.spr(ctx, key, x, y, { tl: true });
-    else if (!def.friend) TB.drawPortrait(ctx, def.coat, def.markings, x, y, "happy");
+    else if (!def.friend) TB.drawPortrait(ctx, def.coat, def.markings, x, y, "happy", def.age === "pup" ? "pup" : null, TB.faceStyle(def));
     else { key = dogFrame(d, "sit"); O.img = d.img; TB.spr(ctx, key, x + 16, y + 28, O); } // a friend whose art is still on its way
     if (d.twin) { plain(); key = dogFrame(d.twin, "sit", R.cardT); O.img = d.twin.img; TB.spr(ctx, key, x + 29, y + 34, O); }
     plain();
@@ -4025,7 +4072,7 @@
   }
 
   function drawStartCard(ctx) {
-    var st = TB.state, i, members = [{ def: R.pl.def, dog: R.pl, power: "Bark", note: "you" }];
+    var st = TB.state, i, members = [{ def: R.pl.def, dog: R.pl, power: R.echoes ? R.echoes[0].power.name : "Bark", note: "you" }];
     for (i = 0; i < R.comps.length; i++) {
       var mc = R.comps[i];
       if (!mc.twinOf) members.push({ def: mc.def, dog: mc, power: mc.power ? mc.power.name : "" });

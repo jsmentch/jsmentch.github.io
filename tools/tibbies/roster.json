@@ -1,6 +1,6 @@
 [
   {
-    "id": "yak",
+    "id": "yak", "face": "chibi",
     "name": "Yak",
     "coat": "chocolate",
     "markings": {"mask": false, "socks": true, "bib": false},
@@ -46,7 +46,7 @@
     "fact": "The American breed club describes the Tibbie as 'a large dog in a small body'."
   },
   {
-    "id": "norbu",
+    "id": "norbu", "face": "grand",
     "name": "Norbu",
     "coat": "sable",
     "markings": {"mask": true, "socks": false, "bib": false},
@@ -92,7 +92,7 @@
     "fact": "Sable Tibbies have dark-tipped hairs in a lighter coat, and often lose them with age."
   },
   {
-    "id": "gary",
+    "id": "gary", "face": "sunny",
     "name": "Gary",
     "coat": "blacktan",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -139,7 +139,7 @@
     "fact": "The American breed standard sums the Tibbie up as 'aloof with strangers'."
   },
   {
-    "id": "tashi",
+    "id": "tashi", "face": "ruff",
     "name": "Tashi",
     "coat": "red",
     "markings": {"mask": false, "socks": false, "bib": true},
@@ -186,7 +186,7 @@
     "fact": "By tradition Tibbies were never sold; they left the monastery only as gifts to esteemed friends."
   },
   {
-    "id": "waffles",
+    "id": "waffles", "face": "fluffy",
     "name": "Waffles",
     "coat": "parti",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -232,7 +232,7 @@
     "fact": "Tibbies use their front paws like a cat, batting at things and picking objects up."
   },
   {
-    "id": "tsampa",
+    "id": "tsampa", "face": "sunny",
     "name": "Tsampa",
     "coat": "cream",
     "markings": {"mask": false, "socks": true, "bib": false},
@@ -279,7 +279,7 @@
     "fact": "In Tibetan folklore a white tail tip marked a dog who had stolen tsampa in a past life."
   },
   {
-    "id": "metok",
+    "id": "metok", "face": "ruff",
     "name": "Metok",
     "coat": "parti",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -327,7 +327,7 @@
     "fact": "Tibbies are sensitive dogs: they sulk after a telling-off and cannot bear being shouted at."
   },
   {
-    "id": "kevin",
+    "id": "kevin", "face": "fluffy",
     "name": "Kevin",
     "coat": "red",
     "markings": {"mask": false, "socks": true, "bib": false},
@@ -374,7 +374,7 @@
     "fact": "Tibbies are known to weigh up a command and cooperate only when they choose to."
   },
   {
-    "id": "senge",
+    "id": "senge", "face": "ruff",
     "name": "Sengé",
     "coat": "gold",
     "markings": {"mask": true, "socks": false, "bib": false},
@@ -421,7 +421,7 @@
     "fact": "Monks bred Tibbies to look like little lions, because the lion is a sacred symbol in Buddhism."
   },
   {
-    "id": "jampa",
+    "id": "jampa", "face": "silky",
     "name": "Jampa",
     "coat": "black",
     "markings": {"mask": false, "socks": false, "bib": true},
@@ -467,7 +467,7 @@
     "fact": "Tibetan folklore held that a black Tibbie with a white spot on its chest had a pure heart."
   },
   {
-    "id": "pickle",
+    "id": "pickle", "face": "fluffy",
     "name": "Pickle",
     "coat": "blacktan",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -514,7 +514,7 @@
     "fact": "Breed writer Juliet Cunliffe described the Tibbie as 'part dog, part cat, part monkey'."
   },
   {
-    "id": "noodle",
+    "id": "noodle", "face": "chibi",
     "name": "Noodle",
     "coat": "black",
     "markings": {"mask": false, "socks": true, "bib": false},
@@ -561,7 +561,7 @@
     "fact": "'Black with white markings' is a registered Tibbie colour, and white feet are common."
   },
   {
-    "id": "dawa",
+    "id": "dawa", "face": "grand",
     "name": "Dawa",
     "coat": "silver",
     "markings": {"mask": true, "socks": false, "bib": false},
@@ -607,7 +607,7 @@
     "fact": "A silver sable is a sable Tibbie whose red has faded to a pale silver-grey."
   },
   {
-    "id": "nyima",
+    "id": "nyima", "face": "fluffy",
     "name": "Nyima",
     "coat": "gold",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -654,7 +654,7 @@
     "fact": "Cream and gold coats were especially valued in Tibet because they looked most like a lion."
   },
   {
-    "id": "pema",
+    "id": "pema", "face": "silky",
     "name": "Pema",
     "coat": "white",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -701,7 +701,7 @@
     "fact": "The Tibbie's silky double coat lies rather flat and is meant to be shown natural and untrimmed."
   },
   {
-    "id": "dolma",
+    "id": "dolma", "face": "silky",
     "name": "Dolma",
     "coat": "chocolate",
     "markings": {"mask": false, "socks": false, "bib": true},
@@ -747,7 +747,7 @@
     "fact": "Dolma, brought to England just after the war, is an ancestor of virtually every Western Tibbie."
   },
   {
-    "id": "pekka",
+    "id": "pekka", "face": "ruff",
     "name": "Pekka",
     "coat": "silver",
     "markings": {"mask": false, "socks": true, "bib": false},
@@ -794,7 +794,7 @@
     "fact": "Tibbies are well loved in Finland, where the breed ranked 13th in popularity in 2013."
   },
   {
-    "id": "lhamo",
+    "id": "lhamo", "face": "grand",
     "name": "Lhamo",
     "coat": "sable",
     "markings": {"mask": true, "socks": false, "bib": false},
@@ -841,7 +841,7 @@
     "fact": "At night Tibbies slept beside the monks and kept their beds warm through the Himalayan cold."
   },
   {
-    "id": "brenda",
+    "id": "brenda", "face": "sunny",
     "name": "Brenda",
     "coat": "white",
     "markings": {"mask": false, "socks": false, "bib": false},
@@ -888,7 +888,7 @@
     "fact": "Snow leopards were the monastery dogs' great danger, said to snatch them from the rooftops."
   },
   {
-    "id": "tsering",
+    "id": "tsering", "face": "sunny",
     "name": "Tsering",
     "coat": "cream",
     "markings": {"mask": false, "socks": false, "bib": true},

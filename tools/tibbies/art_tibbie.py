@@ -620,7 +620,12 @@ def load_parts():
 if __name__ == "__main__":
     load_parts()
     check()
+    # The close-up faces now live on their own sheet (art_faces.py). The old ones are still drawn here for
+    # the previews and the checks, but they are not put on the game's sheet.
+    every = sh.sprites
+    sh.sprites = [s for s in every if not s[0].startswith("portrait")]
     sh.save(scale=6)
+    sh.sprites = every
     previews()
     print(sh.preview_path)
 

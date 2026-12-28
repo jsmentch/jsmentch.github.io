@@ -27,13 +27,13 @@
     sable:     { name: "Sable",         body: ["#dba566", "#b0763e", "#74462a"], ears: ["#5a3a2c", "#372420"], mask: ["#54423e", "#2c2224"], white: ["#fbeccd", "#dcc39b"], tail: ["#e6c58c", "#96673f"], plain: ["#e4bd88", "#b98a55"] },
     cream:     { name: "Cream",         body: ["#fff1d2", "#f0d8a8", "#d2ae78"], ears: ["#e2b67c", "#ba8c58"], mask: ["#b8a08c", "#7a6660"], white: ["#fffaf0", "#f0e2c4"], tail: ["#fffaf0", "#f0dcb4"], plain: ["#fff6e0", "#f0dcb4"] },
     white:     { name: "White",         body: ["#ffffff", "#ebe7e6", "#c6c2cc"], ears: ["#efe2d2", "#cbbcae"], mask: ["#c9c2c8", "#8e8690"], white: ["#ffffff", "#e6e2e6"], tail: ["#ffffff", "#e2dee4"], plain: ["#ffffff", "#e6e2e6"] },
-    black:     { name: "Black",         body: ["#6c6676", "#48434f", "#2e2a35"], ears: ["#3a3542", "#221e28"], mask: ["#3a3542", "#221e28"], white: ["#fff4dc", "#e6d0a8"], tail: ["#7c7686", "#48434f"], plain: ["#5a5564", "#3a3542"], nose: "#120d12" },
-    blacktan:  { name: "Black and tan", body: ["#6c6676", "#48434f", "#2e2a35"], ears: ["#3a3542", "#221e28"], mask: ["#e0a25c", "#b97436"], white: ["#eab06a", "#c4803e"], tail: ["#7c7686", "#48434f"], plain: ["#e0a25c", "#b97436"] },
+    black:     { name: "Black",         body: ["#6c6676", "#48434f", "#2e2a35"], ears: ["#3a3542", "#221e28"], mask: ["#3a3542", "#221e28"], white: ["#fff4dc", "#e6d0a8"], tail: ["#7c7686", "#48434f"], plain: ["#5a5564", "#3a3542"], nose: "#120d12", fhead: ["#7e7889", "#5a5562", "#3b3642"], paleT: [0.14, 0.27] },
+    blacktan:  { name: "Black and tan", body: ["#6c6676", "#48434f", "#2e2a35"], ears: ["#3a3542", "#221e28"], mask: ["#e0a25c", "#b97436"], white: ["#eab06a", "#c4803e"], tail: ["#7c7686", "#48434f"], plain: ["#e0a25c", "#b97436"], fhead: ["#7e7889", "#5a5562", "#3b3642"], paleT: [0.14, 0.27] },
     parti:     { name: "Parti-colour",  body: ["#ffffff", "#ebe7e6", "#c6c2cc"], head: ["#f2b868", "#dc8f43", "#b0622a"], ears: ["#a8542b", "#78371f"], mask: ["#75605a", "#3e3032"], white: ["#ffffff", "#e6e2e6"], tail: ["#ffffff", "#e2dee4"], plain: ["#ffffff", "#e6e2e6"] },
     silver:    { name: "Silver sable",  body: ["#dedade", "#aeaab4", "#7c7884"], ears: ["#625c68", "#3c3742"], mask: ["#5a5460", "#34303a"], white: ["#fbf8fb", "#dcd8de"], tail: ["#f4f0f4", "#bcb8c0"], plain: ["#eeeaee", "#c4c0c8"] },
     chocolate: { name: "Chocolate",     body: ["#b47c54", "#8c5838", "#603a26"], ears: ["#603a26", "#40261a"], mask: ["#5a3a2c", "#3a241c"], white: ["#fbe8c8", "#dcc098"], tail: ["#cc9c6c", "#9c6c46"], plain: ["#c8946a", "#a06e48"], nose: "#4a2c20" },
-    // François's own coat, from his photos: fox red, with a white chest, belly and feet. Not in the coat picker.
-    fox:       { name: "Fox red",       body: ["#f0a253", "#d67b33", "#a3521f"], ears: ["#bf682b", "#8b431e"], mask: ["#7d6d69", "#40332f"], white: ["#fffaf2", "#e8dccb"], tail: ["#f4bd7e", "#d9823c"], plain: ["#f4c08a", "#dc9354"], hidden: true },
+    // François's own coat, from his photos: fox red, with a white chest, belly and feet. Anybody may choose it; his face and his green collar are his alone.
+    fox:       { name: "Fox red",       body: ["#f0a253", "#d67b33", "#a3521f"], ears: ["#bf682b", "#8b431e"], mask: ["#7d6d69", "#40332f"], white: ["#fffaf2", "#e8dccb"], tail: ["#f4bd7e", "#d9823c"], plain: ["#f4c08a", "#dc9354"], pale: ["#f6c283", "#fbdcae"], deep: "#86421f", earTint: 0, fmask: ["#8f807d", "#5d4e4f"], frost: "#c4b6ac" },
   };
   D.coatIds = Object.keys(D.coats).filter(function (id) { return !D.coats[id].hidden; });
 
@@ -64,14 +64,25 @@
   // head through every pose. Where they go is read off the role colours of each frame: the crown
   // sits along the top of the skull, the collar on the fur just under the outline of the head.
   var OUTLINE = "#2b1d2a";
-  var COLLARS = { green: ["#4db257", "#2f7d3d"], red: ["#d24f40", "#9a3028"], blue: ["#4a8fd0", "#2f5f9a"] };
+  var COLLARS = { green: ["#4db257", "#2f7d3d"], red: ["#d24f40", "#9a3028"], blue: ["#4a8fd0", "#2f5f9a"],
+    gold: ["#f2c040", "#b98222"], purple: ["#a878d0", "#6f4a9a"], pink: ["#f08aa8", "#c05878"], black: ["#5a5262", "#36303e"], white: ["#fff8ec", "#d8cbb8"] };
+  // hats: rows of pixels, the bottom row sitting on the top of the skull. ".": nothing. Small, and big for the portraits
+  var HATS = {
+    bow: { c: { r: "#e0607c", d: "#a83a58", h: "#ffa8bc" }, s: ["rr.rr", "rhdhr", "rr.rr"], b: ["rrr...rrr", "rhrr.rrhr", "rrrrdrrrr", "rhrr.rrhr", "rrr...rrr"] },
+    ribbon: { c: { r: "#4a8fd0", d: "#2f5f9a", h: "#a8d4f4" }, s: ["rr.rr", "rhdhr", "rr.rr"], b: ["rrr...rrr", "rhrr.rrhr", "rrrrdrrrr", "rhrr.rrhr", "rrr...rrr"] },
+    leaf: { c: { r: "#6cc05c", d: "#3a8a3c", h: "#a8e088" }, s: ["..rr", ".hrr", "d..."], b: ["....rrrr", "..rrhhrr", ".rhhrrr.", ".drrrr..", "d......."] },
+    knit: { c: { r: "#d24f40", d: "#9a3028", h: "#fff4dc" }, s: ["..hh..", ".rrrr.", "rrrrrr", "hdhdhd"], b: ["....hhh....", "....hhh....", "...rrrrr...", "..rrrrrrr..", ".rrdrrrdrr.", ".rrrrrrrrr.", "hhhhhhhhhhh", "hdhdhdhdhdh"] },
+    flower: { c: { r: "#fff4dc", d: "#e8b8c8", h: "#f2c040" }, s: [".r.", "rhr", ".r."], b: ["..rr..", ".drrd.", "rrhhrr", "rrhhrr", ".drrd.", "..rr.."] },
+  };
   var TAG = "#f8d860";
   var CROWN = { P: ["#f6a8bc", "#e0708e"], Y: ["#fbe27a", "#e9b93c"], g: ["#4a9f4c", "#4a9f4c"] };
-  var roleData = null;
+  var roleData = {};
   function rgbKey(hex) { return parseInt(hex.slice(1), 16); }
-  function wornPixels() {
-    if (roleData) return roleData;
-    var sh = TB.sheets.tibbie, c = document.createElement("canvas");
+  // name: "tibbie" (the small sprites) or "faces" (the close-ups, whose role colours come with the sheet)
+  function wornPixels(name) {
+    name = name || "tibbie";
+    if (roleData[name]) return roleData[name];
+    var sh = TB.sheets[name], c = document.createElement("canvas"), face = name === "faces", RC = face ? (sh.meta && sh.meta.roles) || {} : ROLE;
     c.width = sh.img.width; c.height = sh.img.height;
     var x = c.getContext("2d");
     x.drawImage(sh.img, 0, 0);
@@ -80,12 +91,13 @@
     // 1 outline, 2 skull, 3 rest of the head, 4 body fur, 0 anything else
     var cls = {}, n = c.width * c.height, map = new Uint8Array(n), i;
     cls[rgbKey(OUTLINE)] = 1;
-    ["H", "I", "J"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 2; });
-    ["E", "F", "M", "N", "n"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 3; });
+    function put(roles, n) { roles.split("").forEach(function (r) { if (RC[r]) cls[rgbKey(RC[r])] = n; }); }
+    put(face ? "HIJpPK" : "HIJ", 2);
+    put(face ? "RrEFQqMNfuynehbjtT" : "EFMNn", 3);
     cls[rgbKey("#1f1418")] = 3; cls[rgbKey("#fffdf8")] = 3; cls[rgbKey("#f08a9a")] = 3; // eye, its glint, tongue
-    ["A", "B", "D", "W", "X"].forEach(function (r) { cls[rgbKey(ROLE[r])] = 4; });
+    put(face ? "ABDlLWX" : "ABDWX", 4);
     var shade = {};
-    ["B", "D", "X"].forEach(function (r) { shade[rgbKey(ROLE[r])] = 1; });
+    ["B", "D", "X"].forEach(function (r) { if (RC[r]) shade[rgbKey(RC[r])] = 1; });
     var dark = new Uint8Array(n);
     for (i = 0; i < n; i++) {
       if (!d[i * 4 + 3]) continue;
@@ -93,20 +105,38 @@
       map[i] = cls[k] || 0;
       if (shade[k]) dark[i] = 1;
     }
-    roleData = { map: map, dark: dark, w: c.width, h: c.height };
-    return roleData;
+    roleData[name] = { map: map, dark: dark, w: c.width, h: c.height };
+    return roleData[name];
   }
 
-  function paintWorn(canvas, mk) {
-    var rd = wornPixels(), sh = TB.sheets.tibbie;
+  function paintWorn(canvas, mk, name) {
+    name = name || "tibbie";
+    var rd = wornPixels(name), sh = TB.sheets[name], spots = name === "faces" ? (sh.meta && sh.meta.collar) || {} : null;
     if (!rd || !canvas.getContext) return;
     var g = canvas.getContext("2d"), W = rd.w, map = rd.map;
     function at(x, y, f) { return x < f.x || y < f.y || x >= f.x + f.w || y >= f.y + f.h ? 0 : map[y * W + x]; }
     function dot(x, y, color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
     Object.keys(sh.frames).forEach(function (name) {
       var f = sh.frames[name], big = f.w >= 32, x, y, i;
-      if (mk.collar) {
-        var col = COLLARS[mk.collar] || COLLARS.green, run = null, best = null, hits = [];
+      if (mk.collar && spots) {
+        // a close-up: the sheet says where the neck is (row, from, to, how deep), under the chin and half lost in the ruff
+        var fc = spots[name.split("_")[0]], ker = mk.collar.slice(0, 2) === "b_", cc = COLLARS[ker ? mk.collar.slice(2) : mk.collar] || COLLARS.green;
+        if (fc) {
+          var cy = f.y + fc[0], ca = f.x + fc[1], cb = f.x + fc[2], deep = fc[3] || 2;
+          for (x = ca; x <= cb; x++) for (i = 0; i < deep; i++) if (at(x, cy + i, f) === 4) dot(x, cy + i, cc[deep > 1 && i ? 1 : 0]);
+          // then it climbs round the neck under the jaw, two along and one up, and the last step sinks into the ruff in shade
+          for (var s = 1, rise = fc[4] || 0; s <= rise; s++) for (i = 0; i < 2; i++) [ca - 2 * s + i, cb + 2 * s - i].forEach(function (ex) {
+            for (var k = 0; k < deep; k++) if (at(ex, cy - s + k, f) > 1 && !(s === rise && k === 0)) dot(ex, cy - s + k, cc[s === rise || k ? 1 : 0]);
+          });
+          if (ker) {
+            for (y = deep; y < deep + 6; y++) for (x = ca + (y - deep) + 1; x <= cb - (y - deep) - 1; x++) if (at(x, cy + y, f) === 4) dot(x, cy + y, cc[x === ca + (y - deep) + 1 || x === cb - (y - deep) - 1 ? 1 : 0]);
+          } else {
+            var mx = (ca + cb) >> 1;
+            for (x = mx; x < mx + 2; x++) for (y = cy + deep; y < cy + deep + 2; y++) if (at(x, y, f) === 4) dot(x, y, TAG);
+          }
+        }
+      } else if (mk.collar) {
+        var kerchief = mk.collar.slice(0, 2) === "b_", col = COLLARS[kerchief ? mk.collar.slice(2) : mk.collar] || COLLARS.green, run = null, best = null, hits = [];
         for (y = f.y + 2; y < f.y + f.h; y++) {
           run = null;
           for (x = f.x; x <= f.x + f.w; x++) {
@@ -127,10 +157,28 @@
         } else {
           for (i = 0; i < hits.length; i += 2) dot(hits[i], hits[i + 1], col[rd.dark[hits[i + 1] * W + hits[i]] ? 1 : 0]);
         }
+        if (kerchief) {
+          // a kerchief: a deeper band, and seen from the front it comes to a point on the chest
+          for (i = 0; i < hits.length; i += 2) if (at(hits[i], hits[i + 1] + 1, f) === 4) dot(hits[i], hits[i + 1] + 1, col[1]);
+          if (best && best.n >= 5) for (y = 1; y < (big ? 8 : 4); y++) for (x = best.x + y - 1; x <= best.x + best.n - y; x++) if (at(x, best.y + y, f) === 4) dot(x, best.y + y, col[x === best.x + y - 1 || x === best.x + best.n - y ? 1 : 0]);
+        }
         // a little gold tag hangs from the middle of a collar seen from the front
-        if (best && best.n >= 6) {
+        if (best && best.n >= 6 && !kerchief) {
           var tx = best.x + (best.n >> 1) - 1, ty = best.y + (big ? 2 : 1);
           for (x = tx; x < tx + 2; x++) for (y = ty; y < ty + (big ? 2 : 1); y++) if (at(x, y, f) === 4) dot(x, y, TAG);
+        }
+      }
+      if (mk.hat && HATS[mk.hat] && !mk.crown) {
+        var H = HATS[mk.hat], rows = big ? H.b : H.s, hx0 = -1, hx1 = -1, hy = -1;
+        for (y = f.y; y < f.y + f.h && hy < 0; y++) for (x = f.x; x < f.x + f.w; x++) if (map[y * W + x] === 2) { if (hy < 0) { hy = y; hx0 = x; } hx1 = x; }
+        if (hy >= 0) {
+          var hl = Math.round((hx0 + hx1 + 1) / 2 - rows[0].length / 2), ht = Math.max(f.y, hy - rows.length + (mk.hat === "knit" ? 1 : big ? 2 : 1));   // (a portrait has no room above the head: pulled down over it)
+          rows.forEach(function (row, r) {
+            for (var c = 0; c < row.length; c++) {
+              var px = hl + c, py = ht + r;   // (never outside its own frame: the next picture on the sheet is right there)
+              if (row.charAt(c) !== "." && px >= f.x && px < f.x + f.w && py >= f.y && py < f.y + f.h) dot(px, py, H.c[row.charAt(c)]);
+            }
+          });
         }
       }
       if (mk.crown) {
@@ -161,13 +209,54 @@
   // The tibbie sheet recoloured for a coat. Returns an image usable as opts.img in TB.spr.
   TB.coatImage = function (coatId, markings) {
     var mk = markings || {};
-    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "");
     if (coatSheets[k]) return coatSheets[k];
     var sh = TB.sheets.tibbie;
     if (!sh) return null;
     coatSheets[k] = TB.recolorImage(sh.img, D.coatMapping(coatId, mk));
-    if (mk.crown || mk.collar) paintWorn(coatSheets[k], mk);
+    if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk);
     return coatSheets[k];
+  };
+
+  // ---------------------------------------------------------------- the close-up faces
+  // The "faces" sheet: seven kinds of face, each in every mood, drawn in role colours of its own (they come
+  // with the sheet, in meta.roles, so there is nothing here to keep in step). A coat gives the head, ears and
+  // body their own run of tones; tools/tibbies/facekit.py face_mapping does the same sums for the previews.
+  function mixHex(a, b, t) {
+    var p = TB.hexToRgb(a), q = TB.hexToRgb(b), s = "#", i, v;
+    for (i = 0; i < 3; i++) { v = Math.floor(p[i] + (q[i] - p[i]) * t + 0.5).toString(16); s += v.length < 2 ? "0" + v : v; }
+    return s;
+  }
+  D.faceMapping = function (coatId, markings) {
+    var sh = TB.sheets.faces, R = sh && sh.meta && sh.meta.roles, m = {};
+    if (!R) return m;
+    var c = D.coats[coatId] || D.coats.gold, mk = markings || {}, head = c.fhead || c.head || c.body, pt = c.paleT || [0.32, 0.58];   // (fhead: a dark coat is a step lighter close up, so the eyes show)
+    function pale(col) { return [mixHex(col, "#ffffff", pt[0]), mixHex(col, "#ffffff", pt[1])]; }
+    var hp = c.pale || pale(head[0]), bp = (c.head ? null : c.pale) || pale(c.body[0]);
+    var K = c.deep || mixHex(head[2], "#1a1216", 0.22), et = c.earTint === undefined ? 0.45 : c.earTint, e0 = c.ears[0], e1 = c.ears[1];
+    var mz = mk.mask ? c.fmask || c.mask : c.plain, frost = (mk.mask && c.frost) || mixHex(mz[0], "#ffffff", 0.45);
+    var chin = mk.bib ? c.white : mk.mask ? [frost, mz[0]] : [hp[1], hp[0]], bib = mk.bib ? c.white : c.body;
+    var v = { A: c.body[0], B: c.body[1], D: c.body[2], l: bp[0], L: bp[1], H: head[0], I: head[1], J: head[2], p: hp[0], P: hp[1], K: K,
+      q: mixHex(hp[1], e0, et * 0.6), Q: mixHex(hp[0], e0, et * 0.6), R: mixHex(head[0], e0, et), r: mixHex(head[1], e0, et), E: mixHex(head[2], e1, et), F: mixHex(K, e1, et),
+      M: mz[0], N: mz[1], f: frost, u: chin[0], y: chin[1], W: bib[0], X: bib[1] };
+    if (c.nose) v.n = c.nose;
+    Object.keys(v).forEach(function (k) { if (R[k]) m[R[k]] = v[k]; });
+    return m;
+  };
+  // which face a dog has: its own (the roster says), François's for François, the long silky ears for anybody else
+  TB.faceStyle = function (def) {
+    if (typeof def === "string") def = TB.game && TB.game.dogDef ? TB.game.dogDef(def) : null;
+    return (def && def.face) || (def && def.markings && def.markings.face) || (def && def.id === "francois" ? "francois" : "silky");
+  };
+  var faceSheets = {};
+  TB.faceImage = function (coatId, markings) {
+    var mk = markings || {}, sh = TB.sheets.faces;
+    if (!sh) return null;
+    var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "");
+    if (faceSheets[k]) return faceSheets[k];
+    faceSheets[k] = TB.recolorImage(sh.img, D.faceMapping(coatId, mk));
+    if (mk.crown || mk.collar || mk.hat) paintWorn(faceSheets[k], mk, "faces");
+    return faceSheets[k];
   };
 
   // ---------------------------------------------------------------- items

@@ -6,7 +6,7 @@
   var D = TB.data;
   var game = (TB.game = {});
 
-  TB.FRANCOIS = { id: "francois", name: "François", coat: "fox", markings: { mask: true, socks: true, bib: true, belly: true, collar: "green" }, age: "elder", voice: 0.62 };
+  TB.FRANCOIS = { id: "francois", name: "François", coat: "fox", markings: { mask: true, socks: true, bib: true, belly: true, collar: "green" }, age: "elder", voice: 0.62, face: "francois" };
   TB.TOTAL = 20;
 
   // script lookup with a fallback so missing text never breaks a scene
@@ -759,7 +759,7 @@
   game.wear = function (what) {
     var st = TB.state;
     st.flags.wearing = st.flags.wearing === what ? null : what;
-    if (TB.player) TB.player.accessory = st.flags.wearing;
+    if (TB.player) TB.player.accessory = st.as ? null : st.flags.wearing;
     TB.sfx("select");
   };
 
