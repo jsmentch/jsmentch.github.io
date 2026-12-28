@@ -1,0 +1,159 @@
+"""The four cats seen from behind, walking away: the drawings only (art_friends.py and art_cat.py put them on the sheets).
+Two were drawn of each, A and B; which one is used is in PICK (__init__.py)."""
+from PIL import Image
+W, H = 25, 20
+LINE, GRASS = "#2b1d2a", "#5fb04a"
+rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+
+# W coat, w shade, g stripe, G dark stripe, E ear, e ear rim, H hock, l / r left and right hind toes, s light (Kiko's sheen)
+CAL = dict(W="#f8f5ee", w="#dcd5cc", g="#a3a8b2", G="#737986", E="#a3a8b2", e="#737986",
+           H="#f8f5ee", l="#f8f5ee", r="#f8f5ee", s="#f8f5ee")
+KIK = dict(W="#443840", w="#33282f", g="#443840", G="#443840", E="#443840", e="#5e4f59",
+           H="#443840", l="#443840", r="#443840", s="#5e4f59", O="#e0872f", R="#a85a22", T="#e8b877")
+LEO = dict(W="#8e7c68", w="#6e5e4e", g="#554538", G="#342926", E="#8e7c68", e="#554538",
+           H="#c4854a", l="#8e7c68", r="#8e7c68", s="#8e7c68")
+SPR = dict(W="#b59870", w="#917754", g="#74593d", G="#49352a", E="#b59870", e="#74593d",
+           H="#e09f58", l="#b59870", r="#f8f5ee", s="#b59870")      # r: his one white hind toe
+CATS = dict(calpurnia=CAL, kiko=KIK, leo=LEO, sprinkles=SPR)
+
+# A layer is (first row, rows 25 wide).
+EARS = {
+    ("A", "up"): (5, """
+........E.......E........
+.......eEE.....EEe.......
+.......eEE.....EEe.......
+"""), ("A", "round"): (5, """
+........Gg.WWW.gG........
+.......gggWWWWWggg.......
+.......Wg.......gW.......
+"""), ("B", "up"): (5, """
+.........E.....E.........
+........eEE...EEe........
+........eE.....Ee........
+"""), ("B", "round"): (5, """
+........Gg.WWW.gG........
+........ggWWWWWgg........
+........gW.....Wg........
+""")}
+HEAD = {"A": (7, """
+.......WWWGWGWGWWW.......
+.......WWWgWgWgWWw.......
+.......gWWWWWWWWWg.......
+........wWWWWWWWw........
+"""), "B": (7, """
+........WsGWGWGWW........
+........WWgWgWgWw........
+........gWWWWWWWg........
+.........wWWWWWw.........
+""")}
+BODY = {"A": (11, """
+.........sWWWWWW.........
+........WggWWWggw........
+........WWWWWWWWw........
+........gggWWWggg........
+........WWWWWWWWw........
+"""), "B": (11, """
+.........sWWWWWW.........
+........gggWWWggg........
+........WWWWWWWWw........
+........gggWWWggg........
+........WWWWWWWWw........
+""")}
+# legs: one hind foot planted, the other lifted
+LEGS = [(16, """
+........HHWwwwWHH........
+........HWWw.wrrr........
+........lll..............
+"""), (16, """
+........HHWwwwWHH........
+........lllw.wWHw........
+..............rrr........
+""")]
+TAIL = {"A": [(2, """
+......................GG.
+.....................GG..
+.....................GG..
+.....................WW..
+.....................gg..
+.....................WW..
+.....................WW..
+.....................gg..
+.....................WW..
+.....................WW..
+....................ggg..
+..................WWWg...
+.............WWggWWW.....
+............WWW..........
+""")] * 2, "B": [(10, """
+....................GG...
+.....................GG..
+............WW.......GG..
+............WWWgWW..GGG..
+.............WWgWWWgGG...
+..................WgG....
+"""), (12, """
+............WW...........
+............WWWgWW.......
+.............WWgWWWg.....
+.................WWgGG...
+...................GGG...
+....................GG...
+""")]}
+# where the tail grows out of the body there is no line round it
+ROOT = {"A": [(12, 14), (11, 15), (12, 16), (13, 16), (13, 13), (14, 13)],
+        "B": [(11, 13), (11, 14), (12, 12), (13, 12), (14, 13), (12, 15), (13, 15), (12, 14), (13, 14)]}
+TAIL_DABS = {"A": [(21, 5, "O"), (22, 5, "O"), (22, 6, "R"), (21, 9, "R"), (18, 14, "O"), (19, 13, "O"), (18, 13, "R")],
+             "B0": [(20, 12, "O"), (20, 13, "O"), (21, 13, "R"), (15, 14, "O"), (16, 14, "R")],
+             "B1": [(19, 15, "O"), (19, 16, "O"), (20, 16, "R"), (15, 14, "O"), (16, 14, "R")]}
+KIKO = {   # never two patches level on the back of the head: they would read as eyes
+    "A": [(9, 7, "s"), (10, 7, "s"), (12, 7, "O"), (13, 7, "O"), (12, 8, "O"), (12, 9, "R"),   # the blaze, over the crown
+          (7, 8, "O"), (7, 9, "R"), (15, 10, "O"), (14, 10, "R"),
+          (8, 13, "O"), (9, 13, "O"), (9, 14, "R"), (8, 14, "O"), (12, 12, "R"),
+          (15, 16, "O"), (16, 16, "O"), (16, 15, "T"), (8, 16, "T")],
+    "B": [(9, 7, "s"), (10, 7, "s"), (12, 7, "O"), (12, 8, "O"), (13, 8, "O"), (13, 9, "R"),
+          (8, 8, "O"), (8, 9, "T"), (14, 10, "R"),
+          (9, 12, "O"), (10, 12, "O"), (10, 13, "R"), (9, 13, "O"), (14, 11, "R"), (15, 12, "O"), (16, 12, "R"),
+          (8, 15, "T"), (8, 16, "R"), (15, 16, "O"), (16, 16, "O"), (14, 16, "R")]}
+
+
+def put(layer, pal, dabs=()):
+    y0, text = layer
+    new = Image.new("RGBA", (W, H))
+    for y, row in enumerate(text.split()):
+        assert len(row) == W, row
+        for x, c in enumerate(row):
+            if c != ".":
+                new.putpixel((x, y0 + y), rgb(pal[c]))
+    for x, y, c in dabs:
+        if new.getpixel((x, y))[3]:
+            new.putpixel((x, y), rgb(pal[c]))
+    return new
+
+
+def over(im, new, root=()):
+    """Paste a layer with its one-pixel outline (4-neighbour, as px.outline)."""
+    for y in range(H):
+        for x in range(W):
+            if new.getpixel((x, y))[3] or (x, y) in root:
+                continue
+            if any(0 <= x + a < W and 0 <= y + b < H and new.getpixel((x + a, y + b))[3]
+                   for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                im.putpixel((x, y), rgb(LINE))
+    im.alpha_composite(new)
+
+
+def merge(*ims):
+    out = Image.new("RGBA", (W, H))
+    for i in ims:
+        out.alpha_composite(i)
+    return out
+
+
+def rear(cat, opt, f):
+    pal, kiko = CATS[cat], cat == "kiko"
+    d = KIKO[opt] if kiko else ()
+    im = Image.new("RGBA", (W, H))
+    over(im, merge(put(BODY[opt], pal, d), put(LEGS[f], pal, d)))
+    over(im, merge(put(HEAD[opt], pal, d), put(EARS[opt, "round" if cat == "calpurnia" else "up"], pal, d)))
+    over(im, put(TAIL[opt][f], pal, TAIL_DABS["A" if opt == "A" else "B%d" % f] if kiko else ()), ROOT[opt])
+    return im

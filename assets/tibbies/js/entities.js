@@ -416,8 +416,8 @@
 
   // ---- walking with the player
   // A friend who has been asked along (TB.play.walkWith, from game.assignRoles) gets up from the post and
-  // walks the trail the pack walks, followGap pixels back: side frames (mirrored for left, and kept for
-  // walking away from the viewer), the front trot when coming toward the viewer, sitting whenever you
+  // walks the trail the pack walks, followGap pixels back: side frames (mirrored for left), the front trot when
+  // coming toward the viewer, seen from behind when going away, sitting whenever you
   // stop. It keeps your pace, runs when you run, does not nap, and can still be greeted. Told to stay,
   // it walks back to the post (goHome) and whoever sent it makes the post solid again.
   Friend.prototype.follow = function () {
@@ -483,9 +483,10 @@
     var who = this.key, pl = TB.player;
     this.flip = false;
     if (this.mode && this.walkT > 0) {
-      // two-frame walks. Toward the viewer: the front trot. Any other way: the side walk, facing the way it last went sideways.
+      // two-frame walks: toward the viewer, away, or the side walk
       var n = Math.floor(this.t * (this.running ? 9 : 6)) % 2;
       if (this.dir === "down" && TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_" + n);
+      if (this.dir === "up" && TB.has(TB.friendSpr(who, "walkup_0"))) return TB.friendSpr(who, "walkup_" + n);
       if (TB.has(TB.friendSpr(who, "walkside_0"))) { this.flip = this.left; return TB.friendSpr(who, "walkside_" + n); }
       if (TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_" + n);
     }
@@ -495,6 +496,7 @@
     // sits down after a few seconds (at once if you sit). There is no standing frame of its own: the first
     // frame of the walk has all four feet down.
     if (this.mode === "follow" && this.stillT < STAND_SECS && !(pl && pl.state === "sit")) {
+      if (this.dir === "up" && TB.has(TB.friendSpr(who, "walkup_0"))) return TB.friendSpr(who, "walkup_0");
       if (this.dir !== "down" && TB.has(TB.friendSpr(who, "walkside_0"))) { this.flip = this.left; return TB.friendSpr(who, "walkside_0"); }
       if (this.dir === "down" && TB.has(TB.friendSpr(who, "walk_0"))) return TB.friendSpr(who, "walk_0");
     }
@@ -623,6 +625,7 @@
   Cat.prototype.stepTo = function (tx, ty, dt, pace) {
     var dx = tx - this.x, dy = ty - this.y, d = Math.sqrt(dx * dx + dy * dy), step = (pace || this.pace || 24) * dt;
     if (Math.abs(dx) > 0.3) this.flip = dx < 0;   // straight up or down keeps the way it was facing
+    if (d > 0.3) this.dir = TB.faceFor(this.dir, dx, dy);
     if (d <= Math.max(1, step)) { this.x = tx; this.y = ty; return true; }
     this.x += (dx / d) * step; this.y += (dy / d) * step;
     return false;
@@ -692,17 +695,20 @@
   };
   Cat.prototype.frame = function () {
     var who = this.id || "calpurnia";
-    if (this.state === "walk") return TB.friendSpr(who, "walk_" + (Math.floor(this.t * (this.pace > 40 ? 11 : 6)) % 4));
+    var n = Math.floor(this.t * (this.pace > 40 ? 11 : 6));
+    this.back = this.state === "walk" && this.dir === "up" && TB.has(TB.friendSpr(who, "walkup_0"));   // from behind: never mirrored
+    if (this.back) return TB.friendSpr(who, "walkup_" + (n % 2));
+    if (this.state === "walk") return TB.friendSpr(who, "walk_" + (n % 4));
     if (this.state === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(this.t * 0.7) % 2));
     return TB.friendSpr(who, "sit_" + (Math.floor(this.t * 1.3) % 5 === 0 ? 1 : 0));
   };
   Cat.prototype.draw = function (ctx, cam) {
     var sx = Math.round(this.x - cam.x), sy = Math.round(this.y - cam.y), key = this.frame(), f = TB.frame(key);
-    var hw = f ? Math.floor(f.w / 2) - 2 : 7, al = this.alpha === undefined ? 1 : this.alpha;
+    var hw = f && !this.back ? Math.floor(f.w / 2) - 2 : 7, al = this.alpha === undefined ? 1 : this.alpha;
     if (al <= 0) return;
     ctx.fillStyle = "rgba(28,20,32," + (0.25 * al) + ")";
     ctx.fillRect(sx - hw, sy - 1, hw * 2, 2);
-    TB.spr(ctx, key, sx, sy, { flip: this.flip && this.state === "walk", alpha: al < 1 ? al : undefined });
+    TB.spr(ctx, key, sx, sy, { flip: this.flip && this.state === "walk" && !this.back, alpha: al < 1 ? al : undefined });
     if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h : 14) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Cat = Cat;

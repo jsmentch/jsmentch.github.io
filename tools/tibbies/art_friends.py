@@ -24,6 +24,7 @@ Frames per dog (anchor: bottom centre):
     <dog>_lie_0, _lie_1            lying down, asleep
     <dog>_walk_0, _walk_1          on four legs, trotting towards the camera; same size as the sit frames
     <dog>_walkside_0, _walkside_1  trotting, seen from the side, facing right (flip for left)
+    <dog>_walkup_0, _walkup_1      trotting away from the camera, seen from behind (drawn in behind/)
     <dog>_portrait                 32x32 head for the talk box (anchor: top-left)
 
 Sam also has a spin cycle, on the same canvas and anchor as his side trot:
@@ -44,6 +45,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from px import *  # noqa: E402,F401
+import behind  # noqa: E402
 
 sh = Sheet("friends")
 PV = os.path.join(PREVIEW_DIR, "friends_%s.png")
@@ -1772,6 +1774,8 @@ for name, (sit, lie, walk, side, face) in DOGS.items():
     if side:
         sh.add_img(name + "_walkside_0", side(0))
         sh.add_img(name + "_walkside_1", side(1))
+    for i in (0, 1):
+        sh.add_img("%s_walkup_%d" % (name, i), behind.frame(name, i))
     sh.add_img(name + "_portrait", face(), anchor=(0, 0))
 sh.add_img("fluff_toy", fluff_toy())            # a prop: the squeaky bird that sits beside Fluff
 # dogs with a spin cycle: <dog>_spin_0..3 (facing right, the viewer, left, away), on the side trot's canvas and anchor
@@ -1781,7 +1785,7 @@ for name, spin in SPINS.items():
         sh.add_img("%s_spin_%d" % (name, i), spin(i))
 
 FRAMES = ("sit_0", "sit_1", "look", "wag_0", "wag_1", "lie_0", "lie_1", "walk_0", "walk_1",
-          "walkside_0", "walkside_1", "portrait")
+          "walkside_0", "walkside_1", "walkup_0", "walkup_1", "portrait")
 # canvas sizes the game was laid out around: dog -> (sit / look / wag / front trot, side trot, lie).
 # Portraits are always 32x32. A dog that is not listed here is only checked for having every frame.
 REQUIRED = {
@@ -1827,7 +1831,7 @@ def check():
                 solid += a == 255
         assert solid > im.width * im.height * 0.3, "%s is nearly empty" % n      # the small dogs are small
     for name in DOGS:                                   # the trot must not change size or anchor against the sit
-        for k in ("walk_0", "walk_1"):
+        for k in ("walk_0", "walk_1", "walkup_0", "walkup_1"):
             assert sh.get(name + "_" + k).size == sh.get(name + "_sit_0").size, name + "_" + k
     for name in SPINS:                                  # a spin must sit exactly where the side trot does
         for i in range(4):

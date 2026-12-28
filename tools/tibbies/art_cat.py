@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from px import *  # noqa: E402,F401
+import behind  # noqa: E402
 
 sh = Sheet("cat", max_width=216)     # one cat to a row
 
@@ -36,6 +37,8 @@ CATS = ("calpurnia", "kiko", "leo", "sprinkles")
 POSES = ("sit_0", "sit_1", "walk_0", "walk_1", "walk_2", "walk_3", "sleep_0", "sleep_1", "portrait")
 SIZES = {"sit": (17, 17), "walk": (25, 12), "sleep": (19, 10), "portrait": (32, 32)}
 ANCHORS = {"sit": (8, 16), "walk": (12, 11), "sleep": (9, 9), "portrait": (0, 0)}
+
+UP_ANCHOR = (12, 19)                                # <id>_walkup_0/1, 25x20: from behind, with room for a tail held up
 
 GLINT = "#fffdf8"
 WHITE = "#f8f5ee"
@@ -530,6 +533,9 @@ def anchor_of(pose):
 for _cat in CATS:
     for _pose, _im in frames_of(_cat):
         sh.add_img("%s_%s" % (_cat, _pose), _im, anchor=anchor_of(_pose))
+for _cat in CATS:                                    # walking away, seen from behind (drawn in behind/)
+    for _f in (0, 1):
+        sh.add_img("%s_walkup_%d" % (_cat, _f), behind.frame(_cat, _f), anchor=UP_ANCHOR)
 for _pose in POSES:                                  # the old names: Calpurnia
     sh.add_img(_pose, sh.get("calpurnia_" + _pose).copy(), anchor=anchor_of(_pose))
 
@@ -542,6 +548,10 @@ def check():
             for x in range(im.width):
                 assert p[x, y][3] in (0, 255), "%s has a semi-transparent pixel at %d,%d" % (n, x, y)
                 assert p[x, y][:3] != (0, 0, 0) or p[x, y][3] == 0, "%s has a pure black pixel at %d,%d" % (n, x, y)
+    for cat in CATS:
+        for f in (0, 1):
+            im = sh.get("%s_walkup_%d" % (cat, f))
+            assert im.size == (25, 20) and im.getbbox()[3] == 20, "%s_walkup_%d" % (cat, f)
     for cat in CATS + ("",):
         for pose in POSES:
             n = (cat + "_" if cat else "") + pose
@@ -555,7 +565,7 @@ def check():
                 assert any(im.getpixel((x, im.height - 1))[3] for x in range(im.width)), "%s floats" % n
             if cat == "":
                 assert im.tobytes() == sh.get("calpurnia_" + pose).tobytes(), "%s is not Calpurnia" % n
-    assert len(names) == len(POSES) * (len(CATS) + 1), "unexpected frames: %r" % names
+    assert len(names) == len(POSES) * (len(CATS) + 1) + 2 * len(CATS), "unexpected frames: %r" % names
     for pose in POSES:                               # no two cats may come out the same
         seen = {}
         for cat in CATS:

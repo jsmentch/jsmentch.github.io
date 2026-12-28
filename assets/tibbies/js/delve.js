@@ -1456,8 +1456,7 @@
     if (st === "sit" || st === "scared") return TB.friendSpr(who, "sit_0");
     if (moving || st === "run") {
       var f = Math.floor(t * (st === "run" ? 10 : 7)) % 2;
-      // sideways, and walking away up the screen too (there is no picture from behind: it keeps the side it
-      // last showed, as in the valley). Only coming toward the viewer is the front trot.
+      if (base === "up" && TB.has(TB.friendSpr(who, "walkup_0"))) return TB.friendSpr(who, "walkup_" + f);
       if (base !== "down" && TB.has(TB.friendSpr(who, "walkside_0"))) { O.flip = !!d.faceL; return TB.friendSpr(who, "walkside_" + f); }
       key = TB.friendSpr(who, "walk_" + f);
       if (TB.has(key)) return key;
@@ -1467,11 +1466,12 @@
 
   // a cat has walk, sit and sleep frames and no others. It walks for any kind of movement, facing the way
   // it last went sideways (d.faceL: straight up or down keeps the last flip), and sits for everything else.
-  function catFrame(d, st, t, moving) {
+  function catFrame(d, base, st, t, moving) {
     var who = d.friend, key;
     O.flip = false;
     if (st === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(t * 0.7) % 2));
     if (moving || st === "run") {
+      if (base === "up" && TB.has(TB.friendSpr(who, "walkup_0"))) return TB.friendSpr(who, "walkup_" + (Math.floor(t * (st === "run" ? 10 : 7)) % 2));
       key = TB.friendSpr(who, "walk_" + (Math.floor(t * (st === "run" ? 13 : 8)) % 4));
       if (TB.has(key)) { O.flip = !!d.faceL; return key; }
     }
@@ -1495,7 +1495,7 @@
     O.flip = false;
     if (pose === "portrait") { key = d.friend ? TB.friendSpr(d.friend, "portrait") : null; return key && TB.has(key) ? key : null; }
     if (d.friend) { if (d.dir === "left") d.faceL = true; else if (d.dir === "right") d.faceL = false; }
-    if (d.cat) return catFrame(d, st, t, moving);
+    if (d.cat) return catFrame(d, base, st, t, moving);
     if (d.friend) return friendFrame(d, base, st, t, moving, bark, spin);
     if (live) O.flip = d.dir === "left";
     if (d.pup && TB.has("tibbie/pup_down_idle")) return pupFrame(base, st, t, moving, bark, spin);
