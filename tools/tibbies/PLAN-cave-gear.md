@@ -169,3 +169,8 @@ All four at level 3: about 30. Level 5: about 40. Each five floors past 20 asks 
 
 Next, as a version of its own: be anyone in the valley (friends and cats too), unlocked by beating the game. The start stays a tibbie.
 Today that is only for a new game (`st.as`, picked under New game once won) and for one dream (`st.delve.as`); what is missing is changing in the middle of a game, and dressing them up.
+
+## Version 2.2.1 (2026-12-28)
+
+- Fixed: cats stand a moment before they sit, as the dogs do (valley and caves).
+- Fixed: leaving right after starting a new game no longer brings François's welcome up on the title screen.

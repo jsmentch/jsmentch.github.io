@@ -664,6 +664,7 @@
   };
   Cat.prototype.update = function (dt) {
     this.t += dt;
+    if (this.state === "walk") this.standT = 2.4; else if (this.standT > 0) this.standT -= dt;
     if (this.petT > 0) this.petT -= dt;
     if (this.awakeT > 0) this.awakeT -= dt;
     if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
@@ -703,9 +704,13 @@
     var who = this.id || "calpurnia";
     var n = Math.floor(this.t * (this.pace > 40 ? 11 : 6));
     var way = this.dir === "up" ? "walkup_" : this.dir === "down" ? "walkdown_" : "";
-    this.back = !!way && this.state === "walk" && TB.has(TB.friendSpr(who, way + "0"));   // from behind, or from in front: never mirrored
+    // just stopped: it stands as it was a moment, and then sits (so it does not spring up under your nose)
+    this.stands = this.state === "sit" && this.standT > 0 && !(this.petT > 0);
+    if (this.stands) n = 1;
+    var up = this.state === "walk" || this.stands;
+    this.back = !!way && up && TB.has(TB.friendSpr(who, way + "0"));   // from behind, or from in front: never mirrored
     if (this.back) return TB.friendSpr(who, way + (n % 2));
-    if (this.state === "walk") return TB.friendSpr(who, "walk_" + (n % 4));
+    if (up) return TB.friendSpr(who, "walk_" + (n % 4));
     if (this.state === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(this.t * 0.7) % 2));
     return TB.friendSpr(who, "sit_" + (Math.floor(this.t * 1.3) % 5 === 0 ? 1 : 0));
   };
@@ -715,7 +720,7 @@
     if (al <= 0) return;
     ctx.fillStyle = "rgba(28,20,32," + (0.25 * al) + ")";
     ctx.fillRect(sx - hw, sy - 1, hw * 2, 2);
-    TB.spr(ctx, key, sx, sy, { flip: this.flip && this.state === "walk" && !this.back, alpha: al < 1 ? al : undefined });
+    TB.spr(ctx, key, sx, sy, { flip: this.flip && (this.state === "walk" || this.stands) && !this.back, alpha: al < 1 ? al : undefined });
     if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? 6 : 0), sy - (f ? f.h : 14) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Cat = Cat;

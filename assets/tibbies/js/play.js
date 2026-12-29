@@ -570,6 +570,7 @@
       "Find them, {name}. Bring them home.",
     ]).map(function (l) { return game.fmt(l, { name: st.name }); });
     setTimeout(function () {
+      if (TB.scene !== play || TB.state !== st || play.francois !== fr) return;   // (left again already: he says it next time)
       TB.say(lines, {
         who: TB.whoDog(fr), onDone: function () {
           st.flags.intro = 1;

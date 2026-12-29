@@ -42,6 +42,7 @@
     if (state === "bark") hop = 2;
     if (state === "happy" || state === "dance") hop = cat ? Math.abs(Math.sin(t * 7)) * 3 : 0;
     var way = dir === "up" ? "walkup_" : dir === "down" ? "walkdown_" : "";
+    if (cat && state === "idle") { go = true; f = 1; }   // (standing still, as the dogs do: it sits when told to)
     if (cat && go && way && state !== "dig" && TB.has(k(way + "0"))) { key = k(way + (f % 2)); go = false; }   // (from behind, or from in front: never mirrored)
     else if (cat) key = go ? k("walk_" + (f % 4)) : state === "sleep" || state === "sploot" ? k("sleep_" + (Math.floor(t * 0.7) % 2)) : k("sit_" + (Math.floor(t * 1.3) % 5 === 0 ? 1 : 0));
     else if (state === "sleep" || state === "sploot") key = k("lie_" + (Math.floor(t * 0.7) % 2));

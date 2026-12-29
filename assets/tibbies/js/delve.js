@@ -1497,6 +1497,11 @@
     O.flip = false;
     if (pose === "portrait") { key = d.friend ? TB.friendSpr(d.friend, "portrait") : null; return key && TB.has(key) ? key : null; }
     if (d.friend) { if (d.dir === "left") d.faceL = true; else if (d.dir === "right") d.faceL = false; }
+    // (a friend or a cat who has just stopped stands a moment before sitting)
+    if (d.friend && live) {
+      if (moving) d.movedAt = R.time;
+      else if (!st && !bark && !(spin > 0) && R.time - d.movedAt < 2.4) { moving = true; t = d.cat ? 0.15 : 0; }
+    }
     if (d.cat) return catFrame(d, base, st, t, moving);
     if (d.friend) return friendFrame(d, base, st, t, moving, bark, spin);
     if (live) O.flip = d.dir === "left";
