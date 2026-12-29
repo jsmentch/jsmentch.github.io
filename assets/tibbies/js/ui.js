@@ -293,7 +293,7 @@
   };
 
   // Cards are laid out in the caves, or more are on their way: toasts wait until they are picked, or they would lie on top of them
-  function cardsUp() { var R = TB.delve && TB.delve.run && TB.delve.run(); return !!(R && R.phase === "play" && (R.cards || R.cardOut || R.grant > 0 || R.pendingLevels > 0)); }
+  function cardsUp() { var R = TB.delve && TB.delve.run && TB.delve.run(); return !!(R && R.phase === "play" && (R.cards || R.cardOut || R.grant > 0 || R.pendingLevels > 0 || R.meet > 0 || (R.meets && R.meets.length))); }
   ui.update = function (dt) {
     ui.t += dt;
     if (ui.swallow) {

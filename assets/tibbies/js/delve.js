@@ -3360,11 +3360,17 @@
       gain: [!was ? "New! Level " + now : now > was ? "Level " + was + " > " + now : G.gearProgress(id, have)] };
   }
   // w: how likely (0: not just now). card: what it says. take: what it does.
+  // Two kinds of heart card, and the words never mix them up: NEW hearts (you can have more of them, for the whole
+  // dream) and hearts that are FILLED (ones you had and lost). The number is always what you really get.
+  function hearts(n) { return n === 0.5 ? "half a heart" : num(n) + (n === 1 ? " heart" : " hearts"); }
+  function newHearts(n) { return n === 0.5 ? "Half a new heart" : "+" + num(n) + (n === 1 ? " new heart" : " new hearts"); }
+  function fills(n) { return "Fills " + hearts(n); }
+  function moreHearts(a, b) { return "You go from " + num(a) + " hearts to " + num(b) + ". " + (b - a > 1 ? "They last" : "It lasts") + " this whole dream."; }
   var FINDS = {
     heart: { w: function (miss) { return miss > 0 ? 1.6 + miss * 0.2 : 0; },
       card: function (miss) {
-        var r = rnd(), n = r < CHEST.hearts[0] ? 1 : r < CHEST.hearts[1] ? 2 : 3;
-        return { n: n, title: n > 1 ? n + " Hearts" : "1 Heart", desc: "Feel better right now.", icon: "items/heart", rar: n > 1 ? n : 0, gain: ["Hearts +" + Math.min(n, miss / 2)] };
+        var r = rnd(), n = Math.min(r < CHEST.hearts[0] ? 1 : r < CHEST.hearts[1] ? 2 : 3, miss / 2);   // (never more than you have lost)
+        return { n: n, title: "Heart Refill", desc: n === miss / 2 ? "Fills up all the hearts you lost." : "Fills up hearts you lost.", icon: "items/heart", rar: n >= 2 ? Math.floor(n) : 0, gain: [fills(n)] };
       }, take: function (c) { heal(c.n * 2); } },
     bisc: { w: function () { return 1.8; },
       card: function (miss, boss) { var b = Math.round((10 + 90 * Math.pow(rnd(), 3)) * (boss ? 2 : 1) * R.s.bisc); return { n: b, title: b + " Biscuits", desc: "To take home.", icon: "items/biscuit", rar: b >= 120 ? 3 : b >= 60 ? 2 : 0, gain: ["Biscuits +" + b] }; },
@@ -3387,11 +3393,11 @@
     lucky: { w: function () { return R.promise > 0 ? 0 : 0.6; },
       card: function () { return { title: "Lucky Paw", desc: "Your next 2 level-ups have only great cards.", icon: "items/paw", rar: 2, gain: ["Great or better, 2 times"] }; },
       take: function () { R.promise = 2; } },
-    brave: { w: function () { return R.maxHp <= 2 * HEARTS - 2 ? 0.25 : 0; },
-      card: function () { return { title: "Bigger Heart", desc: "One more heart for the rest of this dream.", icon: "items/bubble_heart", rar: 3, gain: ["Hearts " + num(R.maxHp / 2) + " > " + num(R.maxHp / 2 + 1)] }; },
-      take: function () { R.boon.heart = (R.boon.heart || 0) + 1; recalc(); R.healPulse = 0.5; } },
+    brave: { w: function () { return R.maxHp <= 2 * HEARTS - 4 ? 0.25 : 0; },
+      card: function () { return { title: "Bigger Heart", desc: moreHearts(R.maxHp / 2, R.maxHp / 2 + 2), icon: "items/bubble_heart", rar: 3, gain: [newHearts(2)] }; },
+      take: function () { R.boon.heart = (R.boon.heart || 0) + 2; recalc(); R.healPulse = 0.5; } },
     turkey: { w: function (miss) { return miss >= 5 ? 0.6 : 0; },
-      card: function (miss) { return { title: "Turkey Dinner", desc: "Yum! Get all your hearts back.", icon: art2("turkey", "items/momo"), rar: 3, gain: ["Hearts +" + miss / 2] }; },
+      card: function (miss) { return { title: "Turkey Dinner", desc: "Yum! Fills up all the hearts you lost.", icon: art2("turkey", "items/momo"), rar: 3, gain: [fills(miss / 2)] }; },
       take: function () { heal(99); } },
     stone: { w: function () { return R.floor >= 3 ? 0.5 : 0; },
       card: function () { return { title: "Moonstone", desc: "The trader works these into cave gear.", icon: "items/moonstone", rar: 2, gain: ["Moonstones +1"] }; },
@@ -3472,9 +3478,9 @@
     });
     return pool;
   }
-  function helperArrives(x, y) {
+  function helperArrives(x, y, quiet) {
     var pool = helpersLeft(), i;
-    if (!pool.length) return;
+    if (!pool.length) return null;
     var def = pool[(rnd() * pool.length) | 0];
     freeSpot(x, y, 30);
     var c = joinPack(def);
@@ -3484,7 +3490,31 @@
     R.helper = def.id;
     for (i = 0; i < 5; i++) addFx(FX_SPR, c.x + rr(-8, 8), c.y - 12, 0.7 + i * 0.08, 0, rr(-14, 14), -20, "ui/i_heart");
     sfx("heart", 1, 1);
-    TB.toast(def.name + " came down to find you, and is staying." + (c.power ? " A new move: " + c.power.name + "." : ""), "ui/i_paw", 5.5);
+    if (!quiet) TB.toast(def.name + " came down to find you, and is staying." + (c.power ? " A new move: " + c.power.name + "." : ""), "ui/i_paw", 5.5);
+    return c;
+  }
+  // Begun from a checkpoint, the catching up goes in the order the way down would have gone: the cards of the floors
+  // before a helper comes, then the helper (everything waits while you say hello), then the rest of the cards.
+  // R.meets: how many cards are still to come when each one arrives. True while somebody is arriving.
+  function meeting(dt) {
+    var c, i;
+    if (R.meet > 0) {
+      R.meet -= dt;
+      updateFx(dt);   // (the banner with it)
+      for (i = 0; i < R.comps.length; i++) if (R.comps[i].hop > 0) R.comps[i].hop -= dt;
+      if (R.meet < 2.1 && input.pressed("confirm")) { input.consume("confirm"); R.meet = 0; }
+      if (R.meet <= 0) { R.meet = 0; R.banner = null; }
+      return true;
+    }
+    if (R.pendingLevels || !R.meets) return false;
+    if (!R.meets.length && !R.grant && R.floorBanner) { R.banner = R.floorBanner; R.floorBanner = null; }   // all caught up: now the floor begins
+    if (!R.meets.length || R.grant > R.meets[0]) return false;
+    R.meets.shift();
+    c = helperArrives(R.pl.x, R.pl.y, true);
+    if (!c) return false;
+    R.meet = 2.6;
+    R.banner = { title: c.twin ? c.name + " and " + c.twin.name + " are here!" : c.name + " is here!", sub: "Come down to find you." + (c.power ? " New move: " + c.power.name + "." : ""), t: 0 };
+    return true;
   }
 
   // Jampa does not walk with you down here: he goes up, now that somebody has come, and waits by the cave door.
@@ -3860,10 +3890,10 @@
     rally: { title: "Big Bark: Rallying Bark", desc: "After your Big Bark, the whole pack is stronger.", icon: "delve/bark_cone", max: 1, w: 1.3, say: "+35% power for 2.5s", fix: 2, big: true },
     paws: { title: "Quick Paws", desc: "The whole pack runs faster.", icon: "items/paw", max: 5, w: 1.6 },
     nose: { title: "Good Nose", desc: "Grab things from farther away.", icon: "delve/pick_magnet", max: 4, w: 1.4 },
-    heart: { title: "Brave Heart", desc: "Now you can take more bumps.", icon: "items/heart", max: 6, w: 1.6 },
+    heart: { title: "Brave Heart", desc: "You can have more hearts.", icon: "items/heart", max: 6, w: 1.6 },
     lucky: { title: "Lucky Tail", desc: "Find more biscuits. Get better cards.", icon: "items/biscuit", max: 5, w: 1.2 },
-    wind: { title: "Second Wind", desc: "Green bean snack! Get two hearts back.", icon: "items/green_bean", w: 1 },
-    turkey: { title: "Turkey Dinner", desc: "Yum! Get all your hearts back.", icon: "items/turkey", w: 0.5, fix: 2 },
+    wind: { title: "Second Wind", desc: "Green bean snack! Fills up hearts you lost.", icon: "items/green_bean", w: 1 },
+    turkey: { title: "Turkey Dinner", desc: "Yum! Fills up all the hearts you lost.", icon: "items/turkey", w: 0.5, fix: 2 },
     cheese: { title: "Cheese", desc: "Yum! The whole pack gets much stronger for a while.", icon: "items/cheese", w: 0.5 },
   };
 
@@ -3941,7 +3971,7 @@
   // Try a card on, read everything before and after, and take it off again. Only what changed is worth saying.
   function gains(c) {
     var g = GENERIC[c.kind];
-    if (c.kind === "wind" || c.kind === "turkey") return ["Hearts +" + Math.min(c.kind === "wind" ? 2 : 99, (R.maxHp - R.hp) / 2)];
+    if (c.kind === "wind" || c.kind === "turkey") return [fills(Math.min(c.kind === "wind" ? 2 : 99, (R.maxHp - R.hp) / 2))];
     if (c.kind === "cheese") return ["+60% power for " + adds("cheese", c.cheese.secs) + "s"];
     var p = c.p, read = function () { return p ? moveStats(p) : packStats(); }, was = read(), now, out = [], k;
     var keep = { up: R.up, boon: R.boon, bm: R.bm, bp: R.bp, hp: R.hp, maxHp: R.maxHp, armor: R.armor, maxArmor: R.maxArmor }, pk = p && { lvl: p.lvl, plus: p.plus, mult: p.mult, master: p.master, pw: p.pw, rg: p.rg, sp: p.sp, lo: p.lo, dp: p.dp, ct: p.ct, sz: p.sz };
@@ -3963,6 +3993,7 @@
     });
     c.raw.forEach(function (q) {
       var n = q[0], a = q[1], b = q[2], u = q[3];
+      if (c.kind === "heart") { if (n === "Hearts") { out.push(newHearts(b - a)); c.desc = moreHearts(a, b); } else out.push("+" + num(b - a) + " armor"); return; }
       // (hearts, bones and other things one can count need no percentage, and neither does a percentage)
       var d = u === "%" || !a || COUNTED[n] || c.way === "speed" && u === "s" ? "" : " (" + (b > a ? "+" : "-") + Math.round(Math.abs(n === "Speed" ? (b - a) / 64 : b / a - 1) * 100) + "%)";   // (your paws: so much of the speed you began with)
       out.push(a ? n + " " + num(a, u) + " > " + num(b, u) + d : n + " " + num(b, u));
@@ -4856,8 +4887,10 @@
       // a dream that starts deeper starts a little grown: the cards come up one by one before the first wave
       R.grant = R.grants = picks;
     }
-    // and whoever would have come down after a tenth floor on the way is there from the start
-    for (var i = 10; i < from; i += 10) helperArrives(R.pl.x, R.pl.y);
+    // and whoever would have come down after a tenth floor turns up when the cards have got that far (see meeting)
+    R.meets = [];
+    if (picks > 0) { R.floorBanner = R.banner; R.banner = null; }   // (the floor's own banner waits until then)
+    for (var i = 10; i < from; i += 10) R.meets.push(Math.max(0, picks - startPicks(i + 1)));
   }
   function back() {
     if (R.phase !== "card" || R.exited) return;
@@ -5284,6 +5317,7 @@
       if (R.cardOut) { stepSparks(R.cardSparks, dt); updateFx(dt); R.cardOut.t += dt; if (R.cardOut.t >= R.cardOut.life) R.cardOut = null; return; }
       if (R.mast) { updateMast(dt); return; }
       if (R.mastQ.length && !R.falling) { beginMast(); return; }
+      if (meeting(dt)) return;
       // a run begun from a checkpoint is handed its level-ups one at a time, before anything moves
       if (R.grant > 0 && !R.pendingLevels) { R.grant--; R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; }
       if (R.pendingLevels > 0 && !R.falling) { openLevelCards(); if (R.cards) return; }

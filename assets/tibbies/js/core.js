@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.3.3";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.3.4";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils

@@ -953,8 +953,8 @@
   }
   function chatFrancois(fr) {
     var st = TB.state;
-    var pool = fr.place === "cafe" && !francoisWalking() ? S("francois.idle_cafe", ["Outdoor dining. The only civilised way to eat."]) : S("francois.idle_wall", ["Nothing to report. That is the best kind of report."]);
-    if (st.seenEnding && Math.random() < 0.5) pool = S("francois.after", pool);
+    var pool = francoisWalking() ? S("francois.idle_walk", ["Lead on. I'm right behind you."]) : fr.place === "cafe" ? S("francois.idle_cafe", ["Outdoor dining. The only civilised way to eat."]) : S("francois.idle_wall", ["Nothing to report. That is the best kind of report."]);
+    if (st.seenEnding && !francoisWalking() && Math.random() < 0.5) pool = S("francois.after", pool);
     TB.say([one(present(pool))], { who: TB.whoDog(fr) });
   }
 
@@ -1450,12 +1450,31 @@
     return { name: w.name, portrait: w.portrait };
   }
 
+  // What somebody can sensibly be talking about just now: "walk" (out with you), "wall" (sitting up on the wall),
+  // "out" (on the way somewhere, or on the way home), or "home". The lines are kept under the same names.
+  function whereabouts(a) {
+    if (a.mode === "follow") return "walk";
+    if (a.outing) return a.outing.rest > 0 ? "wall" : "out";
+    return (a.cat ? a.homing || a.state === "walk" : a.mode === "home" || a.mode === "errand") ? "out" : "home";
+  }
+  play.whereabouts = whereabouts;
+  play.talkTo = function (a) { if (a.cat) petCat(a); else if (a.friend) talkFriend(a); else talkPerson(a); };
+  // the brothers, side by side on Granny's step or walking with you: only then are the lines about the two of them
+  function brothersTogether() {
+    var a = play.cats.leo, b = play.cats.sprinkles, w;
+    if (!a || !b) return false;
+    w = whereabouts(a);
+    return w === whereabouts(b) && (w === "walk" || (w === "home" && TB.dist(a.x, a.y, b.x, b.y) < 24));
+  }
+
   // Calpurnia: you find out what she thinks of you by what she does. (The cats who have something to ask
   // are talked to the way the friends are.)
   function petCat(c) {
     if (c.quest) { talkFriend(c); return; }
     var L = S("cat", null) || {}, bx = c.pal, pool;
-    if (c.withPal()) pool = c.asleep() ? L.asleep_with : bx && bx.asleep() ? L.with_asleep : L.with;
+    if (c.mode === "follow" && L.follow) pool = L.follow;
+    else if (whereabouts(c) === "wall" && L.wall) pool = L.wall;
+    else if (c.withPal()) pool = c.asleep() ? L.asleep_with : bx && bx.asleep() ? L.with_asleep : L.with;
     else if (c.state === "walk") pool = L.walking;
     else pool = c.asleep() ? L.asleep : L.pet;
     var line = one(pool || ["Calpurnia allows it."]);
@@ -1472,7 +1491,7 @@
   function talkFriend(f, face) {
     var st = TB.state, id = f.id, who = whoOf(face || f), L = S("friends." + id, null) || {}, lines = null, def = D.friends[id] || {};
     var seen = st.flags["friend_" + id] || 0, stage = game.friendStage(id), after = null, w = def.want || null;
-    var runs = (st.delve && st.delve.runs) || 0, told = 0;
+    var runs = (st.delve && st.delve.runs) || 0, told = 0, at = whereabouts(f);
     function said(flag) { if (st.flags[flag]) return true; st.flags[flag] = 1; return false; }
     // small talk never says the same thing twice running
     function fresh(pool) {
@@ -1512,10 +1531,20 @@
       if (play.cat && play.cat.withPal() && L.cat && Math.random() < 0.6) return fresh(L.cat);
       if (game.bossBeaten("boss_cone") && !said("braxton_deep")) return one(L.deep);
       if (st.pack.jampa && !said("braxton_jampa")) return one(L.jampa);
+      if (L[at]) return fresh(L[at]);   // not at the cave door just now
       if (!st.delve.runs) return fresh(Math.random() < 0.6 ? L.before : L.day);
       return fresh(Math.random() < 0.4 ? L.after : L.day);
     }
 
+    // the brothers, one of them off on a walk of his own: each has his own lines then
+    if (play.cats && (id === "sprinkles" || def.twin) && game.friendIn("leo") && !brothersTogether()) {
+      var own = f.asleep() ? L.asleep || [f.name + " is asleep."] : L[at === "home" ? "alone" : at] || [f.name + " blinks at you, slowly."];
+      TB.say([fresh(own)], { who: who, onDone: function () {
+        if (f.asleep()) { f.say("bubble_zzz", 2.4); return; }
+        game.fond("leo"); f.greet(); TB.sfx("heart");
+      } });
+      return;
+    }
     // Sprinkles has no errand of his own: lost, he is found by walking up to him; home, he is half of Leo
     if (id === "sprinkles") {
       if (f.where === "home" && play.cats.leo) { talkFriend(play.cats.leo, f); return; }
@@ -1591,11 +1620,12 @@
         lines = [fresh((runs && L.waiting_after && Math.random() < 0.4 ? L.waiting_after : L.waiting) || L.day)];
         // Leo: where his brother was last seen
         if (w && w.found) {
-          var at = st.flags[w.found] || 0;
-          after = "(" + (at >= 2 ? S("friends." + id + ".hint_3", "Sprinkles went further on, past the meadow.") : at === 1 ? S("friends." + id + ".hint_2", "Sprinkles was seen in the meadow.") : S("friends." + id + ".hint_1", "Sprinkles was seen near the garden.")) + ")";
+          var gone = st.flags[w.found] || 0;
+          after = "(" + (gone >= 2 ? S("friends." + id + ".hint_3", "Sprinkles went further on, past the meadow.") : gone === 1 ? S("friends." + id + ".hint_2", "Sprinkles was seen in the meadow.") : S("friends." + id + ".hint_1", "Sprinkles was seen near the garden.")) + ")";
         } else after = hint();
       }
-    } else if (id === "gonpo") {
+    } else if (id !== "braxton" && !def.twin && L[at]) lines = [fresh(L[at])];   // walking with you, up on the wall, or on the way
+    else if (id === "gonpo") {
       if (st.seenEnding && !said("gonpo_all")) lines = [one(L.all_home)];
       else if (TB.packSize() >= 10 && !said("gonpo_ten")) lines = [one(L.pack)];
       else lines = [fresh(TB.time.isNight() ? L.night : L.day)];
@@ -1998,7 +2028,7 @@
     if (!target) return;
     if (TB.player.state === "sit" || TB.player.state === "sploot") TB.player.setState("idle");
     if (target.kind === "dog") talkDog(target.ref);
-    else if (target.kind === "person") { if (target.ref.cat) petCat(target.ref); else if (target.ref.friend) talkFriend(target.ref); else talkPerson(target.ref); }
+    else if (target.kind === "person") { play.talkTo(target.ref); }
     else if (target.kind === "dig") startDig(target.ref);
     else if (target.kind === "act") doAct(target.ref);
   };

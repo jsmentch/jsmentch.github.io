@@ -1324,6 +1324,12 @@
   ],
   "vet_done": [
    "You went all the way through the waiting room. I never managed it without a biscuit after. So. Here is yours."
+  ],
+  "idle_walk": [
+   "Walks are good. Walks that end at a table are better.",
+   "I'm not slow. I'm being thorough.",
+   "I can stand on my hind legs, you know. I rarely do. One doesn't spend it all at once.",
+   "Lead on. I'm watching behind us. Somebody should."
   ]
  },
  "dedication": [
@@ -1560,7 +1566,20 @@
     "One bark. That is all you get.",
     "This is a gate now. You are on the wrong side of it."
    ],
-   "where": "Somebody very big keeps the monastery gate."
+   "where": "Somebody very big keeps the monastery gate.",
+   "walk": [
+    "I will walk where you walk. If something comes, it meets me first.",
+    "The gate is shut and the monk knows where I am. We have time.",
+    "You go in front. I like to see where you are."
+   ],
+   "out": [
+    "I am taking the long way round. It is good to look at things from the other side.",
+    "A short walk. I can hear the gate from here."
+   ],
+   "wall": [
+    "So this is what the little ones see. It is a good view. I will not tell them.",
+    "I came up to look. The road is quiet. I thought so."
+   ]
   },
   "braxton": {
    "meet": [
@@ -1595,7 +1614,7 @@
     "Braxton is asleep beside the way down. Even asleep he is in exactly the right place."
    ],
    "ask": [
-    "You would like company down there. I would like to give it. But I do not leave this door.",
+    "You would like company down there. I would like to give it. But somebody has to mind the door.",
     "The Cone is still at the bottom of the caves. When it has been shooed, I can go. Not before."
    ],
    "waiting": [
@@ -1651,7 +1670,20 @@
     "Stay behind me if you like. There is room.",
     "I am here. Nobody has to raise their voice."
    ],
-   "where": "Somebody very big minds the door of the Dream Caves, under the wall."
+   "where": "Somebody very big minds the door of the Dream Caves, under the wall.",
+   "walk": [
+    "I am right behind you. I am not hard to find.",
+    "It is good to walk. I sit a great deal, in my work.",
+    "Take your time. I have long legs and no hurry."
+   ],
+   "out": [
+    "I am stretching my legs. There is a lot of leg to stretch.",
+    "The cave will keep for a little while. I will not be long."
+   ],
+   "wall": [
+    "I came up to see the sky. The lookout was right about it. There is a lot of it.",
+    "I can see the cave door from here. It is still a door. Good."
+   ]
   },
   "fluff": {
    "meet": [
@@ -1694,6 +1726,21 @@
     "Is that... It is! It is a duck! It squeaks! Listen. Listen. It did it again!",
     "This is the best day. Yesterday was the best day too. This one is better.",
     "Ask for me when you go down into the caves. I shake my mane and things go away. It is great fun."
+   ],
+   "walk": [
+    "I am coming. Short legs, but a lot of steps.",
+    "This is nice. You go first. I like to see where we end up.",
+    "You know, in a past life, I was a professor."
+   ],
+   "out": [
+    "I am going for a walk. A small one. I am a small walker.",
+    "I will be back on my sand by and by. It waits for me.",
+    "You know, in a past life, I was a professor."
+   ],
+   "wall": [
+    "You can see my lake from here. It looks smaller. So do I, I expect.",
+    "It is breezy up here. Tongue out. Very good.",
+    "You know, in a past life, I was a professor."
    ]
   },
   "hana": {
@@ -1737,7 +1784,20 @@
     "Up! And down. On top of you. Hello!",
     "Is it a feather? It is not a feather. I shall pounce anyway."
    ],
-   "where": "Somebody small waits by the café in the village."
+   "where": "Somebody small waits by the café in the village.",
+   "walk": [
+    "Where are we going? No, do not tell me. I would like to prance there and find out.",
+    "I am keeping up beautifully. Look at my toes.",
+    "Everything smells new when there are two of us."
+   ],
+   "out": [
+    "I am on a small adventure. I will be back before anybody has finished their tea.",
+    "I am going the pretty way. All of my ways are the pretty way."
+   ],
+   "wall": [
+    "This is higher than the bench! I have been up here a while and I am not finished looking.",
+    "I can see the café from here. Somebody is at my table. I will allow it."
+   ]
   },
   "sam": {
    "meet": [
@@ -1780,7 +1840,20 @@
     "Everybody here? Good. Stay where I can see you.",
     "I know where they all are. There, and there. Go on!"
    ],
-   "where": "Somebody is out in the middle of the meadow, keeping an eye on everybody."
+   "where": "Somebody is out in the middle of the meadow, keeping an eye on everybody.",
+   "walk": [
+    "You are in front, and I am behind. That is everybody. Good.",
+    "I know the way back from here. I always know the way back.",
+    "Good pace. Nobody is lost. This is my kind of walk."
+   ],
+   "out": [
+    "I am going round to check on everybody. It is a good trip.",
+    "I am between two places. I know where both of them are."
+   ],
+   "wall": [
+    "You can see the whole meadow from here. I counted everybody. All there.",
+    "The lookouts have a good spot. I can see who is going where. I may come up more."
+   ]
   },
   "mochi": {
    "meet": [
@@ -1830,7 +1903,20 @@
     "Are you all right? You look all right. I will keep looking.",
     "I am here. I am just behind you. Carry on."
    ],
-   "where": "Somebody small and white waits by a campfire, far out in the forest."
+   "where": "Somebody small and white waits by a campfire, far out in the forest.",
+   "walk": [
+    "I am glad you asked me. It is easier to be out when it is the two of us.",
+    "If we go near the cave, I will hold my breath a little. Then I will be all right.",
+    "You keep looking back to see if I am here. I am. Thank you."
+   ],
+   "out": [
+    "I am having a little walk, all by myself. I am quite proud of it.",
+    "I will go back to my fire after this. It is nice to have somewhere to go back to."
+   ],
+   "wall": [
+    "It is high up here, but the stone is wide. I checked. I like it.",
+    "I can see the smoke from my fire. It is nice to see it from the other end."
+   ]
   },
   "kiko": {
    "meet": [
@@ -1856,13 +1942,13 @@
     "Kiko has the ball between two paws and is looking the other way. The ball is not fooled.",
     "Kiko is sitting in the one patch of sun on the deck. The sun moved. Kiko moved with it.",
     "Kiko blinks at you, slowly. You blink back. Something has been agreed.",
-    "Kiko is under a café chair, watching the plates go by. Nothing has fallen yet. Kiko has time.",
+    "Kiko is watching the plates go by at the café. Nothing has fallen yet. Kiko has time.",
     "Kiko turns a little, so that the cream patch on Kiko's chest is in the sun. There. Just so."
    ],
    "night": [
-    "Two pale green eyes under the ping-pong table. That is Kiko. The ball is in there somewhere too.",
-    "Kiko is out late, sitting on the deck rail, watching the moths. The moths are watching back.",
-    "Kiko rolls the ball off the deck in the dark, listens to it land, and goes down after it. Again."
+    "Two pale green eyes by the ping-pong table. That is Kiko. The ball is about here somewhere too.",
+    "Kiko is up late, watching the moths. The moths are watching back.",
+    "The ball has rolled off the deck in the dark. Kiko looks at you. It is not clear how it happened. Again."
    ],
    "asleep": [
     "Kiko is asleep in a patchwork heap, black and orange and cream, nose under tail.",
@@ -1872,7 +1958,20 @@
     "A slow blink. Everything nearby slows down to watch.",
     "One paw, lifted. Something small and loud thinks again."
    ],
-   "where": "Somebody is watching the ping-pong table in the village."
+   "where": "Somebody is watching the ping-pong table in the village.",
+   "walk": [
+    "Kiko is walking with you. Kiko would like it known that this was Kiko's idea.",
+    "Kiko trots along behind you, stopping to look at things you have missed.",
+    "Kiko sits when you sit and gets up when you get up. It is probably a coincidence."
+   ],
+   "out": [
+    "Kiko is on the way somewhere. Kiko gives you a nod and does not explain.",
+    "Kiko brushes past your side, tail up. It is as good as a hello."
+   ],
+   "wall": [
+    "Kiko is sitting on the wall, looking down at the whole valley. It seems to be in order.",
+    "Kiko looks out from the wall and blinks at the view, slowly. The view has been accepted."
+   ]
   },
   "leo": {
    "meet": [
@@ -1902,7 +2001,7 @@
     "Leo and Sprinkles sit side by side, looking down the road together. Nobody is missing from it.",
     "Leo is washing Sprinkles's ear. Sprinkles is washing Leo's ear. It is not clear who started.",
     "Two brown tabbies, two white chins, four green eyes. They blink at you one after the other.",
-    "Sprinkles gets up to look at something. Leo gets up too. They look at it together. It is a leaf.",
+    "Sprinkles is looking at something. Leo looks too. They look at it together. It is a leaf.",
     "Leo leans on Sprinkles. Sprinkles leans on Leo. Neither falls over. It is all in the angle."
    ],
    "together_asleep": [
@@ -1935,7 +2034,19 @@
    "hint_2": "Sprinkles was seen right across the valley, at the top of the forest.",
    "hint_3": "Sprinkles was seen deep in the forest, down in its far corner.",
    "hint_home": "Sprinkles is walking with you. Take him home to Leo.",
-   "where": "Somebody sits by Granny's house in the village, looking down the road."
+   "where": "Somebody sits by Granny's house in the village, looking down the road.",
+   "out": [
+    "Leo is out for a walk of his own. He looks back once, to where he left Sprinkles.",
+    "Leo stops to touch noses with you. Then on he goes, tail straight up. He will not be long."
+   ],
+   "wall": [
+    "Leo is up on the wall with his paws tucked under. You can see a lot of road from here.",
+    "Leo is looking out from the wall. He finds Granny's roof, and then he is content."
+   ],
+   "alone": [
+    "Sprinkles is out for a walk. Leo is keeping his place for him. He is not worried. Sprinkles comes back now.",
+    "Leo sits on Granny's step, with room beside him for one more. Sprinkles will be home soon."
+   ]
   },
   "sprinkles": {
    "seen_1": [
@@ -1961,6 +2072,18 @@
    "cave": [
     "One step behind Leo. Always exactly one.",
     "Whiskers forward. If Leo is going, so is he."
+   ],
+   "out": [
+    "Sprinkles is out for a wander. He bumps his head against you on the way past.",
+    "Sprinkles is on his way somewhere, tail up like a small flag. He knows the way home these days."
+   ],
+   "wall": [
+    "Sprinkles is sitting up on the wall. He has been to a good many of the places you can see from here.",
+    "Sprinkles looks out over the valley from the wall. He looks longest at Granny's step."
+   ],
+   "alone": [
+    "Leo is out for a walk. This time it is Sprinkles who waits. He is rather good at it.",
+    "Sprinkles is keeping Leo's place warm on Granny's step. He has moved into the middle of it."
    ]
   },
   "calpurnia": {
@@ -2003,6 +2126,15 @@
   "asleep_with": [
    "Calpurnia is asleep, tucked in against Braxton's chest. He is breathing as shallowly as a dog that size can.",
    "Calpurnia is curled up asleep in the crook of Braxton's front leg. She is purring in her sleep. You can feel it through the ground."
+  ],
+  "follow": [
+   "Calpurnia is walking with you, a little way back, as if you both happened to be going the same way.",
+   "Calpurnia looks up at you, blinks once, and waits to see which way you will go.",
+   "Calpurnia's tail touches your side. She is still here. She thought you might like to know."
+  ],
+  "wall": [
+   "Calpurnia is sitting on the wall as if it had been built for her. Nobody has told her otherwise.",
+   "Calpurnia looks out over the valley with round amber eyes. She finds the cave door, and Braxton's place beside it."
   ]
  }
 };

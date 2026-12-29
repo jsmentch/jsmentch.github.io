@@ -572,7 +572,7 @@
   }
   Cat.prototype.say = function (key, secs) { this.emote = key; this.emoteT = secs || 2; };
   // beside the big dog: at his place, and he is there too (not out walking with the player)
-  Cat.prototype.withPal = function () { return this.mode !== "follow" && this.state !== "walk" && this.at === this.spots.length - 1 && !!this.pal && !this.pal.mode; };
+  Cat.prototype.withPal = function () { return this.mode !== "follow" && this.state !== "walk" && this.at === this.spots.length - 1 && !!this.pal && !this.pal.mode && TB.dist(this.x, this.y, this.pal.x, this.pal.y) < 48; };   // (and not up on the wall, or put somewhere by the story)
   Cat.prototype.asleep = function () { return this.state === "sleep"; };
   Cat.prototype.pet = function () { this.petT = 4; this.say("bubble_heart", 2); if (this.state !== "sleep") this.stateT = Math.max(this.stateT, 5); };
   Cat.prototype.greet = function () { this.pet(); };
