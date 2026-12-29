@@ -75,6 +75,7 @@
   // the name others see: the tibbie's own, from the save, unless another was typed for the boards
   net.myName = function () { var own = load().on && typeof me.name === "string" ? TB.cleanName(me.name) : ""; return own || TB.cleanName(TB.state && TB.state.name) || "Pup"; };
   net.setName = function (v) { if (!load().on) return; me.name = TB.cleanName(v) || undefined; store(); };
+  net.typed = function () { return load().on && typeof me.name === "string" ? me.name : undefined; };   // (the name typed for the boards, if any)
   // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong and
   // biscuits given once (they then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
   net.want = null; net.noPong = false; net.noGiven = false;
@@ -84,7 +85,7 @@
     var v = mine(), s = load().sent || [];
     return me.on ? { p: me.okP ? Math.max(v[1], s[1] || 0) : 0, g: me.okG ? Math.max(v[2], s[2] || 0) : 0 } : null;
   };
-  function face() { return JSON.stringify([net.myName(), TB.look.of(TB.state)]); }
+  function face() { return JSON.stringify([net.myName(), TB.look.shown(TB.state)]); }
   net.signed = function () { if (load().on) { me.book = face(); store(); } };   // (their line in the guest book follows their name and coat)
   net.due = function (kind) {
     var st = TB.state, v = mine();
@@ -164,16 +165,21 @@
     var br = st.delve && st.delve.bestRun, run = br && br.f === f && net.goodRun(br) ? { t: br.t, g: br.g, u: br.u } : undefined;
     if (run && br.a) run.a = br.a;
     if (run && br.c) run.c = br.c;
-    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.of(st), run || 0]);
+    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.shown(st), run || 0]);
     if (me.sum === sum || (!f && !p && !g && (!me.book || me.book === face()))) { if (cb) cb(null); return; }
-    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, given: g, run: run }, function (r) {
+    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.shown(st), floor: f, pong: p, given: g, run: run }, function (r) {
       if (r.ok) { if (me.book) me.book = face(); me.sent = [Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG)]; if (!g || (r.rank && r.rank.given)) me.sum = sum; store(); }   // (an older server says nothing of what was given: ask it again later)
       if (cb) cb(r);
     });
   };
 
+  // A bug or a thought, for whoever made the game and nobody else. No name goes with it, and nobody has to join.
+  // kind: 0 a bug, 1 an idea, 2 something kind
+  net.LETTER_MAX = 300;
+  net.letter = function (kind, text, cb) { net.call("/letter", { kind: kind, text: text, v: TB.VERSION, touch: TB.input && TB.input.touch ? 1 : 0 }, cb); };
+
   // Biscuits for somebody else. A player: cb(answer), and the biscuits are only spent on an ok.
-  net.give = function (to, n, cb) { net.call("/give", { key: me.key, name: net.myName(), look: TB.look.of(TB.state), to: to, n: n }, cb); };
+  net.give = function (to, n, cb) { net.call("/give", { key: me.key, name: net.myName(), look: TB.look.shown(TB.state), to: to, n: n }, cb); };
   // A cause: kept in the save (owed) until the others can be told, which is once this player has joined them.
   var telling = false;
   net.tell = function (cb, last) {   // cb(the last answer, if there was one)
@@ -199,7 +205,7 @@
     function wire(s) {
       if (link.over) { s.close(); return; }
       ws = s;
-      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, net.myName(), TB.look.of(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
+      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, net.myName(), TB.look.shown(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
       s.onmessage = function (e) {
         var m = null;
         if (e.data === "pong") return;

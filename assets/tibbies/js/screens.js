@@ -20,9 +20,7 @@
           { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
           { label: "Bag", icon: "items/bone", keep: true, onPick: function () { screens.bag(); } },
           { label: "Pack Book", icon: "items/book", keep: true, onPick: screens.book },
-          // (somebody who is not a tibbie looks as they look: only the name is theirs to change)
-          st.as ? { label: "Your name", icon: "items/bandana", keep: true, onPick: function () { TB.askName("What is your name?", st.name, TB.look.rename, function () {}); } }
-            : { label: "Your tibbie", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
+          { label: st.as || (st.markings && st.markings.breed) ? "Your look" : "Your tibbie", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
           TB.net && TB.net.available() ? { label: "Score board", icon: "items/star", keep: true, onPick: function () { TB.board.show(); } } : null,
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
           { label: "Settings", icon: "items/bell", keep: true, onPick: screens.settings },
@@ -31,6 +29,12 @@
       },
     });
   };
+
+  // a saved game as a file on this computer or phone
+  function exportGame(st) {
+    var f = TB.store.toFile(st), ok = TB.giveFile(f.name, f.text);
+    TB.toast(ok ? "Exported as " + f.name + ". To play it somewhere else, upload it under Saved games." : "This browser will not make a file.", "ui/i_paw", 7);
+  }
 
   screens.settings = function () {
     var st = TB.state;
@@ -42,9 +46,37 @@
           { label: "Sound", right: st.settings.sound ? "on" : "off", icon: "items/bell", keep: true, onPick: flip("sound") },
           { label: "Music", right: st.settings.music ? "on" : "off", icon: "items/note", keep: true, onPick: flip("music") },
           { label: "How to play", icon: "items/bubble_question", keep: true, onPick: screens.help },
+          { label: "Export this game", icon: "ui/i_paw", iconDx: 3, iconDy: 4, keep: true, onPick: function () { TB.play.save(); exportGame(st); } },
+          TB.net && TB.net.available() ? { label: "Send feedback", icon: "items/letter", keep: true, onPick: screens.feedback } : null,
           TB.net && TB.net.on() ? { label: "Take me off the boards", icon: "items/letter", keep: true, onPick: TB.board.leave } : null,
         ].filter(Boolean);
       },
+    });
+  };
+
+  // a bug, an idea or a kind word, sent to the maker of the game. What was typed is kept until it has gone
+  var draft = "";
+  screens.feedback = function () {
+    function write(kind, title) {
+      return function () {
+        TB.askName(title, draft, function (v) {
+          draft = v;
+          TB.toast("Sending...", "items/letter", 2);
+          TB.net.letter(kind, v, function (r) {
+            if (r && r.ok) { draft = ""; TB.sfx("heart"); TB.toast("Sent. Thank you for helping!", "items/letter", 4); }
+            else TB.toast(r && r.why === "tomorrow" ? "The letter box is full for today. Your words are kept here: try tomorrow." : "It could not be sent just now. Your words are kept here: try again soon.", "items/letter", 6);
+          });
+        }, function () {}, { max: TB.net.LETTER_MAX, ok: "Send" });
+      };
+    }
+    TB.menu({
+      title: "Send feedback", width: 180, desc: false, hideUnder: true, sub: "Only the maker of the game reads it. Your name is not sent.",
+      items: [
+        { label: "Report a bug", icon: "items/bubble_exclaim", onPick: write(0, "What went wrong? Where were you, and what did you do just before?") },
+        { label: "Share an idea", icon: "items/star", onPick: write(1, "What would make the game better?") },
+        { label: "Say hello", icon: "items/heart", onPick: write(2, "What would you like to say?") },
+        { label: "Back" },
+      ],
     });
   };
 
@@ -242,6 +274,13 @@
       var dist = TB.dist(d.x, d.y, pl.x, pl.y);
       if (dist < bd) { bd = dist; best = d; }
     });
+    // and the friends who are not tibbies
+    (D.friendIds || []).forEach(function (id) {
+      var d = TB.play.animal(id);
+      if (!d || d.hidden || !game.bond(id) || d.asleep()) return;
+      var dist = TB.dist(d.x, d.y, pl.x, pl.y);
+      if (dist < bd) { bd = dist; best = d; }
+    });
     return best;
   }
 
@@ -312,6 +351,7 @@
     var SEP = { sep: true, id: "_friends" };   // the heading between the two parts of the list: never selected
     var entries = [TB.FRANCOIS].concat(D.roster || []);
     if (friendIds.length) entries = entries.concat([SEP], friendIds.map(function (id) { return F[id]; }));
+    entries = entries.concat([{ sep: true, id: "_stickers", stickers: true }], game.STICKERS.map(function (s) { return { sticker: s, id: "sticker_" + s.id, name: s.name }; }));
     function friendCount() { return game.friendCount ? game.friendCount() : friendIds.filter(function (id) { return game.friendIn(id); }).length; }
     var m = {
       kind: "book", sel: 0, scroll: 0, rows: 1, armed: -1,   // armed: the row a tap or the arrow keys chose
@@ -358,6 +398,7 @@
       // friend (the cat, with Braxton) has been met once that friend has.
       known: function (def) {
         if (def.sep) return 0;
+        if (def.sticker) return (st.stickers || {})[def.sticker.id] ? 2 : 3;   // 3: still to be earned (its name is no secret)
         if (def.friend) {
           if (game.friendIn(def.id)) return 2;
           if (game.friendStage(def.id) >= 1 || st.flags["friend_" + def.id]) return 1;
@@ -365,7 +406,7 @@
         }
         return def.id === "francois" || st.pack[def.id] ? 2 : st.met[def.id] ? 1 : 0;
       },
-      canWalk: function (def) { return def.sep || def.id === "francois" ? false : def.friend ? game.friendIn(def.id) : !!st.pack[def.id]; },
+      canWalk: function (def) { return def.sep || def.sticker || def.id === "francois" ? false : def.friend ? game.friendIn(def.id) : !!st.pack[def.id]; },
       toggle: function () {
         var def = entries[m.sel];
         if (!m.canWalk(def)) { TB.sfx("nope"); return; }
@@ -387,7 +428,7 @@
         if (entries[m.sel].sep) m.sel = Math.min(entries.length - 1, m.sel + 1);
         var d = entries[m.sel], kn = m.known(d);
         TB.text(ctx, "Pack Book", x + 9, y + 5, { font: "b" });
-        var count = d.friend ? "Friends " + friendCount() + " / " + friendIds.length : TB.packSize() + " / " + TB.TOTAL + " home";
+        var count = d.sticker ? "Stickers " + game.stickerCount() + " / " + game.STICKERS.length : d.friend ? "Friends " + friendCount() + " / " + friendIds.length : TB.packSize() + " / " + TB.TOTAL + " home";
         TB.text(ctx, count, x + w - 26, y + 7, { align: "right", color: TB.COL.inkSoft });
         // rows a finger can hit; upright there is a gutter on the right for the scroll arrows
         var listW = wide ? 100 : w - 28, rowH = touch ? 16 : 12, pad = Math.floor((rowH - 12) / 2);
@@ -405,15 +446,16 @@
           if (def.sep) {
             // the heading of the Friends page, with its own count
             ctx.fillStyle = "rgba(107,68,48,0.14)"; ctx.fillRect(lx - 2, ry - 1, listW + 2, rowH - 1);
-            TB.text(ctx, "Friends", lx + 2, ry + 1 + pad, { color: TB.COL.inkSoft });
-            TB.text(ctx, friendCount() + " / " + friendIds.length, lx + listW - 2, ry + 1 + pad, { align: "right", color: TB.COL.inkSoft });
+            TB.text(ctx, def.stickers ? "Stickers" : "Friends", lx + 2, ry + 1 + pad, { color: TB.COL.inkSoft });
+            TB.text(ctx, def.stickers ? game.stickerCount() + " / " + game.STICKERS.length : friendCount() + " / " + friendIds.length, lx + listW - 2, ry + 1 + pad, { align: "right", color: TB.COL.inkSoft });
             continue;
           }
           var k = m.known(def);
           if (i === m.sel) TB.hilite(ctx, lx - 3, ry - 2, listW + 4, rowH + 1);
           var walking = st.followers.indexOf(def.id) >= 0;
           TB.text(ctx, k ? def.name : "? ? ?", lx + 2, ry + 1 + pad, { color: k === 2 ? TB.COL.ink : TB.COL.dim });
-          if (k === 2) { if (walking) TB.spr(ctx, "ui/i_paw", lx + listW - 10, ry + 1 + pad, { tl: true }); }
+          if (def.sticker) { if (k === 2) TB.spr(ctx, "ui/i_star", lx + listW - 10, ry + 1 + pad, { tl: true }); }
+          else if (k === 2) { if (def.id !== "francois" && game.gold(def.id)) TB.spr(ctx, game.goldKey(), lx + listW - (walking ? 20 : 10), ry + 1 + pad, { tl: true }); if (walking) TB.spr(ctx, "ui/i_paw", lx + listW - 10, ry + 1 + pad, { tl: true }); }
           else if (k === 1) TB.spr(ctx, "ui/i_heart_empty", lx + listW - 10, ry + 1 + pad, { tl: true });
           // a tap selects; a second tap on the same row asks them to walk with you, or to stay home (as Enter does)
           (function (idx) {
@@ -439,6 +481,15 @@
         var dx = wide ? x + 8 + listW + 8 : x + 8, dy = wide ? y + 21 : ly + listH + 6;
         var dw = wide ? w - listW - 24 : w - 16, dh = y + h - dy - 8;
         TB.box(ctx, "ui/panel_light", dx, dy, dw, dh);
+        if (d.sticker) {
+          var sk = d.sticker, far = Math.min(sk.of, sk.n(st)), sy2 = dy + 38;
+          game.drawSticker(ctx, sk, dx + 10, dy + 7);
+          TB.text(ctx, TB.fit(sk.name, dw - 48, "b"), dx + 41, dy + 8, { font: "b" });
+          TB.text(ctx, kn === 2 ? "Earned!" : sk.of > 1 ? far + " / " + sk.of : "Not yet", dx + 41, dy + 22, { color: kn === 2 ? TB.COL.green : TB.COL.inkSoft });
+          TB.wrap(sk.desc, dw - 16).forEach(function (s, i2) { TB.text(ctx, s, dx + 8, sy2 + i2 * 10); far = sy2 + i2 * 10; });
+          TB.text(ctx, (kn === 2 ? "It came with " : "Comes with ") + sk.gift + " biscuits.", dx + 8, far + 14, { color: TB.COL.goldDark });
+          return;
+        }
         if (!kn) {
           TB.text(ctx, "Not met yet", dx + 8, dy + 7, { font: "b", color: TB.COL.inkSoft });
           var zone = D.zoneNames[d.zone] || "the monastery";
@@ -457,6 +508,7 @@
         var nameW = dw - 53 - (brave && !low ? 18 : 0);
         if (brave) TB.spr(ctx, TB.has("delve2/sticker") ? "delve2/sticker" : "ui/i_star", dx + dw - 22, dy + (low ? 28 : 4), { tl: true });
         TB.box(ctx, "ui/slot", dx + 6, dy + 6, 36, 36, 4);
+        function heartsRow() { var n = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, n >= 5 ? game.goldKey() : q < n ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
         if (d.friend) {
           var pk = TB.friendSpr(d.id, "portrait");
           if (TB.has(pk)) TB.spr(ctx, pk, dx + 8, dy + 8, { tl: true });
@@ -465,13 +517,13 @@
           var nf = TB.measure(cardName, "b") > nameW ? "f" : "b";   // too long even so (a narrower phone): the smaller letters, never a cut name
           TB.text(ctx, TB.fit(cardName, nameW, nf), dx + 47, dy + (nf === "b" ? 6 : 8), { font: nf });
           TB.text(ctx, TB.fit(d.breed || "", dw - 53), dx + 47, dy + 20, { color: TB.COL.inkSoft });
-          if (kn === 2) { TB.spr(ctx, "ui/i_heart", dx + 47, dy + 31, { tl: true }); TB.text(ctx, "Friend", dx + 58, dy + 31, { color: TB.COL.inkSoft }); }
+          if (kn === 2) heartsRow();
         } else {
           TB.drawPortrait(ctx, d.coat, d.markings, dx + 8, dy + 8, kn === 2 ? "happy" : "neutral", d.id === "francois" ? null : d.age, TB.faceStyle(d));
           TB.text(ctx, d.name, dx + 47, dy + 6, { font: "b" });
           var coat = (D.coats[d.coat] || {}).name || d.coat;
           TB.text(ctx, d.id === "francois" ? TB.fit(coat + " · Head Lookout", dw - 53) : coat + (d.age === "pup" ? " pup" : d.age === "elder" ? " · elder" : ""), dx + 47, dy + 20, { color: TB.COL.inkSoft });
-          if (kn === 2 && d.id !== "francois") { var hearts = game.hearts(d.id); for (var q = 0; q < 5; q++) TB.spr(ctx, q < hearts ? "ui/i_heart" : "ui/i_heart_empty", dx + 47 + q * 9, dy + 31, { tl: true }); }
+          if (kn === 2 && d.id !== "francois") heartsRow();
           else if (d.trait) TB.text(ctx, d.trait, dx + 47, dy + 31, { color: TB.COL.inkSoft });
         }
         var cy = dy + 46, tw = dw - 16, lines = [];
@@ -508,6 +560,7 @@
             if (d.powerName) para(move(d.power, d.powerName), TB.COL.blue);
             if (d.fact) para(d.fact, TB.COL.inkSoft);
           }
+          if (kn === 2 && d.id !== "francois") para(game.gold(d.id) ? "Gold heart: in the caves, that move starts at level 2." : "Five hearts make a gold heart. Say hello each day, or share a treat.", TB.COL.goldDark);
           if (brave) para("Has a brave sticker from the bottom of the Dream Caves.", TB.COL.goldDark);
         }
         var btnH = touch ? 22 : 16;   // "Walk with me": a proper target for a thumb
@@ -729,7 +782,7 @@
             var hop = d.fr || d.me ? 0 : (Math.sin(t * 0.7 + j * 1.9 + r) > 0.985 ? -1 : 0);
             ctx.fillStyle = "rgba(28,20,32,0.3)"; ctx.fillRect(dx - 7, dy - 3, 14, 3);
             var k2 = d.pup && TB.has("tibbie/pup_up_idle") ? "tibbie/pup_up_idle" : key;
-            if (d.me && st.as) TB.look.draw(ctx, { as: st.as }, "sit", "down", t, dx, dy, false, { shadow: false });
+            if (d.me && st.as) TB.look.draw(ctx, TB.look.mine(st), "sit", "down", t, dx, dy, false, { shadow: false });
             else TB.spr(ctx, k2, dx, dy + hop, { img: TB.coatImage(d.coat, d.markings) });
           }
           // (a cat is narrower than a lion: drawn after the row, so that no lion's shoulder is across her)
@@ -804,9 +857,10 @@
     var items = [];
     if (title.hasSave) items.push({ label: "Continue", onPick: function () { if (!TB.store.failed && TB.store.exists()) TB.store.load(); TB.setScene(TB.play); } });
     items.push({ label: "New game", onPick: function () {
-      if (title.hasSave) TB.confirm("Start over? The old valley will be forgotten.", "Start over", "Keep it", function (yes) { title.menuOpen = false; if (yes) newGame(); });
-      else newGame();
+      if (TB.store.games().length >= TB.store.MOST) { TB.say(["There is room for " + TB.store.MOST + " games. Delete one first, under Saved games."], { onDone: function () { title.menuOpen = false; savedGames(); } }); return; }
+      newGame();   // (the old one is kept: see begin)
     } });
+    items.push({ label: "Saved games", onPick: savedGames });
     items.push({ label: "About", onPick: function () {
       title.menuOpen = false;
       TB.say(["Little Lions is a small game about Tibetan spaniels.", "It was made for François, a tibbie who kept watch over his people for many years.", "If you have ever loved one of these little lions, this is for you too."]);
@@ -818,51 +872,84 @@
   // Nothing is forgotten until the name has been given: the designer can be backed out of (to the title),
   // and the name card has a Back button (to the designer, as it was left).
   function begin(set, back) {
-    TB.askName(set.as ? "What is your name?" : "What is your name, little lion?", "", function (name) {
+    TB.askName(set.as || (set.markings && set.markings.breed) ? "What is your name?" : "What is your name, little lion?", "", function (name) {
+      set.named = name;
+      if (!title.hasSave || TB.store.keep()) { start(!!title.hasSave); return; }
+      // this browser would not keep the old one as well
+      TB.confirm("No room to keep the old game too. Start over?", "Start over", "Keep it", function (yes) { title.menuOpen = false; if (yes) start(false); });
+    }, back);
+    function start(kept) {
+      var name = set.named, was = TB.state && TB.state.name;
       var carry = TB.net && TB.net.carry ? TB.net.carry() : null;
       TB.store.reset();
       var st = TB.state;
       if (carry && (carry.p || carry.g)) st.carry = carry;
-      if (TB.net) TB.net.setName("");   // (the boards go by the new one's name)
-      st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null;
+      if (TB.net) { TB.net.want = null; TB.net.setName(""); }   // (the boards go by the new one's name)
+      st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null; st.tint = set.tint || null;
       st.name = name || "Pup";
       st.started = true;
       title.menuOpen = false;
       TB.setScene(TB.play);
-    }, back);
+      if (kept) TB.toast((was || "Your old game") + (was ? "'s game" : "") + " is kept. Find it under Saved games on the title screen.", "ui/i_paw", 7);
+    }
+  }
+  // the games there are: play another, export or upload one, or delete one
+  function ago(t) {
+    var a = new Date(t || 0), b = new Date(), d = Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+    return d <= 0 ? "today" : d === 1 ? "yesterday" : d + " days ago";
+  }
+  function about(st) {
+    var n = Object.keys(st.pack || {}).length, best = (st.delve && st.delve.best) || 0;
+    return "Pack of " + n + ". " + (best ? "Deepest floor " + best + ". " : "") + "Last played " + ago(st.lastSeen) + ".";
+  }
+  function savedGames() {
+    title.menuOpen = true;
+    function back() { title.menuOpen = false; title.openMenu(); }
+    function play() { title.menuOpen = false; TB.setScene(TB.play); }
+    function upload() {
+      if (TB.store.games().length >= TB.store.MOST) { TB.say(["There is room for " + TB.store.MOST + " games. Delete one first."], { onDone: savedGames }); return; }
+      TB.askFile("Choose a game you exported before.", function (text) {
+        var r = text === null ? { why: "file" } : TB.store.fromFile(text);
+        if (r.ok) { TB.won(r.st); TB.sfx("heart"); TB.toast(r.st.name + "'s game is here. Pick it to play.", "ui/i_paw", 5); savedGames(); }
+        else TB.say([r.why === "room" ? "This browser has no room for another game." : "That is not a Little Lions game, or the file is damaged. Nothing was changed."], { onDone: savedGames });
+      }, savedGames);
+    }
+    var none = !TB.store.games().length;
+    TB.menu({
+      title: "Saved games", width: 186, onCancel: back, sub: none ? "No saved games yet." : null, titleRight: function () { return TB.store.games().length + " of " + TB.store.MOST; },
+      items: TB.store.games().map(function (g) {
+        var who = g.st.name || "Pup";
+        return { label: who, right: "Day " + (g.st.day || 1), icon: g.now ? "ui/i_check" : "ui/i_paw", iconDx: 3, iconDy: 4, desc: about(g.st) + (g.now ? " This is the one Continue opens." : ""), onPick: function () {
+          TB.menu({ title: who, width: 186, onCancel: savedGames, sub: about(g.st), items: [
+            { label: "Play this one", desc: g.now ? "The one Continue opens." : "The game you have now is kept too.", onPick: function () {
+              if (g.now) { if (!TB.store.failed) TB.store.load(); play(); return; }
+              if (TB.store.swap(g.id)) play(); else TB.say(["This browser has no room to change games just now. Nothing is lost."], { onDone: back });
+            } },
+            { label: "Export", desc: "Saves a file to keep, or to play somewhere else.", keep: true, onPick: function () { exportGame(g.st); } },
+            { label: "Delete", desc: "This game is gone for good.", onPick: function () {
+              TB.confirm("Delete " + who + "'s game for good?", "Delete", "Keep it", function (yes) {
+                if (yes) { TB.store.letGo(g.id); title.hasSave = TB.store.exists() || !!(TB.state && TB.state.started); }
+                savedGames();
+              });
+            } },
+            { label: "Back", onPick: savedGames },
+          ] });
+        } };
+      }).concat([{ label: "Upload a game", icon: "items/letter", desc: "Bring in a game from a file you exported.", onPick: upload }, { label: "Back", onPick: back }]),
+    });
   }
   function newGame() {
     title.menuOpen = true;
-    if (!TB.won()) { newTibbie(null, function () { title.menuOpen = false; }); return; }
-    // the game has been beaten: come back as anybody
-    TB.menu({
-      title: "Who are you?", width: 180, onCancel: function () { title.menuOpen = false; },
-      items: [
-        { label: "A tibbie", icon: "ui/i_paw", iconDx: 3, iconDy: 4, desc: "Design your own.", onPick: function () { newTibbie(null, newGame); } },
-        { label: "Another animal", icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "A mastiff, a collie, a cat. You have seen the valley through once, so come back as anybody.", onPick: newAnimal },
-      ],
-    });
+    // (the game has been beaten once: come back as anybody. The game you had is kept: see begin)
+    newLook(null, function () { title.menuOpen = false; });
   }
-  function newTibbie(was, back) {
+  function newLook(was, back) {
     was = was || { coat: "cream", markings: { bib: true } };
-    TB.look.design(was, function (r) { begin(r, function () { newTibbie(r, back); }); }, back);
-  }
-  function newAnimal() {
-    var m = TB.menu({
-      title: "Another animal", width: 186, twoTap: true, onCancel: newGame,
-      items: TB.look.ANIMALS.slice(1).map(function (id) {
-        var f = D.friends[id];
-        return { label: f.breed, right: "like " + f.name, desc: f.cat ? "Small, quick to sit, and nobody's fool." : f.small ? "Small, and in charge." : f.mid ? "Quick on the feet. Good company." : "Very big. Very gentle.", onPick: function () { begin({ as: id }, newAnimal); } };
-      }),
-    });
-    title.animal = function () {
-      var slim = view.w < 270;   // (looked at every time: a phone can be turned round)
-      m.cfg.x = slim ? undefined : 6; m.cfg.y = slim ? 72 : undefined; m.cfg.maxRows = slim ? 7 : undefined;
-      return ui.top() === m ? TB.look.ANIMALS[m.sel + 1] : null;
-    };
+    was.any = TB.won();
+    TB.look.design(was, function (r) { begin(r, function () { newLook(r, back); }); }, back);
   }
 
-  title.exit = function () { title.animal = null; ui.clear(); };
+  title.exit = function () { ui.clear(); };
 
   title.update = function (dt) {
     title.t += dt;
@@ -912,14 +999,6 @@
     if (!ui.busy() && Math.floor(t * 1.6) % 2 === 0) TB.text(ctx, input.touch ? "Tap to begin" : "Press Enter or click", cx, Math.round(h * 0.62) - 14, { align: "center", color: TB.COL.cream, shadow: TB.COL.plum });
     TB.text(ctx, "v" + TB.VERSION, w - 5, h - 23, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
     TB.text(ctx, "for François", w - 5, h - 12, { align: "right", color: TB.COL.cream, shadow: TB.COL.plum });
-    // who it would be, while choosing another animal
-    var an = title.animal && title.animal();
-    if (an) {
-      var narrow = w < 270, px = narrow ? Math.round(w / 2) : Math.min(w - 44, 198 + Math.round((w - 198) / 2)), py = narrow ? 12 : Math.round(h / 2) - 44;
-      TB.box(ctx, "ui/panel", px - (narrow ? 58 : 36), py - 6, narrow ? 116 : 72, narrow ? 62 : 100);
-      TB.spr(ctx, TB.friendSpr(an, "portrait"), px - (narrow ? 50 : 16), py + (narrow ? 8 : 0), { tl: true });
-      TB.look.draw(ctx, { as: an }, "walk", "right", t, px + (narrow ? 26 : 0), py + (narrow ? 48 : 84), false);
-    }
     if (!ui.busy()) ui.hot(0, 0, w, h, function () { title.openMenu(); });
   };
 })();

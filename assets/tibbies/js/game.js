@@ -214,7 +214,6 @@
     return out;
   };
   game.inPack = function (id) { return !!TB.state.pack[id]; };
-  game.hearts = function (id) { var p = TB.state.pack[id]; return p ? p.hearts || 1 : 0; };
 
   game.wantText = function (def) {
     var w = def.want;
@@ -389,6 +388,29 @@
   };
   var TRAIL_HALF = 7.5;   // half a tibbie's room on the trail: two tibbies walk 15 pixels apart
 
+  // ---- days out. By day a tibbie who lives here may go back for a few hours to where you first met, or to a place it
+  // is fond of. Which ones, and where to, goes by the day and the hour, so a reload finds them where they were. Towards
+  // evening they all come home. (A small pack stays together.)
+  var FOND = [[60, 39], [61, 46], [20, 45], [84, 52], [46, 55], [10, 16], [41, 31], [26, 36], [55, 46]];   // the cafe, the ping-pong table, the yak's meadow, the campfire, the beach, the hilltop bench, the garden, the path west, the village green
+  game.dayOut = function (id, clock) {
+    var st = TB.state, dog = TB.play.dogs[id], hour = Math.floor((clock === undefined ? st.clock : clock) / 60), k, h, at;
+    if (!dog || !dog.born || hour < 8 || hour >= 17 || TB.play.gathering || Object.keys(st.pack).length < 5) return null;
+    k = Math.floor((hour + TB.hash(id + "turn") % 3) / 3);
+    h = TB.hash("out" + k + id + st.day * 31);
+    if ((h >>> 5) % 5) return null;
+    at = (h >>> 12) % 2 ? FOND[TB.hash(id + "fond") % FOND.length] : [dog.born.tx, dog.born.ty];
+    return { key: st.day + ":" + k, tx: at[0], ty: at[1] };
+  };
+  function goOut(dog, out, there) {
+    var f = TB.world.nearestFree(out.tx, out.ty);
+    f = (f && TB.roomNear(f.tx, f.ty, dog)) || f;
+    if (!f) return false;
+    dog.out = out.key; dog.mode = "home"; dog.roam = true; dog.post = null; dog.path = null; dog.ignoreLock = true;
+    dog.home = { x: f.tx * T + 8, y: f.ty * T + 11, r: 30 };
+    if (there) { dog.x = dog.home.x; dog.y = dog.home.y; } else dog.goTo(f.tx, f.ty, null, { teleport: true, ignoreLock: true, limit: 9000 });
+    return true;
+  }
+
   game.assignRoles = function (now) {
     var st = TB.state, play = TB.play;
     if (!play || !play.dogs) return;
@@ -417,12 +439,14 @@
       if (dog.warming && id !== warmId) game.unwarm(dog);
       var fidx = st.followers.indexOf(id);
       if (fidx >= 0) {
+        dog.out = null;
         if (dog.mode !== "follow") { dog.mode = "follow"; dog.path = null; if (now && TB.player) { dog.x = TB.player.x; dog.y = TB.player.y; } }
         dog.followIndex = fi++; dog.ignoreLock = true; dog.lazy = false;
         fallIn(dog, id);
         return;
       }
       if (id === warmId) {
+        dog.out = null;
         // to the old monk's feet. Walking there is "script" mode (follow the path, then stay put); the monk's
         // own tick (play.js) tucks the dog in at om.feet and keeps it asleep.
         if (!dog.warming || dog.mode !== "script") {
@@ -434,6 +458,9 @@
         om.warmer = dog;
         return;
       }
+      var out = game.dayOut(id);
+      if (out && (dog.out === out.key || (!dog.warming && goOut(dog, out, now && !play.started)))) return;
+      if (dog.out) { dog.out = null; dog.roam = false; dog.path = null; }   // time to go home
       var slot = TB.world.slots[order + 1] || TB.world.slots[TB.world.slots.length - 1];
       var onWall = play.gathering || wallTurn(id);
       dog.ignoreLock = true;
@@ -447,7 +474,7 @@
         f = TB.roomNear(f.tx, f.ty, dog) || f;   // (and not on top of anybody)
         dog.home = { x: f.tx * T + 8, y: f.ty * T + 11, r: 40 };
         dog.seatSeeker = true;
-        dog.goTo(f.tx, f.ty, null, { teleport: true, ignoreLock: true });
+        dog.goTo(f.tx, f.ty, null, { teleport: true, ignoreLock: true, limit: 9000 });
       }
       if (now && dog.mode === "post" && !play.started) { dog.x = slot.tx * T + 8; dog.y = slot.ty * T + 11; }
     });
@@ -878,32 +905,20 @@
   };
 
   // ---------------------------------------------------------------- hearts
+  // (the counting is in deeds.js: game.fond, once a day, and game.warm)
   game.nuzzle = function (dog) {
-    var st = TB.state, p = st.pack[dog.id];
     dog.say("bubble_heart", 1.6);
     dog.wag = true;
-    st.stats.pets++;
-    if (p && p.petDay !== st.day && (p.hearts || 1) < 5) {
-      p.petDay = st.day;
-      p.pets = (p.pets || 0) + 1;
-      if (p.pets >= (p.hearts || 1) * 2) {
-        p.pets = 0; p.hearts = (p.hearts || 1) + 1;
-        TB.sfx("heart");
-        TB.toast(dog.name + " trusts you more.  " + p.hearts + " / 5 hearts", "items/heart", 3);
-      }
-    }
+    TB.state.stats.pets++;
+    game.fond(dog.id);
   };
   // a treat from the bag raises hearts faster
   game.giveTreat = function (dog, itemId) {
-    var st = TB.state, p = st.pack[dog.id];
-    if (!p || !TB.inv.take(itemId)) return;
-    dog.setState("happy"); dog.say("bubble_heart", 2);
+    if (!game.bond(dog.id) || !TB.inv.take(itemId)) return;
+    if (dog.friend || dog.cat) { if (dog.awakeT !== undefined) dog.awakeT = Math.max(dog.awakeT || 0, 20); dog.greet(); } else dog.setState("happy");
+    dog.say("bubble_heart", 2);
     TB.sfx("heart");
-    p.pets = (p.pets || 0) + 2;
-    if ((p.hearts || 1) < 5 && p.pets >= (p.hearts || 1) * 2) {
-      p.pets = 0; p.hearts = (p.hearts || 1) + 1;
-      TB.toast(dog.name + " trusts you more.  " + p.hearts + " / 5 hearts", "items/heart", 3);
-    }
+    game.warm(dog.id, 2);
   };
 
   // ---------------------------------------------------------------- the spine: five parts

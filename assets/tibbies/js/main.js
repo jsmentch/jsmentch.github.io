@@ -204,6 +204,7 @@
     if (loading) loading.textContent = "Fetching the pack… " + Math.round(p * 100) + "%";
   }).then(function () {
     if (loading) loading.parentNode.removeChild(loading);
+    if (TB.dressFriends) TB.dressFriends();
     if (TB.audio && TB.audio.init) TB.audio.init();
     TB.ready = true;
     TB.setScene(TB.title);

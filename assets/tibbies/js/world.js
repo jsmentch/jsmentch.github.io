@@ -672,7 +672,7 @@
   function placeForage() {
     world.forage = [];
     var n = 0;
-    function node(item, key, tx, ty, emptyKey, wholesale) {
+    function node(item, key, tx, ty, emptyKey, wholesale, roam) {
       if (!wholesale && !free(tx, ty)) {
         // look nearby
         var found = false;
@@ -684,6 +684,8 @@
       var id = "f" + n++;
       var o = obj(key, tx, ty, { solid: false, act: { type: "forage", item: item, id: id, emptyKey: emptyKey, fullKey: key } });
       o.forageId = id;
+      // what is only lying there turns up somewhere else each day (world.scatter); a berry bush has roots
+      if (!emptyKey) o.roam = roam || { zone: zoneIdAt(tx, ty) };
       world.forage.push(o);
     }
     var fr = TB.rng(77);
@@ -696,7 +698,7 @@
         if (tx < 3 || ty < 3 || tx > W - 4 || ty > H - 4) continue;
         if (wholesale ? !clearGround(tx, ty) : !free(tx, ty)) continue;
         if (terrains && terrains.indexOf(getT(tx, ty)) < 0) continue;
-        node(item, key, tx, ty, emptyKey, wholesale);
+        node(item, key, tx, ty, emptyKey, wholesale, { zone: zoneId, on: terrains });
         placed++;
       }
     }
@@ -721,8 +723,8 @@
     many(2, "courtyard", "flower", "items/flower", null, [GRASS, MEADOW], true);
     // new nodes go last, so the ones above keep their places and ids. Two windfalls for Pickle's apple tree:
     // one by the bridge, one by the camp.
-    node("apple", "items/apple", 77, 40);
-    node("apple", "items/apple", 81, 51);
+    node("apple", "items/apple", 77, 40, null, false, { near: [77, 40, 5] });
+    node("apple", "items/apple", 81, 51, null, false, { near: [81, 51, 5] });
   }
 
   function collectDigCandidates() {
@@ -754,6 +756,40 @@
       }
     });
     return out;
+  };
+
+  // Where today's finds lie: the same all day, somewhere else tomorrow, and not the same in two saves (`salt`).
+  // taken(tx, ty): tiles to leave alone (a dig spot, a decoration, where somebody sits)
+  world.scatter = function (day, salt, taken) {
+    var full = {}, put = [];
+    world.objects.forEach(function (o) {
+      if (o.roam) return;
+      full[o.tx + "," + o.ty] = 1;
+      // nothing lies hidden behind a trunk or a crown
+      if (o.layer === 1 && /^nature\/(tree_|pine_|snow_pine)/.test(o.key)) { full[o.tx + "," + (o.ty - 1)] = 1; full[o.tx + "," + (o.ty - 2)] = 1; }
+    });
+    function fits(o, i, apart) {
+      var x = i % W, y = Math.floor(i / W), k, m = o.roam.near;
+      if (full[x + "," + y] || (taken && taken(x, y))) return false;
+      if (m ? TB.dist(x, y, m[0], m[1]) > m[2] : o.roam.on && o.roam.on.indexOf(getT(x, y)) < 0) return false;
+      for (k = 0; k < put.length; k++) if (TB.dist(x, y, put[k][0], put[k][1]) < apart) return false;
+      return true;
+    }
+    world.forage.forEach(function (o) {
+      if (!o.roam) return;
+      // dice of its own, so one that has to look twice does not move the rest
+      var r = TB.rng(((salt | 0) ^ TB.hash(o.forageId + ":" + day)) >>> 0), z = world.zoneById[o.roam.zone || zoneIdAt(o.roam.near[0], o.roam.near[1])], c = world.digCandidates[z.id].filter(function (i) {
+        var x = i % W, y = Math.floor(i / W);
+        return z.rects.some(function (q) { return x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]; });
+      }), fit;
+      fit = c.filter(function (i) { return fits(o, i, 4); });
+      if (!fit.length) fit = c.filter(function (i) { return fits(o, i, 1); });
+      if (!fit.length) { put.push([o.tx, o.ty]); return; }   // no room: it stays where it was
+      var to = r.pick(fit), tx = to % W, ty = Math.floor(to / W), dx = (tx - o.tx) * T, dy = (ty - o.ty) * T;
+      o.x += dx; o.y += dy; o.sy += dy; o.tx = o.act.tx = tx; o.ty = o.act.ty = ty;
+      put.push([tx, ty]);
+    });
+    world.objects.sort(function (a, b) { return a.sy - b.sy; });
   };
 
   // ---------------------------------------------------------------- queries

@@ -174,3 +174,35 @@ Today that is only for a new game (`st.as`, picked under New game once won) and 
 
 - Fixed: cats stand a moment before they sit, as the dogs do (valley and caves).
 - Fixed: leaving right after starting a new game no longer brings François's welcome up on the title screen.
+
+## Version 2.3.0 (2026-12-28)
+
+- **Saved games.** A new game no longer wipes the old one. The game being played is still under `tibbies.save.v1`; the
+  others wait in `tibbies.saves.v1` (core.js: `store.games`, `keep`, `swap`, `letGo`), six in all. The title screen has
+  "Saved games" once there are two. Scores count one player, whichever game is on.
+- **Your look online** (`st.online`, look.js `look.change`, `look.shown`): from the Far Meadow's menu and the score board's
+  "Your look". A tibbie, a frenchie or any of the ten friends, in any coat. The valley does not change. A friend's look is
+  `[animal, coat, 1, 0, 0]`, or marks 0 for their own colours. The server takes 12 kinds and a `["look", look]` message.
+- **Coats for the friends**: `FUR` and `TB.friendImage` in data.js, a plain swap of colours.
+- **Collars and kerchiefs on the close-ups** go round the neck (`WRAP` in data.js; the owner picked B). The small sprites and
+  François's own collar are as they were.
+- **Worn in the valley** (`TB.dressFriends`, data.js): Calpurnia purple, Sam green, Hana red, Gonpo his own red. Braxton, Mochi
+  and the other cats wear nothing there (the owner's rule); players may dress any of them. Five tibbies have something on:
+  Tashi, Tsampa, Pickle, Pema, Brenda (roster.json).
+- **A new game as anybody** once the valley's story is finished (`look.design` with `any`); any tibbie before that.
+- **Braxton's sticks** (sticks.js): he fetches them from the meadow or the forest, in three sizes, and piles them by the
+  cave (`st.sticks`, 14 at most).
+- **Hearts for the friends, gold hearts, stickers** (deeds.js): one hello a day counts. Five hearts make a gold heart, and
+  that companion starts a dream with their move at level 2. In simulated runs that is worth 1 to 3 floors. Twelve stickers in the Pack Book.
+- **Send feedback** (Settings): `POST /letter`, 300 letters at most, no name or key kept with it. Six a day from one place, 60 a
+  day in all, the last 150 kept. Read with `board_admin.py letters`, throw away with `bin <number>`.
+- **Days out** (`game.dayOut`): by day about one tibbie in five goes back for up to three hours to where you met, or to a
+  favorite place (`FOND`). It goes by the day and hour, so nothing is saved. All home by evening; packs under five stay together.
+- **Walks along the wall** (wall.js): friends at home stroll along the lookouts' wall now and then. Fluff and Mochi go most,
+  the cats sometimes, the others once in a while (`KEEN`); three at once at most. They give up a seat when its lookout comes back.
+- **Saved games** are always on the first screen. A game can be exported to a file and uploaded anywhere (`store.toFile`,
+  `store.fromFile`: checked before it is used, never written over another game, and with nothing of the boards in it), or deleted.
+- **What opens after beating the game** is said once in each game (`tellWon` in play.js, `st.flags.wonTold`), older saves included.
+- Saves made by 2.2.1 were opened in 2.3.0 and compared before release: nothing lost. Everything new in a save is optional.
+- **Finds move** (`world.scatter`): what lies about in the valley is somewhere else each day, and differs between saves
+  (`st.flags.finds`). Berry bushes stay. Dig spots already moved daily, and the caves are dealt afresh each run.

@@ -11,11 +11,11 @@
  * whatever is not in storage: so its storage is five values (day, scores, book, visits, causes), five rows to wake up. */
 
 // How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 11, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, note: 80, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16 };
+const LIMITS = { animals: 12, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, note: 80, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16, kinds: 3, letter: 300 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
-const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8 };
-const KEEP = { scores: 1500, book: 1000, visits: 60, addresses: 3000 };
+const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8, letters: 6 };
+const KEEP = { scores: 1500, book: 1000, visits: 60, addresses: 3000, letters: 150, lettersADay: 60 };
 const ROOM = { people: 24, perAddress: 4, w: 480, h: 320, tick: 200, hello: 10000, idle: 330000, longest: 6 * 3600000, perSecond: 12 };
 const ORIGINS = ["https://jeffmentch.com", "https://www.jeffmentch.com", "http://localhost:4000", "http://127.0.0.1:4000"];
 const DAY = 86400000, BODY = 1024, SAVE = 10000;
@@ -26,8 +26,9 @@ const whole = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 0
 const okName = (n) => typeof n === "string" ? n.length >= 1 && n.length <= 12 && n === n.trim() && /^[\w \-'\u2019\u00c0-\u00ff]+$/.test(n)
   : Array.isArray(n) && n.length === 2 && whole(n[0], LIMITS.names) && whole(n[1], LIMITS.titles);
 // a line in the guest book: up to 80 of the characters the game can draw, or the number of an old set phrase
-const okNote = (w) => whole(w, LIMITS.notes) || (typeof w === "string" && w.length >= 1 && w.length <= LIMITS.note && w === w.trim() &&
-  /^[ -~\u00a1-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u2190-\u2193\u2605\u2665\u266a]+$/.test(w));
+const okText = (w, most) => typeof w === "string" && w.length >= 1 && w.length <= most && w === w.trim() &&
+  /^[ -~\u00a1-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u2190-\u2193\u2605\u2665\u266a]+$/.test(w);
+const okNote = (w) => whole(w, LIMITS.notes) || okText(w, LIMITS.note);
 const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
 // what went down on somebody's deepest trip: who they went as (a), the team (t), each [who, level of their move,
 // steps past Master]; cave gear (g: carried, its level, worn, its level; c: charm, its level, collar, its level); the general cards taken (u). Numbers only.
@@ -111,7 +112,7 @@ export default {
       shown = null;
       return answer(await res.json(), res.status);
     }
-    if (!["GET /board", "POST /score", "POST /book", "POST /give", "POST /forget", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
+    if (!["GET /board", "POST /score", "POST /book", "POST /give", "POST /forget", "POST /letter", "GET /meadow"].includes(want)) return answer({ ok: false }, 404, origin);
     // a browser always says where it comes from when it opens a socket or posts
     if (want !== "GET /board" && !origin) return answer({ ok: false }, 403);
     if (socket && (request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return answer({ ok: false }, 426, origin);
@@ -224,6 +225,7 @@ export class Hall {
     if (path === "/meadow") return this.join(a);
     let b = null;
     try { b = JSON.parse(await request.text()); } catch (e) {}
+    if (path === "/letter") return this.letter(b, a);
     if (!b || typeof b !== "object" || !okKey(b.key)) return answer({ ok: false }, 400);
     const id = await idOf(b.key);
     if (path === "/forget") { await this.forget(id); return answer({ ok: true }); }
@@ -273,6 +275,19 @@ export class Hall {
     return answer({ ok: true, board: this.board() });
   }
 
+  // A bug or a thought, for the owner alone (admin: letters). No name, key or address is kept with it: only its
+  // kind, the words, the version of the game, and whether it was a touch screen. Read from storage when needed, so waking costs no more.
+  async letter(b, a) {
+    if (!b || typeof b !== "object" || !whole(b.kind, LIMITS.kinds) || !okText(b.text, LIMITS.letter) || typeof b.v !== "string" || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(b.v) || !whole(b.touch, 2)) return answer({ ok: false }, 400);
+    const d = this.today(), mine = this.who(a);
+    if ((d.letters || 0) >= KEEP.lettersADay || (mine[4] || 0) >= EACH.letters) return answer({ ok: false, tomorrow: true });
+    d.letters = (d.letters || 0) + 1; mine[4] = (mine[4] || 0) + 1; d.rows++; this.later();
+    const box = (await this.ctx.storage.get("letters")) || [];
+    box.push({ i: (box.length ? box[box.length - 1].i : 0) + 1, k: b.kind, w: b.text, v: b.v, touch: b.touch, t: this.now() });
+    await this.ctx.storage.put("letters", box.slice(-KEEP.letters));
+    return answer({ ok: true });
+  }
+
   // f: floor, p: ping-pong wins, g: biscuits (g: given in their own name, x: given to them by others)
   worth(v, k) { return k === "g" ? Math.min(LIMITS.given, (v.g || 0) + (v.x || 0)) : v[k]; }
   best(k) { return [...this.scores].filter((e) => this.worth(e[1], k) > 0).sort((a, b) => this.worth(b[1], k) - this.worth(a[1], k) || a[1][k + "t"] - b[1][k + "t"]); }
@@ -300,12 +315,19 @@ export class Hall {
     }
   }
   // The owner's tools, by the first eight letters of a player's id (the board shows them):
-  // list (everything, with ids), cause (set a cause's total), remove (their rows; they may post again), unsign (only their line in the guest book), rename, bar (remove, and never again), unbar.
+  // list (everything, with ids), letters (what people have written to the owner), bin (throw one away), cause (set a cause's total), remove (their rows; they may post again), unsign (only their line in the guest book), rename, bar (remove, and never again), unbar.
   async admin(b) {
     const row = (e) => ({ id: e[0].slice(0, 8), name: e[1].n, floor: e[1].f, pong: e[1].p, given: e[1].g || e[1].x ? this.worth(e[1], "g") : undefined, note: e[1].w });
     if (b.do === "list") {
       return answer({ ok: true, scores: [...this.scores].map(row), book: [...this.book].map(row), meadow: this.people().map((e) => ({ id: e[1].id.slice(0, 8), name: e[1].n })),
         naps: [...this.visits].map(row), barred: [...this.barred].map((i) => i.slice(0, 8)), causes: this.causes });
+    }
+    if (b.do === "letters") return answer({ ok: true, letters: (await this.ctx.storage.get("letters")) || [] });
+    if (b.do === "bin") {   // throw one letter away, by its number (0: all of them)
+      if (!whole(b.n, 1e9)) return answer({ ok: false, why: "n" }, 400);
+      const box = (await this.ctx.storage.get("letters")) || [], left = b.n ? box.filter((e) => e.i !== b.n) : [];
+      if (left.length !== box.length) await this.ctx.storage.put("letters", left);
+      return answer({ ok: true, changed: box.length - left.length });
     }
     if (b.do === "cause") {   // put a cause's total right
       if (!whole(b.cause, LIMITS.causes) || !whole(b.n, 1e9)) return answer({ ok: false, why: "cause" }, 400);
@@ -426,6 +448,7 @@ export class Hall {
       this.moved.set(p.no, [p.no, p.x, p.y, p.d, p.s]);
       if (!this.timer) this.timer = setTimeout(() => { this.timer = null; const at = [...this.moved.values()]; this.moved.clear(); if (at.length) this.shout(["at", at]); }, ROOM.tick);
     } else if (m[0] === "say" && whole(m[1], LIMITS.says)) this.shout(["say", p.no, m[1]], p.no);
+    else if (m[0] === "look" && okLook(m[1])) { p.l = m[1]; this.shout(["in", Hall.card(p)], p.no); }   // (dressed as somebody else: the others hear it as they would an arrival)
     else if (m[0] === "bark") this.shout(["bark", p.no], p.no);
     else if (m[0] === "pet" && whole(m[1], 1e9)) this.shout(["pet", p.no, m[1]], p.no);
     else return;

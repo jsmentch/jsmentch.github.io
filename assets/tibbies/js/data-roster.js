@@ -175,7 +175,8 @@
   "markings": {
    "mask": false,
    "socks": false,
-   "bib": true
+   "bib": true,
+   "collar": "b_blue"
   },
   "age": "adult",
   "trait": "a gift, formally",
@@ -285,7 +286,8 @@
   "markings": {
    "mask": false,
    "socks": true,
-   "bib": false
+   "bib": false,
+   "hat": "leaf"
   },
   "age": "adult",
   "trait": "innocent, allegedly",
@@ -565,7 +567,8 @@
   "markings": {
    "mask": false,
    "socks": false,
-   "bib": false
+   "bib": false,
+   "collar": "red"
   },
   "age": "adult",
   "trait": "lives up a tree",
@@ -787,7 +790,8 @@
   "markings": {
    "mask": false,
    "socks": false,
-   "bib": false
+   "bib": false,
+   "hat": "bow"
   },
   "age": "adult",
   "trait": "immaculate, avoids water",
@@ -1009,7 +1013,8 @@
   "markings": {
    "mask": false,
    "socks": false,
-   "bib": false
+   "bib": false,
+   "hat": "knit"
   },
   "age": "adult",
   "trait": "counts before deciding",

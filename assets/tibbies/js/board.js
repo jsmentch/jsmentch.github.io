@@ -84,7 +84,7 @@
 
     // the rows of a tab: { key, id | cause, me, n, l, v (undefined: not known yet), r }
     var lists = [[], [], [], []];
-    function myRow(v) { return { key: "me", me: true, n: net.myName(), l: TB.look.of(st), v: v }; }
+    function myRow(v) { return { key: "me", me: true, n: net.myName(), l: TB.look.shown(st), v: v }; }
     function build() {
       TABS.forEach(function (t, p) {
         var got = data ? data[t.id] : [], seen = {}, out = [], own = null;
@@ -156,7 +156,7 @@
       var had = signed();
       TB.askName("Write what you like. Anybody can read it.", had ? had.w : "", function (v) {
         busy = true;
-        net.call("/book", { key: net.me().key, name: net.myName(), look: TB.look.of(st), note: v }, function (r) {
+        net.call("/book", { key: net.me().key, name: net.myName(), look: TB.look.shown(st), note: v }, function (r) {
           busy = false;
           if (!r.ok) { TB.toast(net.trouble(r.why), "items/book", 4); return; }
           net.signed();
@@ -180,6 +180,7 @@
         if (net.unposted(kind)) out.push({ label: "Post it", fn: post });
         else if (page === 2) out.push({ label: "Give", fn: function () { pickRow("me"); m.reveal(); } });
       }
+      if (!e) out.push({ label: "Your look", fn: function () { TB.sfx("select"); TB.look.change(function () { build(); net.score(function (r) { if (r) take(r); }); }); } });
       return out;
     }
     function press(b) { if (b.off) TB.sfx("nope"); else b.fn(); }
@@ -316,14 +317,14 @@
           }
           for (k = 0; k < 4; k++) button(B[k], k, x + 11 + Math.round(k * cw), low ? by + 1 : by - 1, Math.floor(cw - 3));
         } else {
-          var kind = TABS[page].kind, me = net.mine(kind), at = find("me"), bw = B.length ? TB.measure(B[0].label) + 18 : 0, my = low ? fy + 3 : fy + 6;
+          var kind = TABS[page].kind, me = net.mine(kind), at = find("me"), pile = B.length > 1 && w < 240 && !low, bws = B.map(function (b) { return TB.measure(b.label) + (pile ? 12 : 16); }), bw = pile ? Math.max.apply(null, bws) : bws.reduce(function (s, v) { return s + v + 3; }, -3), my = low ? fy + 3 : fy + 6;
           var line = kind === "floor" ? (me ? "Best floor: " + me : "Try the Dream Caves") : kind === "pong" ? (me ? "Your wins: " + me : "Play ping-pong") : tops ? (signed() ? "You signed it" : "Leave a note") : "You gave " + me;
           TB.text(ctx, TB.fit(line, w - 26 - bw), x + 11, my, {});
           var hint = page === 2 || L.length ? "Tap a name to give" : "";
           if (!input.touch && hint) hint = "Pick a name to give";
           if (tops) hint = "Say anything you like"; else if (net.unposted(kind) && kind !== "given") hint = "Not posted yet"; else if (at >= 0 && kind !== "given") hint = "You are number " + (at + 1) + ".";
           TB.text(ctx, TB.fit(hint, w - 26 - bw), x + 11, my + 11, { color: C.inkSoft });
-          if (B.length) button(B[0], 0, x + w - 11 - bw, low ? by - 2 : by - 6, bw);
+          for (k = 0, i = x + w - 11 - bw; k < B.length; k++) { button(B[k], k, i, pile ? fy + 1 + k * 18 : low ? by - 2 : by - 6, pile ? bw : bws[k]); if (!pile) i += bws[k] + 3; }
         }
       },
     };

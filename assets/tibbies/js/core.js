@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.2.1";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.3.0";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -579,6 +579,104 @@
     kept = null; store.stale = false;
     TB.state = store.fresh();
     if (keep) TB.state.settings = keep;
+  };
+
+  // ---- the other saved games. The one being played is always under SAVE_KEY; the rest wait on a shelf of their own:
+  // a list of { s: the save as text, bn: the name typed for the boards, if any }. A game is known by when it was begun.
+  // Every step here writes the new copy before the old one goes, so a full or stubborn browser loses nothing.
+  var SHELF = "tibbies.saves.v1";
+  store.MOST = 6;   // games in all
+  function shelf() {
+    var list = [], cur = null;
+    try { list = JSON.parse(window.localStorage.getItem(SHELF) || "[]"); } catch (e) {}
+    try { cur = JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null"); } catch (e) {}
+    var seen = {};
+    if (cur && cur.started) seen[cur.created] = 1;
+    return (Array.isArray(list) ? list : []).filter(function (e) {
+      try { e.st = JSON.parse(e.s); } catch (err) { return false; }
+      if (!e.st || !e.st.started || seen[e.st.created]) return false;
+      return (seen[e.st.created] = 1);
+    });
+  }
+  function putShelf(list) {
+    try { window.localStorage.setItem(SHELF, JSON.stringify(list.map(function (e) { return { s: e.s, bn: e.bn }; }))); return true; } catch (e) { return false; }
+  }
+  // the one being played, as an entry for the shelf (null: there is none, or this browser keeps nothing)
+  function current() {
+    var s = null, st = null;
+    if (store.failed) return null;
+    try { s = window.localStorage.getItem(SAVE_KEY); st = JSON.parse(s || "null"); } catch (e) {}
+    return st && st.started ? { s: s, st: st, bn: TB.net && TB.net.typed ? TB.net.typed() : undefined } : null;
+  }
+  // every game there is, the one being played first: [{ id, st, now }]
+  store.games = function () {
+    var c = current();
+    return (c ? [{ id: c.st.created, st: c.st, now: true }] : []).concat(shelf().map(function (e) { return { id: e.st.created, st: e.st, now: false }; })
+      .sort(function (a, b) { return (b.st.lastSeen || 0) - (a.st.lastSeen || 0); }));
+  };
+  // before a new game: the old one goes on the shelf. False if it could not be kept.
+  store.keep = function () { var c = current(); return !!c && putShelf(shelf().concat([c])); };
+  // play another: the one being played goes on the shelf, and that one comes off it
+  store.swap = function (id) {
+    var list = shelf(), e = list.filter(function (q) { return q.st.created === id; })[0], c = current();
+    if (!e || (c && !putShelf(list.concat([c])))) return false;
+    var on = TB.net && TB.net.carry && c ? TB.net.carry() : null, keep = TB.state && TB.state.settings;
+    try { window.localStorage.setItem(SAVE_KEY, e.s); } catch (err) { return false; }
+    store.failed = false;
+    store.load();
+    putShelf(shelf());
+    var st = TB.state;
+    if (keep) st.settings = keep;
+    // (the boards count one player, whichever game is on: this one carries on from there)
+    if (on) {
+      var was = st.carry || {};
+      st.carry = { p: Math.max(was.p || 0, on.p - ((st.stats && st.stats.pingpongWins) || 0)), g: Math.max(was.g || 0, on.g - (st.given || 0)) };
+    }
+    if (TB.net) { TB.net.want = null; if (st.flags.testOpen) TB.net.URL = ""; TB.net.setName(e.bn || ""); }
+    var seen = st.lastSeen;
+    store.write();
+    st.lastSeen = seen;   // (what the lookouts earned meanwhile is counted from here when the valley opens)
+    return true;
+  };
+  store.letGo = function (id) {
+    var c = current();
+    if (c && c.st.created === id) { store.reset(); return true; }   // (the one being played)
+    return putShelf(shelf().filter(function (e) { return e.st.created !== id; }));
+  };
+
+  // ---- a saved game as a file, to keep somewhere safe or carry to another computer or phone. It holds the game and
+  // nothing else: not the key or the name used on the boards. sum: to tell a file that was cut short or changed.
+  var FILE = "little-lions-save";
+  store.toFile = function (st) {
+    var s = JSON.stringify(st), who = String(st.name || "Pup").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Pup";
+    return { name: "little-lions-" + who + "-day-" + (st.day || 1) + ".json", text: JSON.stringify({ file: FILE, version: TB.VERSION, sum: TB.hash(s), save: s }) };
+  };
+  // Does a hold what the game expects wherever b (a fresh game) has something? (left out is fine: load fills it in)
+  function shaped(a, b, deep) {
+    return Object.keys(b).every(function (k) {
+      var x = a[k], y = b[k];
+      if (x === undefined || y === null) return true;
+      if (Array.isArray(y)) return Array.isArray(x);
+      if (typeof x !== typeof y || x === null || Array.isArray(x) || (typeof x === "number" && !isFinite(x))) return false;
+      return !deep || typeof y !== "object" || shaped(x, y, false);
+    });
+  }
+  // Puts the game in a file's text on the shelf, beside the others: nothing there is ever written over.
+  // Returns { ok: true, st } or { why: "file" (not one of ours, or damaged), "full" (six already), "room" (no space) }
+  store.fromFile = function (text) {
+    var f = null, st = null, ids = {}, list;
+    try {
+      f = JSON.parse(text);
+      if (!f || f.file !== FILE || typeof f.save !== "string" || f.sum !== TB.hash(f.save)) return { why: "file" };
+      st = JSON.parse(f.save, function (k, v) { return k === "__proto__" ? undefined : v; });
+    } catch (e) { return { why: "file" }; }
+    if (!st || typeof st !== "object" || st.v !== 1 || st.started !== true || typeof st.created !== "number" || !shaped(st, store.fresh(), true)) return { why: "file" };
+    st.name = TB.cleanName(st.name) || "Pup";
+    list = store.games();
+    if (list.length >= store.MOST) return { why: "full" };
+    list.forEach(function (g) { ids[g.id] = 1; });
+    while (ids[st.created]) st.created++;   // (the same game twice: a copy of its own)
+    return putShelf(shelf().concat([{ s: JSON.stringify(st) }])) ? { ok: true, st: st } : { why: "room" };
   };
 
   store.exists = function () {

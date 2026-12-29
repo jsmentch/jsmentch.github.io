@@ -111,6 +111,12 @@
     return roleData[name];
   }
 
+  // The close-ups' collars: a band under the jaw that climbs round the neck and sinks into the ruff in shade.
+  // kind of face -> [row at the middle, how far it goes each side, how far it climbs, rows deep]. (François's own is
+  // painted from the sheet's meta, a little thinner, and stays his.)
+  var WRAP = { silky: [24, 8, 2, 3], sunny: [24, 12, 4, 3], fluffy: [24, 9, 2, 3], grand: [24, 11, 3, 3], ruff: [23, 12, 3, 3], chibi: [26, 8, 1, 2], frenchie: [28, 10, 1, 2] };
+  var DISC = [".yy.", "yhyy", "yyyd", ".dd."];   // its round gold tag
+
   function paintWorn(canvas, mk, name) {
     name = name || "tibbie";
     var rd = wornPixels(name), sh = TB.sheets[name], spots = name === "faces" ? (sh.meta && sh.meta.collar) || {} : null;
@@ -124,22 +130,31 @@
         // a close-up: the sheet says where the neck is (row, from, to, how deep), under the chin and half lost in the ruff
         var fc = spots[name.split("_")[0]], ker = mk.collar.slice(0, 2) === "b_", cc = COLLARS[ker ? mk.collar.slice(2) : mk.collar] || COLLARS.green;
         if (fc) {
-          var cy = f.y + fc[0], ca = f.x + fc[1], cb = f.x + fc[2], deep = fc[3] || 2;
-          for (x = ca; x <= cb; x++) for (i = 0; i < deep; i++) if (at(x, cy + i, f) === 4) dot(x, cy + i, cc[deep > 1 && i ? 1 : 0]);
+          var cy = f.y + fc[0], ca = f.x + fc[1], cb = f.x + fc[2], deep = fc[3] || 2, wr = WRAP[name.split("_")[0]], lit = mixHex(cc[0], "#ffffff", 0.38);
+          if (wr) {
+            cy = f.y + wr[0];
+            deep = ker ? 2 : wr[3];
+            for (x = Math.ceil(15.5 - wr[1]); x <= 15.5 + wr[1]; x++) {
+              var off = Math.abs(x - 15.5), ry = f.y + wr[0] - Math.round(wr[2] * off * off / (wr[1] * wr[1]));
+              for (i = 0; i < deep; i++) if (at(f.x + x, ry + i, f) === 4) dot(f.x + x, ry + i, off > wr[1] - 2 ? cc[1] : i === 0 && (ker || deep > 2) ? lit : i === deep - 1 && !ker ? cc[1] : cc[0]);
+            }
+          } else for (x = ca; x <= cb; x++) for (i = 0; i < deep; i++) if (at(x, cy + i, f) === 4) dot(x, cy + i, cc[deep > 1 && i ? 1 : 0]);
           // then it climbs round the neck under the jaw, two along and one up, and the last step sinks into the ruff in shade
-          for (var s = 1, rise = fc[4] || 0; s <= rise; s++) for (i = 0; i < 2; i++) [ca - 2 * s + i, cb + 2 * s - i].forEach(function (ex) {
+          for (var s = 1, rise = wr ? 0 : fc[4] || 0; s <= rise; s++) for (i = 0; i < 2; i++) [ca - 2 * s + i, cb + 2 * s - i].forEach(function (ex) {
             for (var k = 0; k < deep; k++) if (at(ex, cy - s + k, f) > 1 && !(s === rise && k === 0)) dot(ex, cy - s + k, cc[s === rise || k ? 1 : 0]);
           });
           if (ker) {
             // a kerchief: cloth folded cornerwise and tied behind. The fold is a rolled band with a lit top; below it the
             // cloth hangs in a soft curve to a point on the chest, dark at the hem, with a pale stripe just inside it
             var top = cy + deep, D = Math.min(7, f.y + f.h - 1 - top), mid = (ca + cb + 1) / 2, kw = Math.min((cb - ca + 1) / 2, D + 1), ka = Math.round(mid - kw), kb = Math.round(mid + kw) - 1, lt = mixHex(cc[0], "#ffffff", 0.5);
-            for (x = ca; x <= cb; x++) if (at(x, cy, f) === 4) dot(x, cy, x > ca && x < cb ? lt : cc[0]);
+            if (!wr) for (x = ca; x <= cb; x++) if (at(x, cy, f) === 4) dot(x, cy, x > ca && x < cb ? lt : cc[0]);
             for (y = 0; y < D; y++) for (x = ka + y; x <= kb - y; x++) {
               if (at(x, top + y, f) !== 4) continue;
               var e = Math.min(x - ka, kb - x) - y;   // how far in from the hem
               dot(x, top + y, e === 0 || (kb - ka - 2 * y < 3) ? cc[1] : e === 2 && y < D - 3 ? lt : cc[0]);
             }
+          } else if (wr) {
+            DISC.forEach(function (row, r) { for (var c = 0; c < 4; c++) if (row.charAt(c) !== "." && at(f.x + 14 + c, cy + deep - 1 + r, f) === 4) dot(f.x + 14 + c, cy + deep - 1 + r, { y: TAG, h: "#fff0a8", d: "#c08a20" }[row.charAt(c)]); });
           } else {
             var mx = (ca + cb) >> 1;
             for (x = mx; x < mx + 2; x++) for (y = cy + deep; y < cy + deep + 2; y++) if (at(x, y, f) === 4) dot(x, y, TAG);
@@ -252,6 +267,131 @@
     streaks(coatSheets[k], sh, coatId, false);
     if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk, sh === TB.sheets.tibbie ? "tibbie" : mk.breed);
     return coatSheets[k];
+  };
+
+  // The friends and the cats in any coat. Each is drawn in a handful of colours, so a coat is a plain swap: m the main
+  // fur (light, middle, dark), a their second colour (points, flecks, long ears), k mask, ear tips and stripes, x more of
+  // the main fur (colour -> which tone). White patches, eyes, nose and Gonpo's collar stay as they are.
+  var FUR = {
+    gonpo: { m: ["#5a4d5d", "#3c333f", "#282029"], x: { "#75677a": 0 }, a: ["#e6aa62", "#c8813c", "#96562a"] },
+    braxton: { m: ["#6e4530", "#553424", "#3b241b"], a: ["#d8a468", "#bd864c", "#8f5c33"], k: ["#5f4b47", "#40302f", "#281d21"] },
+    fluff: { m: ["#fffbf2", "#f1e3c8", "#d6c2a2"], x: { "#ad9880": 2 }, a: ["#f5e1bd", "#e3c492", "#c09a6a"] },
+    hana: { m: ["#6a5c73", "#3d3345", "#251d29"], x: { "#84768e": 0, "#120b10": 2 } },
+    sam: { m: ["#efb258", "#d28838", "#a95e2a"], x: { "#f9d490": 0 }, k: [null, "#783f28", "#4e2c22"] },
+    mochi: { m: ["#fdfeff", "#d3dbec", "#a9b3cd"], x: { "#7c86a6": 2 } },
+    kiko: { m: ["#5e4f59", "#443840", "#33282f"], a: ["#e8b877", "#e0872f", "#a85a22"] },
+    leo: { m: ["#a89783", "#8e7c68", "#6e5e4e"], x: { "#b9a78e": 0 }, k: [null, "#554538", "#342926"] },
+    sprinkles: { m: ["#d3bd95", "#b59870", "#917754"], x: { "#dcc8a6": 0 }, k: [null, "#74593d", "#49352a"] },
+    calpurnia: { m: [null, "#a3a8b2", "#737986"] },
+  };
+  // Where a friend's collar and hat go, frame by frame. n, the neck: from in front [row at the middle, middle, half its
+  // width, how far it climbs, rows deep], the same with "b" last from behind, or from the side ["s", x, y, x, y, thick], nape to
+  // throat. h, the hat: [middle, the row it sits on]. Nothing said: nothing seen there. (Gonpo has a collar of his own.)
+  function up1(a) { var o = {}, k, q, n, h; for (k in a) { o[k + "_0"] = a[k]; q = a[k]; n = q.n && q.n.slice(); h = q.h && [q.h[0], q.h[1] + 1]; if (n) { if (n[0] === "s") { n[2]++; n[4]++; } else n[0]++; } o[k + "_1"] = { n: n, h: h }; } return o; }
+  function also(a, b) { for (var k in b) a[k] = b[k]; return a; }
+  var CAT = { sit_0: { n: [10, 8, 5, 0, 1], h: [8, 2] }, sit_1: { n: [10, 8, 5, 0, 1], h: [8, 2] }, sleep_0: { h: [4, 3] }, sleep_1: { h: [4, 3] },
+    walk_0: { n: ["s", 17, 5, 18, 8, 1], h: [20, 2] }, walk_1: { n: ["s", 17, 5, 18, 8, 1], h: [20, 2] }, walk_2: { n: ["s", 17, 5, 18, 8, 1], h: [20, 2] }, walk_3: { n: ["s", 17, 5, 18, 8, 1], h: [20, 2] },
+    walkdown_0: { n: [14, 12, 4, 0, 1], h: [12, 6] }, walkdown_1: { n: [14, 12, 4, 0, 1], h: [12, 6] }, walkup_0: { n: [12, 12, 4, 0, 1, "b"], h: [12, 6] }, walkup_1: { n: [12, 12, 4, 0, 1, "b"], h: [12, 6] },
+    portrait: { n: [26, 15.5, 9, 1, 2], h: [15.5, 7] } };
+  var WORN = {
+    gonpo: also(up1({ sit: { n: [21, 22, 0, 0, 1], h: [22, 3] }, wag: { n: [21, 22, 0, 0, 1], h: [22, 3] }, walk: { n: [21, 21.5, 0, 0, 1], h: [21.5, 3] }, lie: { h: [23.5, 3] }, walkside: { h: [41, 7] }, walkup: { h: [21, 5] } }), { look: { n: [21, 21, 0, 0, 1], h: [20.5, 3] }, portrait: { n: [24, 15.5, 0, 0, 1], h: [15.5, 3] } }),
+    braxton: also(up1({ sit: { n: [19, 18, 9, 1, 2], h: [18, 3] }, wag: { n: [19, 18, 9, 1, 2], h: [18, 3] }, walk: { n: [19, 18, 9, 1, 2], h: [18, 3] }, lie: { h: [22, 6] }, walkside: { n: ["s", 32, 13, 39, 21, 2], h: [40, 6] }, walkup: { n: [18, 18.5, 9, 1, 2, "b"], h: [19, 4] } }),
+      { look: { n: [19, 17, 9, 1, 2], h: [17, 3] }, portrait: { n: [20, 15.5, 10, 1, 3], h: [15.5, 3] } }),
+    fluff: also(up1({ sit: { n: [11, 12, 6, 0, 1], h: [11, 2] }, wag: { n: [11, 12, 6, 0, 1], h: [11, 2] }, walk: { n: [11, 12, 6, 0, 1], h: [11, 3] }, lie: { h: [16, 5] }, walkside: { n: ["s", 15, 11, 21, 12, 1], h: [18, 1] }, walkup: { h: [12, 1] } }),
+      { look: { n: [11, 11, 6, 0, 1], h: [10, 2] }, portrait: { n: [24, 15.5, 10, 1, 3], h: [15.5, 2] } }),
+    hana: also(up1({ sit: { n: [10, 12, 5, 1, 1], h: [12, 1] }, wag: { n: [10, 12, 5, 1, 1], h: [12, 1] }, walk: { n: [10, 12, 5, 1, 1], h: [12, 1] }, lie: { h: [14, 4] }, walkside: { n: ["s", 15, 10, 20, 9, 1], h: [16, 1] }, walkup: { h: [12, 1] } }),
+      { look: { n: [10, 11, 5, 1, 1], h: [10, 1] }, portrait: { n: [23, 15.5, 9, 1, 3], h: [15.5, 2] } }),
+    sam: also(up1({ sit: { n: [15, 13.5, 6, 1, 2], h: [13.5, 4] }, wag: { n: [15, 13.5, 6, 1, 2], h: [13.5, 4] }, walk: { n: [15, 13.5, 6, 1, 2], h: [13.5, 4] }, lie: { n: ["s", 24, 8, 22, 15, 1], h: [29, 5] }, walkside: { n: ["s", 25, 9, 31, 13, 1], h: [33, 4] }, walkup: { n: [11, 13.5, 9, 0, 1, "b"], h: [14, 6] } }),
+      { look: { n: [15, 12, 6, 1, 2], h: [11.5, 4] }, spin_0: { n: ["s", 25, 10, 32, 14, 1], h: [32, 4] }, spin_1: { n: [16, 15, 6, 1, 1], h: [14.5, 4] }, spin_2: { n: ["s", 15, 8, 8, 12, 1], h: [10, 3] }, spin_3: { n: [10, 20.5, 7, 0, 1, "b"], h: [22, 3] },
+        portrait: { n: [28, 15.5, 15, 6, 3], h: [15.5, 6] } }),
+    mochi: also(up1({ sit: { n: [12, 11, 4, 0, 1], h: [11.5, 1] }, wag: { n: [12, 11, 4, 0, 1], h: [11.5, 1] }, walk: { n: [12, 11.5, 4, 0, 1], h: [12, 1] }, lie: { h: [10, 3] }, walkside: { n: ["s", 14, 9, 19, 11, 1], h: [17, 1] }, walkup: { n: [11, 11, 5, 0, 1, "b"], h: [12, 1] } }),
+      { look: { n: [12, 10, 4, 0, 1], h: [10, 1] }, portrait: { n: [24, 15.5, 8, 1, 3], h: [14.5, 2] } }),
+    kiko: CAT, leo: CAT, sprinkles: CAT, calpurnia: also(also({}, CAT), { portrait: { n: [26, 15.5, 10, 1, 2], h: [15.5, 5] } }),
+  };
+  var BIG = { gonpo: 1, braxton: 1 }, HARD = {};
+  ["#2b1d2a", "#1a1216", "#1f1418", "#f08a9a", "#c85a70", "#fffdf8"].forEach(function (h) { HARD[rgbKey(h)] = 1; });   // outline, nose, eyes, tongue: nothing is painted over these
+  function ownFrame(id, n) { return n.indexOf(id + "_") === 0 ? n.slice(id.length + 1) : id === "calpurnia" && !/^(kiko|leo|sprinkles)_/.test(n) ? n : null; }
+  function collarFriend(cv, sh, raw, id, neck) {
+    var ker = neck.slice(0, 2) === "b_", c = COLLARS[ker ? neck.slice(2) : neck], g = cv.getContext && cv.getContext("2d"), W = sh.img.width, d, q = document.createElement("canvas"), x, y, i;
+    if (!c || !g) return;
+    q.width = W; q.height = sh.img.height; g = q.getContext("2d"); g.drawImage(raw, 0, 0);
+    try { d = g.getImageData(0, 0, W, q.height).data; } catch (e) { return; }
+    g = cv.getContext("2d");
+    var lit = mixHex(c[0], "#ffffff", 0.38), red = {};
+    red[rgbKey("#c8323a")] = c[0]; red[rgbKey("#8a2030")] = c[1]; red[rgbKey("#ee6e52")] = lit;   // Gonpo's own collar takes the colour
+    if (id === "gonpo") Object.keys(sh.frames).forEach(function (name) {
+      var f = sh.frames[name], px, py, k, o;
+      if (ownFrame(id, name) === null) return;
+      for (py = f.y; py < f.y + f.h; py++) for (px = f.x; px < f.x + f.w; px++) { k = (py * W + px) * 4; o = d[k + 3] && red[(d[k] << 16) | (d[k + 1] << 8) | d[k + 2]]; if (o) { g.fillStyle = o; g.fillRect(px, py, 1, 1); } }
+    });
+    Object.keys(sh.frames).forEach(function (name) {
+      var fn = ownFrame(id, name), a = fn && WORN[id] && WORN[id][fn], n = a && a.n, f = sh.frames[name], face = fn === "portrait", big = face || BIG[id];
+      if (!n || (id === "gonpo" && !ker)) return;
+      function dot(px, py, col) {
+        if (px < 0 || py < 0 || px >= f.w || py >= f.h) return;
+        var k = ((f.y + py) * W + f.x + px) * 4;
+        if (!d[k + 3] || HARD[(d[k] << 16) | (d[k + 1] << 8) | d[k + 2]]) return;
+        if (id === "sam" && face && !(d[k] > 180 && d[k + 2] > 150)) return;   // (his long nose is in front of it)
+        g.fillStyle = col; g.fillRect(f.x + px, f.y + py, 1, 1);
+      }
+      if (n[0] === "s") {
+        var len = Math.max(Math.abs(n[3] - n[1]), Math.abs(n[4] - n[2]));
+        for (i = 0; i <= len; i++) { x = Math.round(n[1] + (n[3] - n[1]) * i / len); y = Math.round(n[2] + (n[4] - n[2]) * i / len); dot(x, y, c[0]); if (n[5] > 1) dot(x, y + 1, c[1]); }
+        if (ker) for (i = 0; i < (big ? 5 : 3); i++) for (x = 0; x < (big ? 5 : 3) - i; x++) dot(n[3] - x, n[4] + 1 + i, x === 0 ? c[1] : c[0]);
+        else dot(n[3], n[4] + n[5], TAG);
+        return;
+      }
+      var row = n[0], mid = n[1], half = n[2], deep = ker && n[4] > 2 ? 2 : n[4], back = n[5] === "b";
+      for (x = Math.ceil(mid - half); x <= mid + half; x++) {
+        var u = Math.abs(x - mid), y0 = row - Math.round(n[3] * u * u / (half * half));
+        for (i = 0; i < deep; i++) dot(x, y0 + i, (big && u > half - 1.5) || (deep > 1 && i === deep - 1) ? c[1] : deep > 2 && i === 0 ? lit : c[0]);
+      }
+      if (back) return;
+      if (ker) { var D = big ? 6 : 3; for (y = 0; y < D; y++) for (x = Math.ceil(mid - D + y); x <= mid + D - y; x++) dot(x, row + deep + y, Math.abs(x - mid) > D - y - 1 || y === D - 1 ? c[1] : c[0]); }
+      else if (big) DISC.forEach(function (r, j) { for (var m = 0; m < 4; m++) if (r.charAt(m) !== ".") dot(Math.round(mid - 1.5) + m, row + deep - 1 + j, { y: TAG, h: "#fff0a8", d: "#c08a20" }[r.charAt(m)]); });
+      else { dot(Math.floor(mid), row + deep, TAG); dot(Math.floor(mid) + 1, row + deep, TAG); }
+    });
+  }
+  // A friend's hat, over the sprite just drawn with the same key, place and flip (tl: x, y is the corner, as in TB.spr)
+  TB.friendHat = function (ctx, id, key, hat, x, y, flip, tl) {
+    var f = TB.frame(key), H = HATS[hat], a = f && H && WORN[id] && WORN[id][ownFrame(id, key.split("/")[1])], h = a && a.h;
+    if (!h) return;
+    var big = BIG[id] || /portrait$/.test(key), rows = big ? H.b : H.s, w = rows[0].length, l = Math.round(h[0] + 0.5 - w / 2), t = h[1] - rows.length + (big ? 2 : 1);
+    x = Math.round(x) - (tl ? 0 : f.ax); y = Math.round(y) - (tl ? 0 : f.ay);
+    rows.forEach(function (r, j) { for (var c = 0; c < w; c++) if (r.charAt(c) !== ".") { ctx.fillStyle = H.c[r.charAt(c)]; ctx.fillRect(x + (flip ? f.w - 1 - l - c : l + c), y + t + j, 1, 1); } });
+  };
+  var furSheets = {}, plainImg = {};
+  function sheetFor(id) { return D.friends[id] && TB.sheets && (D.friends[id].cat ? TB.sheets.cat : TB.sheets.friends); }
+  // What three of them wear in the valley. Painted onto the sheets once, when they have loaded.
+  TB.dressFriends = function () {
+    [["calpurnia", "purple"], ["sam", "green"], ["hana", "red"]].forEach(function (w) {
+      var sh = sheetFor(w[0]), k = D.friends[w[0]] && D.friends[w[0]].cat ? "cat" : "friends", cv;
+      if (!sh) return;
+      if (plainImg[k]) { collarFriend(sh.img, sh, plainImg[k], w[0], w[1]); return; }
+      plainImg[k] = sh.img; cv = document.createElement("canvas"); cv.width = sh.img.width; cv.height = sh.img.height;
+      if (!cv.getContext) return;
+      cv.getContext("2d").drawImage(sh.img, 0, 0);
+      collarFriend(cv, sh, plainImg[k], w[0], w[1]);
+      sh.img = cv;
+      Object.keys(sh.frames).forEach(function (n) { if (sh.frames[n].img) sh.frames[n].img = cv; });
+    });
+  };
+  // the whole sheet with this friend in this coat and collar, for opts.img in TB.spr (undefined: as they are)
+  TB.friendImage = function (id, coatId, neck) {
+    var F = FUR[id], c = D.coats[coatId], sh = sheetFor(id), k = id + "/" + (c ? coatId : "") + "/" + (neck || ""), m = {}, own = {}, raw = sh && (plainImg[D.friends[id].cat ? "cat" : "friends"] || sh.img);
+    if (!F || !sh) return undefined;
+    if (!c && !neck) return raw === sh.img ? undefined : raw;
+    if (furSheets[k]) return furSheets[k];
+    if (!c) { furSheets[k] = TB.recolorImage(raw, {}); collarFriend(furSheets[k], sh, raw, id, neck); return furSheets[k]; }
+    F.m.forEach(function (h, i) { if (h) m[h] = c.body[i]; });
+    Object.keys(F.x || {}).forEach(function (h) { m[h] = c.body[F.x[h]]; });
+    (F.a || []).forEach(function (h, i) { m[h] = [c.plain[0], c.plain[1], c.ears[0]][i]; });
+    (F.k || []).forEach(function (h, i) { if (h) m[h] = [c.ears[0], c.ears[0], c.ears[1]][i]; });
+    furSheets[k] = TB.recolorImage(raw, m);
+    Object.keys(sh.frames).forEach(function (n) { if (ownFrame(id, n) !== null) own[n] = sh.frames[n]; });
+    streaks(furSheets[k], { frames: own }, coatId, false);
+    if (neck) collarFriend(furSheets[k], sh, raw, id, neck);
+    return furSheets[k];
   };
 
   // ---------------------------------------------------------------- the close-up faces

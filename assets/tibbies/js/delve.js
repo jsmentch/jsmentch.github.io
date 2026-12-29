@@ -3041,10 +3041,13 @@
     R.asId = as || "";
     R.pl = makeDog(bd ? bd : { id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);
     R.pl.id = "you"; R.pl.spins = false;
+    if (!as && st.as) { var mine = TB.look.mine(st); R.pl.img = TB.friendImage(st.as, mine.tint, mine.neck) || null; R.pl.hat = mine.hat; }   // (in the coat they chose)
     if (!as) { R.pl.name = st.name || "Pup"; if (bd) { var own = {}; for (var dk in bd) own[dk] = bd[dk]; own.name = R.pl.name; R.pl.def = own; } }
     addPower("bark", R.pl, 1, "Bark");
     if (as) addEcho(bd);
     party.forEach(function (def) { if (def.id !== as && def.id !== (bd && as && bd.twinOf)) joinPack(def); });
+    // a gold heart (five hearts, up in the valley): the first step of their move is learnt already. Not for whoever turns up later
+    R.comps.concat(R.echoes || []).forEach(function (c) { var p = c.power; if (p && TB.game && TB.game.gold && TB.game.gold(c.id)) { p.lvl = 2; p.pw += WAYS.power.by; setMult(p); } });
     wearGear();
     resolveArt();
   }
@@ -4394,6 +4397,7 @@
       }
     }
     TB.spr(ctx, key, sx, sy + 2 - z, O);
+    if (d.hat && d.friend && !(O.alpha < 1 && O.alpha !== null)) TB.friendHat(ctx, d.friend, key, d.hat, sx, sy + 2 - z, O.flip);
     plain();
   }
 
@@ -4884,7 +4888,7 @@
     var def = d.def, key;
     plain();
     key = dogFrame(d, "portrait");
-    if (key) TB.spr(ctx, key, x, y, { tl: true });
+    if (key) { TB.spr(ctx, key, x, y, { tl: true, img: d.img || undefined }); if (d.hat) TB.friendHat(ctx, d.friend, key, d.hat, x, y, false, true); }
     else if (!def.friend) TB.drawPortrait(ctx, def.coat, def.markings, x, y, "happy", def.age === "pup" ? "pup" : null, TB.faceStyle(def));
     else { key = dogFrame(d, "sit"); O.img = d.img; TB.spr(ctx, key, x + 16, y + 28, O); } // a friend whose art is still on its way
     if (d.twin) { plain(); key = dogFrame(d.twin, "sit", R.cardT); O.img = d.twin.img; TB.spr(ctx, key, x + 29, y + 34, O); }

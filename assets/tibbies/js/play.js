@@ -107,6 +107,7 @@
       var spot = list && list[k % list.length];
       var dog = new TB.Dog({ id: def.id, name: def.name, coat: def.coat, markings: def.markings, age: def.age, x: 0, y: 0, mode: "home" });
       dog.def = def;
+      if (spot) dog.born = { tx: spot.tx, ty: spot.ty };   // where you first met (game.dayOut)
       // Noodle is not at home: caught in the bramble at the far east edge of the forest, until somebody
       // comes with shears (play.bramble; the gardener lends hers)
       var ownSpot = spot;
@@ -227,6 +228,8 @@
     st.decor.forEach(function (d) { play.addDecor(d); });
     world.objects.sort(function (a, b) { return a.sy - b.sy; });
 
+    if (TB.sticks) TB.sticks.enter();
+    if (TB.wall) TB.wall.enter();
     play.newDay(true);
     game.pursePay();
     game.assignRoles(true);
@@ -384,8 +387,14 @@
 
   play.newDay = function () {
     var st = TB.state;
-    play.digSpots = world.digSpotsFor(st.day).filter(function (s) { return !st.dug[s.id]; });
+    var spots = world.digSpotsFor(st.day);
+    play.digSpots = spots.filter(function (s) { return !st.dug[s.id]; });
     if (world.offering) world.offering.key = game.offeringKey();
+    // the finds lie somewhere else each morning
+    if (!st.flags.finds) st.flags.finds = 1 + TB.randInt(1e9);
+    world.scatter(st.day, st.flags.finds, function (tx, ty) {
+      return !!postAt(tx, ty) || st.decor.some(function (d) { return d.tx === tx && d.ty === ty; }) || spots.some(function (s) { return s.tx === tx && s.ty === ty; });
+    });
     world.forage.forEach(function (o) { o.key = game.forageReady(o.act) ? o.act.fullKey : (o.act.emptyKey || null); o.hidden = !o.key; });
   };
 
@@ -825,6 +834,18 @@
   // the next time the valley is entered (play.enter):
   //   st.flags.morningDue   this save was seen in the valley before The Cone was shooed: the morning is owed
   //   st.flags.morningSeen  it has been told (or the bottom was quiet before any of this was kept: nothing is owed)
+  // Beaten: what is open now. Told once in each game, when all is quiet again (and to those who had beaten it before)
+  function tellWon() {
+    var st = TB.state;
+    if (st.flags.wonTold || !TB.wonIn(st) || play.gathering || play.fright || play.waking || ui.busy() || morningOwed()) return;
+    st.flags.wonTold = 1;
+    TB.sfx("levelup");
+    TB.say(["You beat the game! Two new things are open now.",
+      "In the Dream Caves, you can go down as any friend in your pack, and use their move. Look for \"Go down as\".",
+      "And you can start a new game as any dog or cat, in any color you like!",
+      "To do that, save and quit, then pick New game. This game is kept under Saved games."]);
+    TB.store.write();
+  }
   function morningOwed() {
     var fl = TB.state.flags;
     if (fl.morningSeen) return false;
@@ -1262,6 +1283,11 @@
   //   snap  no walking about it: it is simply there. (Left out, that is so only when nobody could see it
   //         happen: the valley has just been entered, a scene is being set, or it is off the screen.)
   // Leo's brother goes wherever Leo goes. Returns the actor, or null if nobody by that id is in the valley.
+  // where a cat goes home to, in pixels
+  play.catHome = function (id) {
+    var c = CATS[id], s = play.animal(id).spots[0];
+    return id === "sprinkles" ? SPRINKLES.home : c && c.px ? c.px : { x: s.tx * T + 8, y: s.ty * T + 11 };
+  };
   play.walkWith = function (id, on, snap) {
     var a = play.animal(id), def = D.friends[id] || {}, pl = TB.player, c = CATS[id];
     var bro = def.twin && play.cats ? play.cats[def.twin] : null;
@@ -1291,7 +1317,7 @@
       else o.goHome(function () { play.sendHome(o.id); });
     }
     if (on) { start(a); if (bro) start(bro); return a; }
-    stop(a, !a.cat ? null : c && c.px ? c.px : { x: a.spots[0].tx * T + 8, y: a.spots[0].ty * T + 11 });
+    stop(a, a.cat ? play.catHome(id) : null);
     if (bro) stop(bro, SPRINKLES.home);
     return a;
   };
@@ -1434,7 +1460,7 @@
     else pool = c.asleep() ? L.asleep : L.pet;
     var line = one(pool || ["Calpurnia allows it."]);
     TB.say([line], { onDone: function () {
-      if (c.asleep()) c.say("bubble_zzz", 2.2); else { c.pet(); TB.sfx("heart"); }
+      if (c.asleep()) c.say("bubble_zzz", 2.2); else { c.pet(); TB.sfx("heart"); game.fond(c.id); }
       if (c.withPal() && bx && !bx.asleep()) bx.wagT = 2;
     } });
   }
@@ -1585,6 +1611,7 @@
     if (!lines.length) lines = ["..."];
     TB.say(lines, { who: who, onDone: function () {
       // a dog is glad to be greeted; a cat lets herself be petted once she is a friend
+      if (stage >= 2) game.fond(id);
       if (!f.cat || stage >= 2) { f.greet(); TB.sfx("heart"); if (def.twin && play.cats && play.cats[def.twin] && play.cats[def.twin].where === "home") play.cats[def.twin].greet(); }
       else f.say("bubble_dots", 1.6);
       if (after) TB.say([after]);
@@ -1795,6 +1822,7 @@
       case "table": dine(); break;
       case "well": TB.sfx("splash"); TB.say([thought("water", "Cold, clear water. You drink until your ears are wet.")]); break;
       case "notice": TB.screens.todo(); break;
+      case "sticks": TB.sticks.look(); break;
       case "towel": pl.setState("sploot"); pl.sat = true; TB.toast("A striped towel in the sun. Perfect for a sploot.", null, 3); break;
       case "yak": TB.say(["The yak looks at you for a long time. It has met tibbies before."]); break;
       case "temple": TB.say(["The great hall. Butter lamps flicker inside. It smells of juniper and old wood."]); break;
@@ -1899,8 +1927,8 @@
           var def = game.dogDef(id), mv = moveOf(def), pw = P[mv.id] || {}, on = team.indexOf(id) >= 0, bro = broOf(def);
           // (a small blue ribbon, the size of the paw it replaces: the big sticker crowded the row)
           rows.push({
-            label: nameOf(def), right: mv.name, keep: true, quick: true, icon: on ? "ui/i_check" : brave[id] ? rib : "ui/i_paw", iconDx: 3, iconDy: 4,
-            desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (brave[id] ? " Has a brave ribbon." : ""),
+            label: nameOf(def), right: mv.name, keep: true, quick: true, icon: on ? "ui/i_check" : game.gold(id) ? game.goldKey() : brave[id] ? rib : "ui/i_paw", iconDx: 3, iconDy: 4,
+            desc: (def.friend ? def.breed + (bro ? ", with " + bro.name : "") + ". " : "") + mv.name + ": " + (pw.desc || "A bark.") + mv.more + (pw.best ? " " + pw.best : "") + (game.gold(id) ? " Gold heart: starts at level 2." : "") + (brave[id] ? " Has a brave ribbon." : ""),
             onPick: function () {
               var i = team.indexOf(id);
               if (i >= 0) { team.splice(i, 1); TB.sfx("move"); }
@@ -2553,12 +2581,14 @@
 
     for (var i = 0; i < TB.actors.length; i++) { var a = TB.actors[i]; if (a !== pl && !a.hidden) a.update(dt); }
     keepTick(dt);
+    if (TB.sticks) TB.sticks.tick(dt);
+    if (TB.wall) TB.wall.tick(dt);
     updateAnimals(dt);
     updateBalloons(dt);
     if (!busy) updateFright(dt);
 
     play.roleT -= dt;
-    if (play.roleT <= 0) { play.roleT = 4; if (!play.cutscene) { walkTick(4); game.assignRoles(false); game.updateFrancois(); } keepHours(); }
+    if (play.roleT <= 0) { play.roleT = 4; if (!play.cutscene && !busy) { game.checkStickers(); tellWon(); } if (!play.cutscene) { walkTick(4); game.assignRoles(false); game.updateFrancois(); } keepHours(); }
 
     // wheels spin down, holes fill in, reveals fade
     world.wheels.forEach(spinWheel);

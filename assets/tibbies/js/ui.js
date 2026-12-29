@@ -790,24 +790,24 @@
   // onBack (optional): the card then has a Back button (and Escape) that closes it and calls onBack instead of cb.
   // What somebody wrote in the guest book, in letters the font has: hearts are kept, other pictures are not. May be "".
   TB.NOTE_MAX = 80;
-  TB.cleanNote = function (raw) {
+  TB.cleanNote = function (raw, most) {
     var fr = TB.sheets.font && TB.sheets.font.frames, out = "";
     var s = String(raw || "").replace(/\u2764|\ud83d[\udc93-\udc9f\udda4]|\ud83e[\udd0d\udd0e\udde1]/g, "\u2665").replace(/\s+/g, " ");
     for (var i = 0; i < s.length; i++) {
       var ch = s.charAt(i), sub = FOLD.hasOwnProperty(ch) ? FOLD[ch] : ch;
       for (var k = 0; k < sub.length; k++) if (sub === " " || !fr || fr["f_" + sub.charCodeAt(k)]) out += sub.charAt(k);
     }
-    return out.replace(/ +/g, " ").trim().slice(0, TB.NOTE_MAX).trim();
+    return out.replace(/ +/g, " ").trim().slice(0, most || TB.NOTE_MAX).trim();
   };
-  // note: a longer box, for a few words of one's own (TB.cleanNote) in place of a name
+  // note: a longer box, for a few words of one's own (TB.cleanNote) in place of a name. { max: n, ok: "Send" }: longer still
   TB.askName = function (title, initial, cb, onBack, note) {
     var wrap = document.createElement("div");
     wrap.className = "tb-ask";
     wrap.innerHTML =
       '<form class="tb-ask-card"><label for="tb-ask-input"></label>' +
-      (note ? '<textarea id="tb-ask-input" rows="4" maxlength="' + TB.NOTE_MAX + '" autocapitalize="sentences"></textarea>'
+      (note ? '<textarea id="tb-ask-input" rows="4" maxlength="' + (note.max || TB.NOTE_MAX) + '" autocapitalize="sentences"></textarea>'
         : '<input id="tb-ask-input" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false">') +
-      '<button type="submit">OK</button>' +
+      '<button type="submit">' + ((note && note.ok) || "OK") + '</button>' +
       (onBack ? '<button type="button" class="tb-ask-back" style="background:#e8decb;font-weight:400">Back</button>' : '') +
       '</form>';
     wrap.querySelector("label").textContent = title;
@@ -832,9 +832,9 @@
     if (note) inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); wrap.querySelector("button[type=submit]").click(); } });
     wrap.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault();
-      var typed = String(inputEl.value || ""), v = note ? TB.cleanNote(typed) : TB.cleanName(typed);
+      var typed = String(inputEl.value || ""), v = note ? TB.cleanNote(typed, note.max) : TB.cleanName(typed);
       if (note && !v) {
-        wrap.querySelector("label").textContent = typed.replace(/\s/g, "") ? "The book only takes Latin letters. Try other words." : "Write something first.";
+        wrap.querySelector("label").textContent = typed.replace(/\s/g, "") ? "Only Latin letters work here. Try other words." : "Write something first.";
         inputEl.focus();
         return;
       }
@@ -847,6 +847,43 @@
       }
       v = v || initial || "Pup";
       if (shut()) cb(v);
+    });
+  };
+
+  // ---------------------------------------------------------------- files
+  // hands the player a file to keep. False if this browser cannot
+  TB.giveFile = function (name, text) {
+    try {
+      var url = window.URL.createObjectURL(new Blob([text], { type: "application/json" })), a = document.createElement("a");
+      a.href = url; a.download = name; a.style.display = "none";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
+      return true;
+    } catch (e) { return false; }
+  };
+  // asks for one: a real button, as browsers only open their file picker for a real press. cb(text, or null: unreadable)
+  TB.askFile = function (title, cb, onBack) {
+    var wrap = document.createElement("div"), blocker = { kind: "ask", update: function () {}, draw: function () {} };
+    wrap.className = "tb-ask";
+    wrap.innerHTML = '<form class="tb-ask-card"><label for="tb-ask-file"></label><input id="tb-ask-file" type="file" accept=".json,application/json" style="display:none">' +
+      '<button type="submit">Choose a file</button><button type="button" class="tb-ask-back" style="background:#e8decb;font-weight:400">Back</button></form>';
+    wrap.querySelector("label").textContent = title;
+    var file = wrap.querySelector("#tb-ask-file"), go = wrap.querySelector("button[type=submit]");
+    document.body.appendChild(wrap); ui.push(blocker);
+    function shut() { if (!wrap.parentNode) return false; document.body.removeChild(wrap); ui.pop(blocker); TB.input.down = {}; return true; }
+    function back() { if (shut()) onBack(); }
+    setTimeout(function () { go.focus(); }, 30);
+    wrap.querySelector(".tb-ask-back").addEventListener("click", back);
+    wrap.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Esc") { e.preventDefault(); back(); } });
+    wrap.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); file.click(); });
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0], r;
+      if (!f) return;
+      if (f.size > 2e6) { if (shut()) cb(null); return; }   // (a saved game is far smaller than this)
+      r = new FileReader();
+      r.onload = function () { if (shut()) cb(String(r.result || "")); };
+      r.onerror = function () { if (shut()) cb(null); };
+      r.readAsText(f);
     });
   };
 

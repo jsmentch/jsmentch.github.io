@@ -17,7 +17,7 @@
   meadow.enter = function () {
     var st = TB.state;
     M = { link: null, status: "coming", why: "", people: {}, naps: [], t: 0, acted: Date.now(), sentT: 0, last: "", petals: [], cx: 0, cy: 0, goal: null, frHeart: 0, frBlink: 0,
-      me: { no: 0, name: net.myName(), look: TB.look.dog(TB.look.of(st)), x: 240, y: 250, dir: "down", state: "idle", t: 0, left: false, say: null, sayT: 0, barkT: 0, heartT: 0 } };
+      me: { no: 0, name: net.myName(), look: TB.look.dog(TB.look.shown(st)), x: 240, y: 250, dir: "down", state: "idle", t: 0, left: false, say: null, sayT: 0, barkT: 0, heartT: 0 } };
     for (var i = 0; i < 14; i++) M.petals.push({ x: Math.random() * W, y: Math.random() * H, s: 5 + Math.random() * 7, p: Math.random() * 6 });
     if (TB.audio && TB.audio.music) TB.audio.music("valley");
     link();
@@ -61,6 +61,9 @@
       M.naps = (Array.isArray(m[3]) ? m[3] : []).filter(function (c) { return net.good(c) && num(c.x) && num(c.y); }).map(function (c, k) { var q = person(c); q.state = "sleep"; q.no = -1 - k; q.t = k * 1.3; return place(q); });
       if (num(m[4]) && num(m[5])) { M.me.x = m[4]; M.me.y = m[5]; }
       place(M.me);   // (beside the sleepers, not on them)
+    } else if (m[0] === "in" && card(m[1]) && M.people[m[1].id]) {
+      // somebody here has changed how they look
+      var q = person(m[1]); p = M.people[m[1].id]; p.look = q.look; p.sig = q.sig; p.name = q.name; p.heartT = Math.max(p.heartT, 0.8);
     } else if (m[0] === "in" && card(m[1])) {
       p = M.people[m[1].id] = person(m[1]);
       M.naps = M.naps.filter(function (n) { return n.sig !== p.sig; });   // awake again
@@ -126,6 +129,7 @@
       { label: "Say something", icon: "items/bubble_dots", onPick: talk },
       { label: "Dance", icon: "items/bubble_note", onPick: function () { pose("dance"); } },
       { label: "Take a nap", icon: "items/bubble_zzz", onPick: function () { pose("sleep"); } },
+      { label: "Change your look", icon: "items/bandana", onPick: function () { TB.look.change(function (l) { if (!M) return; act(); M.me.look = TB.look.dog(l); M.me.heartT = 1; M.link.send(["look", l]); }); } },
       { label: "Go home", icon: "items/paw", onPick: home },
     ] });
   }

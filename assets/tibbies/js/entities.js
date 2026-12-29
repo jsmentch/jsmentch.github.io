@@ -157,7 +157,7 @@
 
   Dog.prototype.goTo = function (tx, ty, onArrive, opts) {
     var w = TB.world;
-    var p = w.findPath(Math.floor(this.x / T), Math.floor((this.y - 2) / T), tx, ty, { ignoreLock: this.ignoreLock || (opts && opts.ignoreLock) });
+    var p = w.findPath(Math.floor(this.x / T), Math.floor((this.y - 2) / T), tx, ty, { ignoreLock: this.ignoreLock || (opts && opts.ignoreLock), limit: opts && opts.limit });
     if (!p) { this.path = null; if (opts && opts.teleport) { this.x = tx * T + 8; this.y = ty * T + 11; if (onArrive) onArrive.call(this); } return false; }
     this.path = p; this.pathI = 0; this.onArrive = onArrive || null;
     this.exact = opts && opts.exact ? { x: opts.exact.x, y: opts.exact.y } : null;
@@ -259,7 +259,7 @@
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
         this.thinkT = 2;
-        this.goTo(p.tx, p.ty, null, { teleport: true, exact: { x: px, y: py }, ignoreLock: true });
+        this.goTo(p.tx, p.ty, null, { teleport: true, exact: { x: px, y: py }, ignoreLock: true, limit: 9000 });
       }
       return;
     }
@@ -418,6 +418,8 @@
     this.stillT = this.mode === "follow" && this.walkT <= 0 ? (this.stillT || 0) + dt : 0;
     if (this.mode === "follow") this.followStep(dt);
     else if (this.mode === "home") this.homeStep(dt);
+    else if (this.mode === "errand" && this.outing) TB.wall.step(this, dt);   // up on the wall (wall.js)
+    else if (this.mode === "errand" && TB.sticks) TB.sticks.step(this, dt);   // Braxton, off to find a stick
   };
 
   // ---- walking with the player
@@ -527,7 +529,10 @@
       ctx.fillRect(sx + hw + 3, sy, 7, 1);
       TB.spr(ctx, this.prop, sx + hw + 6, sy);
     }
+    var held = this.stick && TB.sticks, rear = held && TB.sticks.behind(key);   // (stick: its size, and one)
+    if (rear) TB.sticks.carry(ctx, this.stick - 1, key, sx, sy, this.flip);
     TB.spr(ctx, key, sx, sy, { flip: this.flip });
+    if (held && !rear) TB.sticks.carry(ctx, this.stick - 1, key, sx, sy, this.flip);
     if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? (this.small ? 6 : this.mid ? 8 : 12) : 0), sy - (f ? f.h : 38) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Friend = Friend;
