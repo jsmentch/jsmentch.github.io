@@ -192,6 +192,8 @@ Today that is only for a new game (`st.as`, picked under New game once won) and 
 - **A new game as anybody** once the valley's story is finished (`look.design` with `any`); any tibbie before that.
 - **Braxton's sticks** (sticks.js): he fetches them from the meadow or the forest, in three sizes, and piles them by the
   cave (`st.sticks`, 14 at most).
+- **A stick to bring home together** (2.3.2, `sticks.find`): with Braxton walking beside you, once in a long while (2.5 to 7
+  minutes of walking, once a day at most) he finds one and asks for help. Walk him to the pile: thanks, and one whole heart.
 - **Hearts for the friends, gold hearts, stickers** (deeds.js): one hello a day counts. Five hearts make a gold heart, and
   that companion starts a dream with their move at level 2. In simulated runs that is worth 1 to 3 floors. Twelve stickers in the Pack Book.
 - **Send feedback** (Settings): `POST /letter`, 300 letters at most, no name or key kept with it. Six a day from one place, 60 a

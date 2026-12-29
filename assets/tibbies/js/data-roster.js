@@ -1626,6 +1626,20 @@
     "You cannot hurry a stick. You walk, and you wait, and there it is.",
     "I passed a good one back there. Good is not the same as right."
    ],
+   "stick_found": [
+    "Wait. Stop there a moment. I have found a stick!",
+    "Look at this. A stick! It was just lying here. Nobody had noticed.",
+    "I was not even looking, and there it was. A very good stick."
+   ],
+   "stick_help": [
+    "Would you help me bring it back to my pile? It is by the cave.",
+    "It belongs on my pile, by the cave. Will you walk it home with me?"
+   ],
+   "stick_thanks": [
+    "There. That is where it goes. Thank you. A stick is better when two of you bring it home.",
+    "Thank you for walking it back with me. I will remember who helped with this one.",
+    "Good. It looks right there. Thank you, small one."
+   ],
    "stick_carry": [
     "This is the one. I smelled eleven others first, to be fair to them.",
     "Small stick or big stick, you carry it the same way. Carefully, and with your head up.",

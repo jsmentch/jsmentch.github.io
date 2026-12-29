@@ -1,6 +1,7 @@
 /* Little Lions: Braxton's sticks. Now and then he walks out to the meadow or the forest, comes back with a stick
  * (small, middling or very big), sits with it for a while, and lays it on his pile beside the cave mouth.
- * Out walking with you he may find one too, and takes it home with him. st.sticks: the pile, a size (0, 1, 2) each. */
+ * Out walking with you he finds one too, once in a long while, and asks you to help him bring it home (st.flags.stickHelp:
+ * its size, and one). Do, and he thanks you: that is worth a whole heart. st.sticks: the pile, a size (0, 1, 2) each. */
 (function () {
   "use strict";
   var TB = window.TB, T = 16;
@@ -46,6 +47,7 @@
     });
   }
   sticks.paint = repaint;
+  function spot() { return PLACE.filter(function (c) { return !TB.world.isSolid(c[0], c[1]); })[0] || PLACE[0]; }
   function show() {
     var w = TB.world, st = TB.state;
     w.objects = w.objects.filter(function (o) { return !o.stickPile; });
@@ -53,7 +55,7 @@
     sticks.pile = null;
     if (!(st.sticks || []).length) return;
     repaint();
-    var p = PLACE.filter(function (c) { return !w.isSolid(c[0], c[1]); })[0] || PLACE[0];
+    var p = spot();
     sticks.pile = w.addObject("sticks/pile", p[0], p[1], { layer: 1, solid: false, reserve: false, act: { type: "sticks" } });
     sticks.pile.stickPile = true; sticks.pile.dynamic = true;
     w.objects.sort(function (a, b) { return a.sy - b.sy; });
@@ -73,8 +75,31 @@
   function size() { var r = Math.random(); return r < 0.4 ? 0 : r < 0.75 ? 1 : 2; }
   var wait = 0, held = 0, found = 0;
   function between(a, b) { return a + Math.random() * (b - a); }
-  sticks.enter = function () { wait = between(35, 80); held = 0; found = between(20, 50); show(); };
+  sticks.enter = function () { wait = between(35, 80); held = 0; found = between(150, 420);
+    // (a stick he was bringing home with you: he still has it, or, if he is not with you any more, it is on the pile)
+    var f = TB.state.flags, b = him();
+    if (f.stickHelp && b && TB.state.followers.indexOf("braxton") >= 0) b.stick = f.stickHelp;
+    else if (f.stickHelp) { sticks.add(f.stickHelp - 1); f.stickHelp = 0; }
+    show(); };
   function him() { return TB.play.friends && TB.play.friends.braxton; }
+  sticks.helping = function () { var b = him(); return !!(b && b.mode === "follow" && b.stick && TB.state.flags.stickHelp); };
+  function words(k, or) { var L = ((TB.data.script || {}).friends || {}).braxton || {}; return L[k] && L[k].length ? L[k] : or; }
+  // out with you: he has found one, and says so
+  sticks.find = function () {
+    var b = him(), st = TB.state;
+    if (!b || b.mode !== "follow" || b.stick) return false;
+    b.stick = size() + 1; b.wagT = 1.2; b.say("bubble_exclaim", 2); st.flags.stickHelp = b.stick; st.flags.stickDay = st.day;
+    TB.sfx("heart");
+    TB.say([TB.pick(words("stick_found", ["I have found a stick."])), TB.pick(words("stick_help", ["Would you help me bring it back to my pile? It is by the cave."]))],
+      { who: TB.whoFriend(b), onDone: function () { TB.toast("Walk with Braxton to his pile, by the cave.", "ui/i_paw", 6); } });
+    return true;
+  };
+  // and there you are, the two of you
+  function home(b) {
+    var st = TB.state, big = b.stick - 1;
+    b.stick = 0; st.flags.stickHelp = 0; sticks.add(big); b.wagT = 2.5; b.say("bubble_heart", 2.4);
+    TB.say([TB.pick(words("stick_thanks", ["Thank you."]))], { who: TB.whoFriend(b), onDone: function () { if (!TB.game.heartUp("braxton")) TB.sfx("heart"); TB.store.write(); } });
+  }
   // off he goes. where: "meadow" or "forest", or left out. True if there is a way there
   sticks.go = function (where) {
     var b = him(), w = TB.world, open = TB.packSize() >= 5;
@@ -111,15 +136,24 @@
     if (!b || TB.play.cutscene || TB.play.gathering) return;
     if (b.mode === "follow") {
       b.errand = null;
-      if (b.stick || !b.running && b.walkT <= 0) return;
+      if (TB.play.fright || (TB.ui.busy && TB.ui.busy())) return;
+      if (sticks.helping()) {
+        z = spot(); h = TB.player; z = { x: z[0] * T + 8, y: z[1] * T + 11 };
+        if (TB.dist(h.x, h.y, z.x, z.y) < 60 && TB.dist(b.x, b.y, z.x, z.y) < 84) home(b);
+        return;
+      }
+      if (b.stick || b.walkT <= 0 || TB.state.flags.stickDay === TB.state.day) return;
+      // only out where sticks are, a good way from his pile, and once a day at most
       z = TB.world.zoneAtPx(b.x, b.y).id;
-      if (z === "meadow" || z === "forest") { found -= dt; if (found <= 0) { found = between(60, 120); b.stick = size() + 1; b.say("bubble_heart", 1.6); } }
+      if (z === "courtyard" || z === "garden" || TB.dist(b.x, b.y, 31 * T, 27 * T) < 200) return;
+      found -= dt;
+      if (found <= 0) { found = between(300, 700); sticks.find(); }
       return;
     }
     if (b.mode || b.away) return;
     if (b.stick) {
       held -= dt;
-      if (held <= 0 || b.asleep()) { sticks.add(b.stick - 1); b.stick = 0; b.wagT = 1.6; wait = between(130, 260); }
+      if (held <= 0 || b.asleep()) { sticks.add(b.stick - 1); b.stick = 0; TB.state.flags.stickHelp = 0; b.wagT = 1.6; wait = between(130, 260); }
       return;
     }
     wait -= dt;

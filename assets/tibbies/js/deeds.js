@@ -28,6 +28,13 @@
     else TB.toast(nameOf(id) + (two ? " trust" : " trusts") + " you more.  " + b.hearts + " / 5 hearts", "items/heart", 3);
     return true;
   };
+  // a whole heart at once, for something out of the ordinary. False if theirs is gold already
+  game.heartUp = function (id) {
+    var b = game.bond(id);
+    if (!b || (b.hearts || 1) >= MOST) return false;
+    b.pets = 0;
+    return game.warm(id, (b.hearts || 1) * 2);
+  };
   // petted or greeted: it counts once a day
   game.fond = function (id) {
     var st = TB.state, b = game.bond(id);

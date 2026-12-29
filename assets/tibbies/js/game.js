@@ -995,6 +995,7 @@
     var act = game.act();
     // (Jampa's face only once Jampa has been found and is up at the cave door)
     if (act) { who = act.n === 2 && play_jampaUp() ? "jampa" : null; out.push(act.goal); }
+    if (st.flags.stickHelp && TB.sticks && TB.sticks.helping()) { who = "braxton"; out.push("Walk with Braxton to his stick pile, by the cave."); }
     (D.roster || []).forEach(function (def) {
       if (st.pack[def.id] || !st.met[def.id]) return;
       who = def.id;
