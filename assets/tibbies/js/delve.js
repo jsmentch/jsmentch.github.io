@@ -1288,7 +1288,7 @@
     tea: { name: "Butter tea", icon: "items/butter_tea", secs: 9, say: "quick paws!", tell: "For # seconds the pack runs a good deal faster." },
     bone: { name: "A good bone", icon: "items/bone", secs: 9, say: "twice the barking!", tell: "For # seconds every move comes round twice as fast." },
     bell: { name: "Little bell", icon: "items/bell", secs: 0, say: "everything holds still", tell: "It rings once, and every Jitter in sight holds still for three seconds." },
-    blanket: { name: "Blanket", icon: "items/blanket", secs: 0, say: "one bump covered", tell: "It takes the next bump for you, and keeps until it is needed." },
+    blanket: { name: "Blanket", icon: "items/blanket", secs: 0, say: "one bump covered", tell: "It takes the next bump for you, and keeps until it is needed. You can carry three." },
   };
   var GOOD_IDS = Object.keys(GOOD);
   var GOOD_GAP = 13, GOOD_CHANCE = 0.06; // seconds between two of them at the least, and the odds per shoo after that
@@ -1303,11 +1303,12 @@
   function goodTell(g) { return g.tell.replace("#", snackSecs(g.secs)); }
   function plenty(id) { return R.boost[id] > 45; }   // (enough of it for now: no more cards of it)
 
+  var BLANKETS = 3;   // as many as you can carry
   function dropGood(x, y, id) {
     var ps = R.picks, n = 0, i;
     for (i = 0; i < ps.length; i++) if (ps[i].type === 4) n++;
     if (n >= 2) return null;
-    var ids = GOOD_IDS.filter(function (g) { return g !== "blanket" || !R.blanket; });
+    var ids = GOOD_IDS.filter(function (g) { return g !== "blanket" || R.blanket < BLANKETS; });
     var p = dropPick(4, x, y, 1);
     p.kind = id || TB.pick(ids);
     return p;
@@ -1318,7 +1319,7 @@
     if (!g) return;
     var more = g.secs && R.boost[id] > 0 && adds(id, g.secs);
     if (g.secs) boostUp(id, g.secs);   // another one while the first still works: its time goes on top
-    else if (id === "blanket") R.blanket = true;
+    else if (id === "blanket") R.blanket = Math.min(BLANKETS, R.blanket + 1);
     else {
       for (i = 0; i < en.length; i++) {
         var e = en[i];
@@ -1371,8 +1372,8 @@
       }
       var dx = pl.x - p.x, dy = pl.y - 4 - p.y, d2 = dx * dx + dy * dy;
       if (!p.mag) {
-        // a good thing waits to be walked onto, and a second blanket waits until the first is used
-        if (p.age > 0.25 && d2 < (p.type === 4 ? 169 : pr2) && !(p.type === 4 && p.kind === "blanket" && R.blanket)) p.mag = true; else continue;
+        // a good thing waits to be walked onto, and a blanket more than you can carry waits until one is used
+        if (p.age > 0.25 && d2 < (p.type === 4 ? 169 : pr2) && !(p.type === 4 && p.kind === "blanket" && R.blanket >= BLANKETS)) p.mag = true; else continue;
       }
       p.mt += dt;
       var d = Math.sqrt(d2) || 1, step = (110 + 420 * p.mt) * dt;
@@ -1464,14 +1465,15 @@
     return TB.friendSpr(who, "sit_" + (Math.floor(t * 1.1) % 2));
   }
 
-  // a cat has walk, sit and sleep frames and no others. It walks for any kind of movement, facing the way
-  // it last went sideways (d.faceL: straight up or down keeps the last flip), and sits for everything else.
+  // a cat has walk (across, away and toward you), sit and sleep frames and no others. It walks for any kind of
+  // movement, across the way it last went sideways (d.faceL), and sits for everything else.
   function catFrame(d, base, st, t, moving) {
     var who = d.friend, key;
     O.flip = false;
     if (st === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(t * 0.7) % 2));
     if (moving || st === "run") {
-      if (base === "up" && TB.has(TB.friendSpr(who, "walkup_0"))) return TB.friendSpr(who, "walkup_" + (Math.floor(t * (st === "run" ? 10 : 7)) % 2));
+      var way = base === "up" ? "walkup_" : base === "down" ? "walkdown_" : "";
+      if (way && TB.has(TB.friendSpr(who, way + "0"))) return TB.friendSpr(who, way + (Math.floor(t * (st === "run" ? 10 : 7)) % 2));
       key = TB.friendSpr(who, "walk_" + (Math.floor(t * (st === "run" ? 13 : 8)) % 4));
       if (TB.has(key)) { O.flip = !!d.faceL; return key; }
     }
@@ -1589,8 +1591,18 @@
   // never stops for a frame. That matters most for the friends and the cats, whose standing-still picture
   // is a sit. walkT keeps the walk going for a moment after the last step, and the facing is taken from a
   // smoothed heading with a margin either side of the diagonal, so neither flickers.
+  // The pack may stay close (st.delve.close, picked in the pause menu or at the door): while there are Jitters about
+  // everybody is where the player is, faint, so that every move comes from there. On a quiet floor they walk behind.
+  function staysClose() { return !!TB.state.delve.close && !R.cleared && !(R.falling > 0); }
+  delve.closeRow = function () {
+    var d = TB.state.delve, on = !!d.close;
+    return { label: "The pack", right: on ? "stays close" : "follows you", keep: true, quick: true,
+      desc: on ? "They stay right with you, faint, and their moves come from where you are. On a quiet floor they walk behind you." : "They walk behind you in a line, and their moves come from where they are.",
+      onPick: function () { d.close = on ? 0 : 1; TB.sfx("move"); TB.store.write(); } };
+  };
   function updateComps(dt) {
     updateEchoes(dt);
+    var close = staysClose();
     var cs = R.comps, pl = R.pl, sp = R.s.speed * (pl.running && pl.moving ? RUN : 1);
     var fx = pl.x - trailX[trailH], fy = pl.y - trailY[trailH], frac = Math.min(1, Math.sqrt(fx * fx + fy * fy) / 2);
     for (var i = 0; i < cs.length; i++) {
@@ -1601,6 +1613,13 @@
       if (c.hop > 0) { c.hop -= dt; if (c.hop <= 0) { c.hopD = 0; c.hopH = 0; } }
       if (c.poseT > 0) { c.poseT -= dt; if (c.poseT <= 0) c.state = ""; }
       if (c.busy) continue;
+      if (close) {
+        // (a hair behind the player, so nobody is drawn on top of anybody they should be under)
+        var hx = pl.x - c.x, hy = pl.y - 0.1 - c.y, hd = Math.sqrt(hx * hx + hy * hy), hs = Math.max(260, sp * 2.5) * dt;
+        if (hd <= hs) { c.x = pl.x; c.y = pl.y - 0.1; } else { c.x += hx / hd * hs; c.y += hy / hd * hs; }
+        c.dir = pl.dir; c.moving = pl.moving; c.running = false; c.going = false; c.walkT = pl.moving ? 0.2 : 0; c.spin = 0;
+        continue;
+      }
       // Sam turns a few quick circles on the spot now and then, and carries on. It is simply what Sam does.
       if (c.spins) {
         if (c.spin > 0) { c.moving = false; continue; }
@@ -2809,11 +2828,11 @@
       }
     }
     if (R.blanket) {
-      R.blanket = false;
+      R.blanket--;
       pl.inv = TUNE.safe; shake(1.5);
       burst(pl.x, pl.y, 36, 0, 220);
       sfx("pop", 0.6, 0.8);
-      addText("the blanket took it", pl.x, pl.y - 24, TB.COL.cream);
+      addText(R.blanket ? "a blanket took it. " + R.blanket + " left." : "the blanket took it", pl.x, pl.y - 24, TB.COL.cream);
       return;
     }
     if (R.coat > 0) {
@@ -2932,6 +2951,44 @@
     sfx("move", 1, 1);
   }
 
+  // The small ones in front, then Sam, then the mastiffs (each kind in the order it was asked): the trail adds up
+  // (see joinPack), and a cat put behind two big dogs would walk off a phone's screen, and the cat's move would go too.
+  function bySize(defs) {
+    var out = [];
+    [0, 1, 2].forEach(function (size) {
+      defs.forEach(function (def) { if ((!artOf(def) || def.small ? 0 : def.mid ? 1 : 2) === size) out.push(def); });
+    });
+    return out;
+  }
+  // has the player ever chosen an order: at the door or down here (delve.own), or in the valley (flags.ownOrder)?
+  function ownOrder() { var st = TB.state; return !!((st.delve && st.delve.own) || (st.flags && st.flags.ownOrder)); }
+  // the order these ids would walk in (for the menu at the door)
+  delve.line = function (ids) { return ownOrder() ? ids.slice() : bySize(ids.map(TB.game.dogDef)).map(function (d) { return d.id; }); };
+  // how far behind the one before (prev) this one walks: a mastiff needs more room, in front of him and behind,
+  // and Sam a little more than the small ones
+  function gapFor(c, prev) { return (c.big ? 19 : c.mid ? 12 : 8) + (c.big || !prev ? 0 : prev.big ? 7 : prev.mid && !c.mid ? 3 : 0); }
+  // Room for everybody in an order of the player's own: the line is never longer than it would be by size
+  // (closer together if need be), so nobody walks off a phone's screen.
+  function spaceOut() {
+    function total(line) { var n = 0; line.forEach(function (c, i) { n += gapFor(c, line[i - 1]); }); return n; }
+    var cs = R.comps, most = total([0, 1, 2].reduce(function (o, z) { return o.concat(cs.filter(function (c) { return (c.big ? 2 : c.mid ? 1 : 0) === z; })); }, []));
+    var k = Math.min(1, most / (total(cs) || 1)), at = 0;
+    cs.forEach(function (c, i) { at += gapFor(c, cs[i - 1]); c.lag = Math.round(at * k); });
+  }
+  // Who walks behind you down here, first to last (a twin goes with his brother and is not listed). set: a new
+  // order, at once, and for the next dream too.
+  function packOrder(set) {
+    var st = TB.state, ids = R.comps.filter(function (c) { return !c.twinOf; });
+    if (!set) return ids.map(function (c) { return c.id; });
+    ids.sort(function (a, b) { return set.indexOf(a.id) - set.indexOf(b.id); });
+    R.comps = [];
+    ids.forEach(function (c) { R.comps.push(c); if (c.twin) R.comps.push(c.twin); });
+    spaceOut();
+    st.delve.own = 1;
+    TB.game.teamOrder(set);
+    TB.store.write();
+  }
+
   function newRun(opts) {
     var st = TB.state, party = [], seen = {};
     if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, from: 1 };
@@ -2943,13 +3000,8 @@
       if (def && def.twinOf && (opts.party || []).indexOf(def.twinOf) >= 0) return;
       if (def && !seen[id] && party.length < 3) { seen[id] = 1; party.push(def); }
     });
-    // the small ones walk in front, then Sam, then the mastiffs (each kind in the order it was asked): the trail
-    // adds up (see joinPack), and a cat put behind two big dogs would walk off a phone's screen, and the cat's move would go too
-    var asked = party;
-    party = [];
-    [0, 1, 2].forEach(function (size) {
-      asked.forEach(function (def) { if ((!artOf(def) || def.small ? 0 : def.mid ? 1 : 2) === size) party.push(def); });
-    });
+    // in the order the player chose; or if they never did, by size
+    if (!ownOrder()) party = bySize(party);
     R = {
       phase: "card", onExit: opts.onExit, exited: false, committed: false, party: party,
       time: 0, tick: 0, cardT: 0, sel: 0,
@@ -2962,7 +3014,7 @@
       boon: {}, bm: { little: false, big: false }, bp: { little: 0, big: 0 }, sparks: [], cardSparks: [], cardOut: null, mast: null, mastQ: [], promise: 0,
       hp: 10, maxHp: 10, armor: 0, maxArmor: 0, armorT: 0, xp: 0, level: 1, xpNeed: xpNeed(1), pendingLevels: 0,
       biscuits: 0, items: [], gearGot: [], rescued: null, treats: 0, triumph: false,
-      boost: { cheese: 0, tea: 0, bone: 0 }, blanket: false, goodCd: 6,
+      boost: { cheese: 0, tea: 0, bone: 0 }, blanket: 0, goodCd: 6,
       kills: 0, quota: 0, shooed: 0, hits: 0, cleared: false, boss: null,
       stairs: null, chest: null, jar: null, jampa: null,
       cam: { x: 0, y: 0 }, shake: 0, redFlash: 0, fade: 0, fadeOut: 0, banner: null, quip: null,
@@ -3044,11 +3096,11 @@
 
   function joinPack(def) {
     var pl = R.pl, c = makeDog(def, pl.x - 10 - R.comps.length * 8, pl.y);
-    // how far back along the trail this one walks: a mastiff needs more room, in front of him and behind,
-    // and Sam a little more than the small ones
+    // how far back along the trail this one walks
     var prev = R.comps[R.comps.length - 1];
-    c.lag = (prev ? prev.lag : 0) + (c.big ? 19 : c.mid ? 12 : 8) + (c.big || !prev ? 0 : prev.big ? 7 : prev.mid && !c.mid ? 3 : 0);
+    c.lag = (prev ? prev.lag : 0) + gapFor(c, prev);
     R.comps.push(c);
+    if (ownOrder()) spaceOut();
     if (def.id === "francois") c.power = addPower("f_dance", c, 1, "The Tibbie Dance");
     else if (!def.twinOf) c.power = addPower(POW[def.power] ? def.power : "ring", c, 1, def.powerName || "Bark");
     // Leo never comes down without his brother: a second body one step behind him on the trail, with no
@@ -3244,7 +3296,7 @@
       var quiet = bossesQuiet(), jarLine = R.banner.sub;
       var COUNT = ["One old dream quiet. Three to go.", "Two quiet. Two to go.", "Three quiet. One to go.", jarLine];
       var told = scr("story.boss_quiet." + (quiet - 1), COUNT[quiet - 1]);
-      // the jar is the only way on from the bottom, so The Cone's line must go on pointing at it
+      // the way on from the bottom opens after the jar (see doorDown), so The Cone's line must go on pointing at it
       R.banner.sub = kind === "boss_cone" && quiet < 4 ? jarLine : typeof told === "string" && told ? told : jarLine;
       R.banner.small = false;
       // and the way down is shorter from now on (once Jampa is home: see startFloors)
@@ -3254,7 +3306,7 @@
     }
     for (i = 0; i < R.comps.length; i++) { R.comps[i].hop = 0.35; if (!R.comps[i].busy) pose(R.comps[i], "happy", 1.2); }
     // a long way down, somebody from home who was not asked along has come anyway: after every
-    // tenth floor (after The Cone it is on the way on: see touchJar)
+    // tenth floor (after The Cone it is on the way on: see askStairs)
     if (R.floor % 10 === 0 && kind !== "boss_cone") helperArrives(x, y);
     // somebody has been sitting down here with the bad dreams (the first time only: after that he is up at the door)
     if (kind === "boss_balloon" && first && !st.pack.jampa && TB.game && TB.game.dogDef) {
@@ -3319,9 +3371,9 @@
     bone: { w: function () { return plenty("bone") ? 0 : 1.1; },
       card: function () { return { title: "A Good Bone", desc: "Every move comes round twice as fast.", icon: "items/bone", rar: 2, gain: ["Twice as fast for " + adds("bone", 20) + "s"] }; },
       take: function () { boostUp("bone", 20); } },
-    blanket: { w: function () { return R.blanket ? 0 : 1.3; },
-      card: function () { return { title: "Blanket", desc: "It keeps until you need it.", icon: "items/blanket", rar: 0, gain: ["Blocks 1 bump"] }; },
-      take: function () { R.blanket = true; } },
+    blanket: { w: function () { return R.blanket < BLANKETS ? 1.3 / (1 + R.blanket) : 0; },
+      card: function () { return { title: "Blanket", desc: R.blanket ? "You have " + R.blanket + ". You can carry " + BLANKETS + "." : "It keeps until you need it.", icon: "items/blanket", rar: 0, gain: ["Blocks 1 bump"] }; },
+      take: function () { R.blanket = Math.min(BLANKETS, R.blanket + 1); } },
     level: { w: function () { return 0.5; },
       card: function () { return { title: "Brave Idea", desc: "Pick a level-up card right now!", icon: "items/star", rar: 2, gain: ["Courage level +1"] }; },
       take: function () { R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; } },
@@ -3498,15 +3550,40 @@
         R.biscuits += 40; R.biscPulse = 0.5;
         addText("+40", R.pl.x, R.pl.y - 22, TB.COL.gold);
         sfx("levelup", 1, 1);
-        var rows = [{ label: "Wake up", desc: "Home, with the treat and everything else.", onPick: function () { endRun("triumph"); } }];
-        rows.push({ label: "Dream on", right: "floor " + (R.floor + 1), desc: "It all comes round again, harder every five floors." + (helpersLeft().length ? " Every 10 floors, somebody else from home comes down to help." : "") + " The treat is yours either way.", onPick: function () { helperArrives(R.pl.x, R.pl.y); goDeeper(); } });
-        calmMenu({ title: "The Waiting Room is empty.", width: 196, noCancel: true, items: rows }, 0.35);
+        doorDown();
       },
     });
   }
 
+  // The jar is not the end of the floor: the way down opens near by, and it (or the chest) can wait.
+  function doorDown() {
+    var pl = R.pl, c = R.chest, j = R.jar, best = -1, x = 0, y = 0;
+    for (var i = 0; i < 24; i++) {
+      freeSpot(pl.x, pl.y, 52);
+      var sx = (tmpX >> 4) * T + 8, sy = ((tmpY - 1) >> 4) * T + 15;
+      var room = Math.min(TB.dist(sx, sy, pl.x, pl.y), TB.dist(sx, sy, j.x, j.y), c ? TB.dist(sx, sy, c.x, c.y) : 99);
+      if (room > best) { best = room; x = sx; y = sy; }
+      if (room > 30) break;
+    }
+    R.stairs = { x: x, y: y, t: 0 }; R.onStairs = false;
+    R.banner = { title: "The Waiting Room is empty", sub: "The stairs are open. Take your time.", t: 0, small: true };
+    sfx("stairs", 1.2, 0.9);
+  }
+
   function askStairs() {
-    var next = R.floor + 1;
+    var next = R.floor + 1, wait = R.chest && !R.chest.open ? " The chest is still shut." : "";
+    if (R.jar) {
+      calmMenu({
+        title: "The Waiting Room is empty.", width: 196,
+        items: [
+          { label: "Dream on", right: "floor " + next, desc: "It all comes round again, harder every five floors." + (helpersLeft().length ? " Somebody else from home comes down to help." : "") + wait, onPick: function () { helperArrives(R.pl.x, R.pl.y); goDeeper(); } },
+          { label: "Wake up now", desc: "Home, with the treat and everything else." + wait, onPick: function () { endRun("triumph"); } },
+          { label: "Not yet", desc: "Stay and look around." },
+        ],
+        onCancel: function () {},
+      }, 0.35);
+      return;
+    }
     calmMenu({
       title: "Floor " + R.floor + " is quiet.", width: 190,
       items: [
@@ -3574,18 +3651,21 @@
   }
 
   function pauseMenu() {
+    // (the rows are asked for again after each pick: "The pack" says which way it is now)
     input.consume("cancel"); input.consume("menu");
     var togo = Math.max(0, R.quota - R.kills);
     var half = !R.cleared, left = R.boss ? KINDS[R.boss.kind].name + " is still up." : togo + (togo === 1 ? " Jitter to go." : " Jitters to go.");
     calmMenu({
       title: "Paused", width: 190,
-      items: [
-        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? (R.jar ? "Somebody left a jar out." : "The way down is open.") : left + (R.boss ? "" : " Then the stairs open.")) },
+      items: function () { return [
+        { label: "Keep going", desc: "Floor " + R.floor + ". " + (R.cleared ? (R.jar && !R.jar.open ? "Somebody left a jar out." : "The way down is open.") : left + (R.boss ? "" : " Then the stairs open.")) },
         { label: "The pack's moves", keep: true, desc: "What each move does, and how far along it is.", onPick: movesMenu },
+        packOrder().length > 1 ? { label: "Change the order", keep: true, desc: "Who walks right behind you, and who comes last.", onPick: function () { TB.screens.order(packOrder, packOrder); } } : null,
+        R.comps.length ? delve.closeRow() : null,
         { label: "Your cave gear", keep: true, desc: "What you have on, and what it does.", onPick: gearMenu },
         { label: "Good things to find", keep: true, desc: "What the cheese, the bell and the rest do.", onPick: goodMenu },
         { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(half ? "bail" : "woke"); } },
-      ],
+      ].filter(Boolean); },
       onCancel: function () {},
     }, 0);
   }
@@ -4207,6 +4287,7 @@
       crowd = clamp((SEE.far - best) / (SEE.far - SEE.near), 0, 1);
     }
     R.crowd = crowd;
+    var close = staysClose(), faint = close ? (1 - Math.max(0.2, 0.64 / Math.sqrt(cs.length || 1))) / (1 - SEE.alpha) : 0; // (the more of them, the fainter each)
     var party = R.cleared && isBoss(R.floor); // a big one has just been shooed: everybody is plain to see at once
     for (i = 0; i < cs.length; i++) {
       var c = cs[i], s = c.see || 0, want = 0;
@@ -4215,6 +4296,7 @@
         d = Math.sqrt(dx * dx + dy * dy) - (c.big ? SEE.big : 0);
         want = crowd * clamp((SEE.compOut - d) / (SEE.compOut - SEE.compIn), 0, 1);
       }
+      if (close && !c.busy) want = faint;
       if (party) s = 0;
       else if (s < want) s = Math.min(want, s + dt * SEE.rateIn);
       else if (s > want) s = Math.max(want, s - dt * SEE.rateOut);
@@ -4287,7 +4369,7 @@
     plain();
     // (the player's own shadow is on the ground already, under everybody: see drawYou)
     if (d.echo) O.alpha = 0.55;
-    if (!me && !d.echo) TB.spr(ctx, d.big || d.mid ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O);
+    if (!me && !d.echo && !(d.see > 1)) TB.spr(ctx, d.big || d.mid ? "delve/shadow_m" : "delve/shadow_s", sx, sy + 1, O);
     var key = dogFrame(d); // tibbie, pup, friend dog or cat: the one frame helper
     O.img = d.img;
     var z = d.hop > 0 ? Math.round(Math.sin(clamp(d.hop / (d.hopD || 0.3), 0, 1) * Math.PI) * (d.hopH || 4)) : 0;
@@ -4300,6 +4382,11 @@
       // Jitters are close and this one is in the way: thin, so the player and the Jitters show through.
       // The shadow above stays whole, and so do the effects of the moves. Never on the cards (see updateSee too).
       O.alpha = 1 - d.see * (1 - SEE.alpha);
+      if (d.see > 1) {
+        // staying close: a faint outline as well, or a dark coat would not be seen at all on a dark floor
+        var r2 = rimOf(key, O.flip, sheetOf(d, key)), f2 = r2 ? TB.frame(key) : null;
+        if (f2) { ctx.save(); ctx.globalAlpha = O.alpha; ctx.drawImage(r2, sx - f2.ax - 1, sy + 2 - z - f2.ay - 1); ctx.restore(); }
+      }
     }
     TB.spr(ctx, key, sx, sy + 2 - z, O);
     plain();
@@ -4557,7 +4644,7 @@
     }
     // powers and sparks on top
     for (i = 0; i < R.powers.length; i++) { var pw = R.powers[i], def = POW[pw.id]; if (def.draw) def.draw(pw, ctx, cx, cy); }
-    var pl = R.pl, blue = R.blanket;
+    var pl = R.pl, blue = R.blanket > 0;
     if (!R.falling) {
       // each bubble in its own colour, the big rose one outside the small blue one
       for (i = 0; i < R.powers.length; i++) {
@@ -4651,6 +4738,7 @@
       TB.spr(ctx, GOOD[gid].icon, gx, gy, O);
       O.alpha = null;
       if (gt > 0) { var gs = String(Math.ceil(gt)); TB.text(ctx, gs, gx + 17, gy + 5, { color: TB.COL.gold, shadow: TB.COL.plum }); gx += TB.measure(gs) + 4; }
+      else if (R.blanket > 1) { TB.text(ctx, String(R.blanket), gx + 17, gy + 5, { color: TB.COL.cream, shadow: TB.COL.plum }); gx += TB.measure(String(R.blanket)) + 4; }
       gx += 18;
     }
     // biscuits and the pause button, top right
@@ -4760,6 +4848,8 @@
       // a dream that starts deeper starts a little grown: the cards come up one by one before the first wave
       R.grant = R.grants = picks;
     }
+    // and whoever would have come down after a tenth floor on the way is there from the start
+    for (var i = 10; i < from; i += 10) helperArrives(R.pl.x, R.pl.y);
   }
   function back() {
     if (R.phase !== "card" || R.exited) return;
@@ -4843,7 +4933,7 @@
       var fromHint = "Start from floor (Up or Down)"; // keyboards get the keys spelt out where the line has room (the arrows show them too)
       fromL = TB.wrap(!input.touch && TB.measure(fromHint) <= fromW ? fromHint : "Start from floor", fromW);
       fromLab = fromL.length;
-      fromL = fromL.concat(TB.wrap(fromPicks ? fromPicks + " cards to catch up." : "The whole way down.", fromW));
+      fromL = fromL.concat(TB.wrap(fromPicks ? fromPicks + (R.from > 10 && helpersLeft().length ? " cards and a helper to catch up." : " cards to catch up.") : "The whole way down.", fromW));
       fromH = Math.max(24, fromL.length * 10 + 4);
     }
     if (h + fromH > view.h - 4) { h -= tip.length * 10; tip = []; } // a short screen: the choice and the buttons matter more than the reminder

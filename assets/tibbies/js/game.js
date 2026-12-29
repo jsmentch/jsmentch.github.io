@@ -374,10 +374,16 @@
     return on === false || st.followers.indexOf(id) >= 0;
   };
 
+  // the team that goes down into the caves lines up by the same order (whoever is not in it goes last)
+  game.teamOrder = function (set) {
+    var d = TB.state.delve;
+    function place(id) { var i = set.indexOf(id); return i < 0 ? 99 : i; }
+    if (d && d.team) d.team = d.team.slice().sort(function (a, b) { return place(a) - place(b); });
+  };
   // Who walks behind you, first to last. set: a new order, kept from then on (somebody asked along later goes last).
   game.lineOrder = function (set) {
     var st = TB.state;
-    if (set) { st.followers = set.slice(); st.flags.ownOrder = 1; game.assignRoles(); TB.store.write(); }
+    if (set) { st.followers = set.slice(); st.flags.ownOrder = 1; game.teamOrder(set); game.assignRoles(); TB.store.write(); }
     var line = (game.line || []).filter(function (id) { return st.followers.indexOf(id) >= 0; });
     return line.concat(st.followers.filter(function (id) { return line.indexOf(id) < 0; }));
   };
@@ -438,6 +444,7 @@
         var hx = 37 + (TB.hash(id + "x") % 24), hy = 15 + (TB.hash(id + "y") % 6);
         var f = TB.world.nearestFree(hx, hy);
         if (om && om.foot && f.tx === om.foot.tx && f.ty === om.foot.ty) f = TB.world.nearestFree(f.tx + 2, f.ty + 1);   // not the old monk's feet: that place is spoken for
+        f = TB.roomNear(f.tx, f.ty, dog) || f;   // (and not on top of anybody)
         dog.home = { x: f.tx * T + 8, y: f.ty * T + 11, r: 40 };
         dog.seatSeeker = true;
         dog.goTo(f.tx, f.ty, null, { teleport: true, ignoreLock: true });

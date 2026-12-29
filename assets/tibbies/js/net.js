@@ -44,7 +44,7 @@
       Array.isArray(r.u) && r.u.length <= 16 && r.u.every(function (v) { return within(v, 10); });
   };
   // causes anybody can give biscuits to: only their number goes out (new ones go on the end, and LIMITS.causes with them)
-  net.CAUSES = ["François", null, "Dogs we miss"];   // (null: a cause taken off the list. Its number stays, so that the others keep theirs)
+  net.CAUSES = ["François", null, "Friends we miss"];   // (null: a cause taken off the list. Its number stays, so that the others keep theirs)
   net.CAUSE_ICONS = ["items/heart", "items/paw", "items/flower"];
   // the causes stand on the board among the players, by what they have been given
   function given(list, sums) {

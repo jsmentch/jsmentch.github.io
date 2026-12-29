@@ -1873,7 +1873,8 @@
     // Leo's brother comes with him: one choice, two cats
     function broOf(def) { return def.twin ? game.dogDef(def.twin) : null; }
     function nameOf(def) { var bro = broOf(def); return bro ? def.name + " and " + bro.name : def.name; }
-    function names() { return team.map(function (id) { return nameOf(game.dogDef(id)); }).join(", "); }
+    function lined() { return TB.delve && TB.delve.line ? TB.delve.line(team) : team; }
+    function names() { return lined().map(function (id) { return nameOf(game.dogDef(id)); }).join(", "); }
     function go() {
       if (st.delve) st.delve.team = team.slice();
       done(team.slice());
@@ -1907,7 +1908,8 @@
             },
           });
         });
-        if (team.length > 1) rows.push({ label: "Change the order", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "Walking in this order: " + names() + ".", onPick: function () { TB.screens.order(function () { return team; }, function (l) { team = l; }); } });
+        if (team.length > 1) rows.push({ label: "Change the order", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "Walking in this order: " + names() + ".", onPick: function () { TB.screens.order(lined, function (l) { team = l; if (st.delve) st.delve.own = 1; }); } });
+        if (team.length && TB.delve && TB.delve.closeRow) { var cr = TB.delve.closeRow(); cr.icon = "ui/i_star"; cr.iconDx = 3; cr.iconDy = 4; rows.push(cr); }
         rows.push({ label: "Not yet" });
         return rows;
       },

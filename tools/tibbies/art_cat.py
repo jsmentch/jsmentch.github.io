@@ -536,6 +536,7 @@ for _cat in CATS:
 for _cat in CATS:                                    # walking away, seen from behind (drawn in behind/)
     for _f in (0, 1):
         sh.add_img("%s_walkup_%d" % (_cat, _f), behind.frame(_cat, _f), anchor=UP_ANCHOR)
+        sh.add_img("%s_walkdown_%d" % (_cat, _f), behind.toward(_cat, _f), anchor=UP_ANCHOR)   # and toward you
 for _pose in POSES:                                  # the old names: Calpurnia
     sh.add_img(_pose, sh.get("calpurnia_" + _pose).copy(), anchor=anchor_of(_pose))
 
@@ -550,8 +551,9 @@ def check():
                 assert p[x, y][:3] != (0, 0, 0) or p[x, y][3] == 0, "%s has a pure black pixel at %d,%d" % (n, x, y)
     for cat in CATS:
         for f in (0, 1):
-            im = sh.get("%s_walkup_%d" % (cat, f))
-            assert im.size == (25, 20) and im.getbbox()[3] == 20, "%s_walkup_%d" % (cat, f)
+            for way in ("walkup", "walkdown"):
+                im = sh.get("%s_%s_%d" % (cat, way, f))
+                assert im.size == (25, 20) and im.getbbox()[3] == 20, "%s_%s_%d" % (cat, way, f)
     for cat in CATS + ("",):
         for pose in POSES:
             n = (cat + "_" if cat else "") + pose
@@ -565,7 +567,7 @@ def check():
                 assert any(im.getpixel((x, im.height - 1))[3] for x in range(im.width)), "%s floats" % n
             if cat == "":
                 assert im.tobytes() == sh.get("calpurnia_" + pose).tobytes(), "%s is not Calpurnia" % n
-    assert len(names) == len(POSES) * (len(CATS) + 1) + 2 * len(CATS), "unexpected frames: %r" % names
+    assert len(names) == len(POSES) * (len(CATS) + 1) + 4 * len(CATS), "unexpected frames: %r" % names
     for pose in POSES:                               # no two cats may come out the same
         seen = {}
         for cat in CATS:

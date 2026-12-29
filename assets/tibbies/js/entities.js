@@ -217,6 +217,12 @@
     if (this.path) { this.followPath(dt, this.speed * 0.7); return; }
     this.thinkT -= dt;
     if (this.thinkT > 0) return;
+    // no settling down on top of somebody: whoever notices first gets up and finds a place of their own
+    if (!TB.roomAt(this.x, this.y, this)) {
+      var to = TB.roomNear(Math.floor(this.x / T), Math.floor((this.y - 2) / T), this);
+      this.thinkT = 1;
+      if (to && this.goTo(to.tx, to.ty)) return;
+    }
     var night = TB.time && TB.time.isNight();
     var r = Math.random();
     if (this.lazy || (night && r < 0.7)) {
@@ -227,7 +233,7 @@
       // stroll to a nearby free tile
       var a = Math.random() * Math.PI * 2, d = Math.random() * this.home.r;
       var tx = Math.floor((this.home.x + Math.cos(a) * d) / T), ty = Math.floor((this.home.y + Math.sin(a) * d) / T);
-      if (!TB.world.blocked(tx, ty) && !TB.occupied(tx, ty, this)) this.goTo(tx, ty);
+      if (!TB.world.blocked(tx, ty) && TB.roomAt(tx * T + 8, ty * T + 11, this)) this.goTo(tx, ty);
       this.thinkT = 2 + Math.random() * 4;
     } else if (r < 0.75) {
       this.setState("sit"); this.dir = "down";
@@ -696,8 +702,9 @@
   Cat.prototype.frame = function () {
     var who = this.id || "calpurnia";
     var n = Math.floor(this.t * (this.pace > 40 ? 11 : 6));
-    this.back = this.state === "walk" && this.dir === "up" && TB.has(TB.friendSpr(who, "walkup_0"));   // from behind: never mirrored
-    if (this.back) return TB.friendSpr(who, "walkup_" + (n % 2));
+    var way = this.dir === "up" ? "walkup_" : this.dir === "down" ? "walkdown_" : "";
+    this.back = !!way && this.state === "walk" && TB.has(TB.friendSpr(who, way + "0"));   // from behind, or from in front: never mirrored
+    if (this.back) return TB.friendSpr(who, way + (n % 2));
     if (this.state === "walk") return TB.friendSpr(who, "walk_" + (n % 4));
     if (this.state === "sleep") return TB.friendSpr(who, "sleep_" + (Math.floor(this.t * 0.7) % 2));
     return TB.friendSpr(who, "sit_" + (Math.floor(this.t * 1.3) % 5 === 0 ? 1 : 0));
@@ -769,6 +776,30 @@
       if (Math.floor(a.x / T) === tx && Math.floor((a.y - 2) / T) === ty) return true;
     }
     return false;
+  };
+
+  // Is there room to settle at (x, y), clear of everybody else? Somebody on the way somewhere counts at the place they
+  // are going to. (Two asleep on one spot cannot be told apart, or tapped apart. The player does not count.)
+  TB.roomAt = function (x, y, self) {
+    var list = TB.actors || [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i], ax = a.x, ay = a.y;
+      if (a === self || a === TB.player || a.hidden || a.mode === "follow") continue;
+      if (a.path && a.path.length) {
+        var e = a.exact || null, n = a.path[a.path.length - 1];
+        ax = e ? e.x : n.tx * T + 8; ay = e ? e.y : n.ty * T + 11;
+      }
+      if (Math.abs(ax - x) < 11 + (a.tapW || 10) && Math.abs(ay - y) < 14) return false;
+    }
+    return true;
+  };
+  // the nearest free tile to (tx, ty) with room to settle on it, or null
+  TB.roomNear = function (tx, ty, self, maxR) {
+    for (var r = 0; r <= (maxR || 5); r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      if (!TB.world.blocked(tx + dx, ty + dy) && TB.roomAt((tx + dx) * T + 8, (ty + dy) * T + 11, self)) return { tx: tx + dx, ty: ty + dy };
+    }
+    return null;
   };
 
   // draw a dog's portrait (32x32) at x,y top-left. mood: neutral, happy, blep, tilt, sleepy, worried

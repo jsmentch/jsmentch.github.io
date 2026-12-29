@@ -156,3 +156,16 @@ All four at level 3: about 30. Level 5: about 40. Each five floors past 20 asks 
 - A second tab cannot save over a newer valley: the older one stops and says so.
 - Scores carry on into a new game. The Worker has to be live before, or with, the game files.
 - Bots, good dodger: no gear ends near floor 24; level 4 gear near 28; the two shield dogs 33 to 43.
+
+## Version 2.2.0 (2026-12-28)
+
+- The order the player picks (valley, cave door, or the pause menu below) is the order they walk in below. By size only if none was ever picked.
+- A dream that starts on floor 11 or 16 begins with the helper who would have come after floor 10.
+- Up to three blankets (`BLANKETS`); a chest offers another less often the more are held.
+- Floor 20: the jar gives its treat, then stairs open. No menu until the stairs are stepped on.
+- "The pack: follows you / stays close" (`st.delve.close`). Close: bodies sit on the player, faint, while there are Jitters. Bots: fewer bumps, slower floors, about the same depth.
+- The cats have a view from in front (`<id>_walkdown_0/1`, drawn in `behind/front.py`; the owner picked B for all four).
+- Dogs at home settle only where there is room (`TB.roomAt`, `TB.roomNear`): no two asleep on one spot.
+
+Next, as a version of its own: be anyone in the valley (friends and cats too), unlocked by beating the game. The start stays a tibbie.
+Today that is only for a new game (`st.as`, picked under New game once won) and for one dream (`st.delve.as`); what is missing is changing in the middle of a game, and dressing them up.
