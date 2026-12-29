@@ -104,6 +104,8 @@
       if (b.stride(n.tx * T + 8, n.ty * T + 11, b.speed * dt, false)) e.i--;
     } else if (b.stride(b.post.x, b.post.y - 2, b.speed * dt, false)) { b.errand = null; held = between(14, 26); TB.play.sendHome("braxton"); }
   };
+  // what he talks about just now: the stick he is looking for, or the one he has (which of his lines: play.js, talkFriend)
+  sticks.mind = function (a) { return a !== him() || a.outing ? null : a.stick ? "stick_carry" : a.mode === "errand" ? "stick_look" : null; };
   sticks.tick = function (dt) {
     var b = him(), h, z;
     if (!b || TB.play.cutscene || TB.play.gathering) return;

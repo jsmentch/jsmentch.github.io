@@ -1565,6 +1565,8 @@
       return;
     }
     if (lines) { /* Mochi has been told */ }
+    // Braxton, out after a stick or bringing one home: that is what is on his mind
+    else if (seen && stage >= 1 && TB.sticks && TB.sticks.mind(f) && L[TB.sticks.mind(f)]) lines = [fresh(L[TB.sticks.mind(f)])];
     else if (!seen) {
       lines = (L.meet || [f.cat ? f.name + " looks you over, and goes on looking." : "Hello, little one."]).slice();
       // the one time anybody mentions it: the first line of Sam's hello is told, not spoken, and he shows you

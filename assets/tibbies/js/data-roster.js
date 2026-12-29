@@ -1619,6 +1619,20 @@
     "She thinks she is guarding me. I have not told her otherwise.",
     "We do not talk much, she and I. It is the best kind of company."
    ],
+   "stick_look": [
+    "Sometimes you do not know the perfect stick until you smell it.",
+    "Sometimes you cannot see the perfect stick, even when it is staring you right in the face.",
+    "I am looking for a stick. I will know it when I find it. It will know me too, I think.",
+    "You cannot hurry a stick. You walk, and you wait, and there it is.",
+    "I passed a good one back there. Good is not the same as right."
+   ],
+   "stick_carry": [
+    "This is the one. I smelled eleven others first, to be fair to them.",
+    "Small stick or big stick, you carry it the same way. Carefully, and with your head up.",
+    "It is not heavy. A stick you have chosen never is.",
+    "This one goes on the pile, by the cave. There is a place for it. There is always a place for it.",
+    "People ask what the pile is for. It is for sticks."
+   ],
    "cave": [
     "Stay behind me if you like. There is room.",
     "I am here. Nobody has to raise their voice."
@@ -1635,7 +1649,8 @@
     "The lake goes in and out a little. I watch it do that. It has not missed once.",
     "I squeaked the duck forty times before breakfast. Somebody on the rocks counted. Out loud, near the end.",
     "My legs are short and the beach is long. I get there. I am always pleased when I do.",
-    "The sand is warm on top and cool underneath. I have tried both. I like both."
+    "The sand is warm on top and cool underneath. I have tried both. I like both.",
+    "You know, in a past life, I was a professor."
    ],
    "night": [
     "The moon is on the lake. Everything is silver. I am silver. I like it.",
