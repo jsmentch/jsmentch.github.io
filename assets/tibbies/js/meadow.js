@@ -134,6 +134,7 @@
     ] });
   }
 
+  TB.on("clickaway", function () { if (M) M.goal = null; });
   meadow.update = function (dt) {
     var me = M.me, k, p;
     M.t += dt; me.t += dt; M.frHeart = Math.max(0, M.frHeart - dt);

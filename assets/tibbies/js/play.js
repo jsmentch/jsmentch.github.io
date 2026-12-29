@@ -1877,14 +1877,14 @@
   // Who comes down: up to three, each bringing a move. The choice is remembered for next time.
   function chooseTeam(done) {
     var st = TB.state, MAX = 3, all = game.cavers(), P = (TB.delve && TB.delve.powers) || {};
-    var won = TB.won();
-    function being() { return won && st.delve.as && game.dogDef(st.delve.as) ? st.delve.as : ""; }
+    var won = TB.wonIn(st) || !!(st.flags.testOpen && TB.localTest);   // (this game, and not some other one played here before it)
+    function being() { return TB.look.goAs(st) || ""; }
     // nobody goes down twice over: whoever you are being cannot also come along (nor can the brother of one)
     function isYou(id) { var b = being(), d = b && game.dogDef(b); return !!b && (id === b || id === d.twinOf); }
     function ok(id) { return all.indexOf(id) >= 0 && !isYou(id); }
-    // once the game has been beaten you may go down as anybody at all, and bring their move
+    // once this game has been beaten you may go down as anybody in your pack, and bring their move
     function whoMenu() {
-      var ids = TB.look.everybody();
+      var ids = [""].concat(TB.look.goers());
       var wm = TB.menu({
         title: "Go down as", width: 220, side: 390,
         items: ids.map(function (id) {
@@ -1921,7 +1921,7 @@
       },
       items: function () {
         var rows = [];
-        if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You have seen this through once. Go down as anybody you like.", onPick: whoMenu });
+        if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You have seen this through once. Go down as anybody in your pack.", onPick: whoMenu });
         // a brave sticker marks whoever was at the bottom of the caves when The Cone was shooed
         var brave = (st.delve && st.delve.brave) || {}, rib = TB.has("ui/i_ribbon") ? "ui/i_ribbon" : "ui/i_star";
         all.forEach(function (id) {
@@ -2142,6 +2142,11 @@
     if (pl.state === "sit" || pl.state === "sploot") pl.setState("idle");
     else { pl.setState("sit"); pl.dir = "down"; pl.auto = null; TB.sfx("move"); }
   };
+
+  TB.on("clickaway", function () {
+    var pl = TB.player;
+    if (TB.scene === play && pl && !play.cutscene) { pl.auto = null; pl.path = null; }
+  });
 
   function updatePlayer(dt) {
     var pl = TB.player, st = TB.state;

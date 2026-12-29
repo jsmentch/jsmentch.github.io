@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.3.2";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.3.3";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -347,6 +347,9 @@
     var JOY_MAX = 22, RUN_ON = 34, RUN_OFF = 28;
     // Double-tap: a second tap this soon after the last one, this close to it (game px), is marked dbl.
     var DOUBLE_MS = 380, DOUBLE_PX = 16, lastTap = null;
+    // The press that shut the last open menu. Another at the same spot straight after it is still about the menu: nobody walks there.
+    var SHUT_MS = 500, shutTap = null;
+    function near(a, p, now, ms) { return !!a && now - a.t < ms && Math.abs(p.x - a.x) < DOUBLE_PX && Math.abs(p.y - a.y) < DOUBLE_PX; }
     canvas.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       if (e.pointerType === "touch") input.touch = true;
@@ -395,14 +398,21 @@
       if (e.pointerId === uiId) {
         uiId = null;
         if (TB.ui && cancelled) { if (TB.ui.cancelPress) TB.ui.cancelPress(); }
-        else if (TB.ui && TB.ui.hitTest) { var q = pos(e); TB.ui.hitTest(q.x, q.y, false); }
+        else if (TB.ui && TB.ui.hitTest) {
+          var q = pos(e), open = TB.ui.busy();
+          TB.ui.hitTest(q.x, q.y, false);
+          if (open && !TB.ui.busy()) { shutTap = { x: q.x, y: q.y, t: performance.now() }; lastTap = null; }
+        }
       } else if (start && e.pointerId === start.id) {
         var now = performance.now();
         if (!cancelled && !start.moved && now - start.t < 600) {
           var p = pos(e), tap = { x: p.x, y: p.y, t: now, dbl: false };
-          if (lastTap && now - lastTap.t < DOUBLE_MS && Math.abs(p.x - lastTap.x) < DOUBLE_PX && Math.abs(p.y - lastTap.y) < DOUBLE_PX) tap.dbl = true;
-          lastTap = tap;
-          input.taps.push(tap);
+          if (near(shutTap, p, now, SHUT_MS)) shutTap = tap;
+          else {
+            tap.dbl = near(lastTap, p, now, DOUBLE_MS);
+            lastTap = tap;
+            input.taps.push(tap);
+          }
         } else lastTap = null;   // a drag in between: the next tap starts afresh
         joyOff();
         start = null;

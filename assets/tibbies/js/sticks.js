@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var TB = window.TB, T = 16;
-  var LEN = [13, 23, 35], MOST = 14, W = 44, H = 36, PLACE = [[31, 27], [32, 27], [31, 26], [27, 27], [22, 27]];
+  var LEN = [13, 23, 35], MOST = 14, W = 44, H = 36, PLACE = [[27, 27], [22, 27]];
   var OUT = { meadow: [[17, 38], [22, 45], [12, 42], [26, 36]], forest: [[73, 40], [76, 46], [72, 34]] };
   var ART = { d: "#8a5630", m: "#c48a54", h: "#ecc890", k: "#2b1d2a", l: "#6cc05c", e: "#3a8a3c" };
   // where his mouth is, in each picture of him: [x, y], and how the stick lies: "f" across (from in front), "s" from the side, "b" from behind

@@ -3071,8 +3071,7 @@
 
   // who the player is being, down here: an id, or null for themselves
   function playingAs() {
-    var d = TB.state.delve || {};
-    return d.as && TB.won && TB.won() && TB.game && TB.game.dogDef && TB.game.dogDef(d.as) ? d.as : null;
+    return TB.look && TB.look.goAs ? TB.look.goAs(TB.state) : null;
   }
   // Whoever you are being brings their own move. Many moves fling, bury or pose whoever makes them, and nothing
   // may do that to the player: so the move belongs to an echo, who stands exactly where you stand, unseen, and

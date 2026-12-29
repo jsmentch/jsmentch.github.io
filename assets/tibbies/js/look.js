@@ -162,7 +162,7 @@
     var NECK = all[all.length - 2], HEAD = all[all.length - 1];
     var bare = all.filter(function (r) { return r.label !== "Face"; });   // (the kind of face is only seen in close-ups, which the others never see; a frenchie has one of its own)
     var who = { label: "Who", text: function () { return v.kind === IN_GAME ? "As in my game" : KINDS[look.ANIMALS.indexOf(v.kind)]; }, go: function (d) { v.kind = turn((online ? [IN_GAME] : []).concat(look.ANIMALS), v.kind, d); if (beast() && hats.indexOf(v.hat) > 5) v.hat = ""; onlyHis(); fill(); } };
-    var fur = { label: "Coat", text: function () { return v.fur ? D.coats[v.fur].name : "Their own"; }, go: function (d) { v.fur = turn([""].concat(look.COATS), v.fur, d); } };
+    var fur = { label: "Coat", text: function () { return v.fur ? D.coats[v.fur].name : D.friends[v.kind].name; }, go: function (d) { v.fur = turn([""].concat(look.COATS), v.fur, d); } };
     function fill() {
       rows.length = 0;
       if (named) rows.push(named);
@@ -276,6 +276,17 @@
     };
   };
   // everybody there is to be, for the list at the cave door (ids; "" is yourself)
+  // who the player may go down the caves as: François, and whoever is in this game's pack (a brother comes with his brother)
+  look.goers = function () {
+    var out = TB.game.cavers();
+    out.slice().forEach(function (id) { var d = TB.game.dogDef(id); if (d && d.twin && out.indexOf(d.twin) < 0) out.push(d.twin); });
+    return out;
+  };
+  // and who they have chosen to be: an id, or null for themselves. Only once this very game has been beaten
+  look.goAs = function (st) {
+    var as = st && st.delve && st.delve.as;
+    return as && (TB.wonIn(st) || (st.flags && st.flags.testOpen && TB.localTest)) && look.goers().indexOf(as) >= 0 ? as : null;
+  };
   look.everybody = function () {
     return ["", "francois"].concat((D.roster || []).map(function (r) { return r.id; }), D.friendIds || []);
   };

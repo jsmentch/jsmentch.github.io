@@ -428,6 +428,11 @@
     reveal(17, 18, 46); reveal(6, 7, 53);   // the yaks
     reveal(87, 88, 49);            // the tent
     reveal(32, 64, 24, 3);         // nothing grows up in front of the monastery wall
+    // the way between the caves' signpost and the garden fence: the corner post stood in it, and two tiles behind
+    // it were still shut from when a tree grew there
+    o = at("structures/fence_h_l", 31, 27); if (o) objs.splice(objs.indexOf(o), 1);
+    o = at("structures/fence_h", 32, 27); if (o) o.key = "structures/fence_h_l";
+    solid[idx(31, 27)] = solid[idx(31, 26)] = solid[idx(32, 26)] = 0;
     // forage has to be seen to be found; and a rock or bush nobody can see is only something to bump into
     for (i = objs.length - 1; i >= 0; i--) {
       o = objs[i];

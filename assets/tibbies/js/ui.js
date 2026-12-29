@@ -258,7 +258,11 @@
     if (h && was && h.x === was.x && h.y === was.y) { if (h.fn) h.fn(); return true; }
     if (!h && !was) {
       var top = ui.top();
-      if (top && top.tapOutside) top.tapOutside(x, y);
+      if (top && top.tapOutside) {
+        top.tapOutside(x, y);
+        // a menu clicked away: whatever walk was under way when it opened is off too
+        if (top.kind !== "dialogue" && !ui.busy()) TB.emit("clickaway");
+      }
     }
     return true;
   };
