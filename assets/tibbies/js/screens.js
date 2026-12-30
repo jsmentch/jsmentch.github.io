@@ -48,7 +48,7 @@
           { label: "How to play", icon: "items/bubble_question", keep: true, onPick: screens.help },
           { label: "Export this game", icon: "ui/i_paw", iconDx: 3, iconDy: 4, keep: true, onPick: function () { TB.play.save(); exportGame(st); } },
           TB.net && TB.net.available() ? { label: "Send feedback", icon: "items/letter", keep: true, onPick: screens.feedback } : null,
-          TB.net && TB.net.on() ? { label: "Take me off the boards", icon: "items/letter", keep: true, onPick: TB.board.leave } : null,
+          TB.net && TB.net.onBoards() ? { label: "Take me off the boards", icon: "items/letter", keep: true, onPick: TB.board.leave } : null,
         ].filter(Boolean);
       },
     });
@@ -880,11 +880,9 @@
     }, back);
     function start(kept) {
       var name = set.named, was = TB.state && TB.state.name;
-      var carry = TB.net && TB.net.carry ? TB.net.carry() : null;
       TB.store.reset();
       var st = TB.state;
-      if (carry && (carry.p || carry.g)) st.carry = carry;
-      if (TB.net) { TB.net.want = null; TB.net.setName(""); }   // (the boards go by the new one's name)
+      if (TB.net) TB.net.want = null;   // (a new game is a new player on the boards: net.js)
       st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null; st.tint = set.tint || null;
       st.name = name || "Pup";
       st.started = true;
@@ -940,7 +938,7 @@
   }
   function newGame() {
     title.menuOpen = true;
-    // (the game has been beaten once: come back as anybody. The game you had is kept: see begin)
+    // (every tibbie has been brought home once: come back as anybody. The game you had is kept: see begin)
     newLook(null, function () { title.menuOpen = false; });
   }
   function newLook(was, back) {

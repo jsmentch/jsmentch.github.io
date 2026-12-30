@@ -3,7 +3,7 @@
  * the guest book, the one place where anybody can type whatever they want. */
 (function () {
   "use strict";
-  var TB = window.TB, KEY = "tibbies.online.v1";
+  var TB = window.TB, KEY = "tibbies.online.v2";
   // The address of the server (assets/tibbies/server, see tools/tibbies/PLAN-multiplayer.md). While it is empty
   // the live site shows nothing of all this; on localhost an empty address means the practice server.
   var net = (TB.net = { URL: "https://little-lions.jsmentch.workers.dev", restUntil: 0, wait: 0 });   // (empty: every online part is hidden)
@@ -58,33 +58,75 @@
   };
   function later(until) { var t = Date.now(); net.restUntil = Math.min(+until > t ? +until : t + 3600000, t + 26 * 3600000); }
 
-  var me = null;
+  // Who you are to the others. Each saved game is a player of its own, with its own key and its own row on the boards,
+  // kept under when that game was begun: { "<created>": { on, key, name, sent, ... } }. Rows whose game is no longer here
+  // are kept as "x...", so that they can still be taken off.
+  // (Before 2.3.5 there was one for the whole browser, under OLD: whichever game was on wrote its name on the same row.)
+  var OLD = "tibbies.online.v1", me = null, meId = null, practiceMe = {};
+  function gameId() { var st = TB.state; return (net.URL ? "" : "p") + ((st && st.created) || 0); }
+  function sound(e) { return !!e && typeof e === "object" && /^[0-9a-f]{32}$/.test(e.key || ""); }
+  function people() {
+    var all = null;
+    if (!net.URL) return practiceMe;   // (the practice server: who you are there is not kept, and your real key is left alone)
+    try { all = JSON.parse(window.localStorage.getItem(KEY) || "null"); } catch (e) {}
+    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+  }
+  function keep(all) {
+    if (!net.URL) return true;
+    try { if (Object.keys(all).length) window.localStorage.setItem(KEY, JSON.stringify(all)); else window.localStorage.removeItem(KEY); return true; } catch (e) { return false; }
+  }
+  // The one from before goes to the game that made its floor. If that game is gone, the row stays as it is.
+  function handOver() {
+    var old = null, all, games, cur = TB.state, own = null, f;
+    if (!net.URL || !cur || !TB.store) return;
+    try { old = JSON.parse(window.localStorage.getItem(OLD) || "null"); } catch (e) {}
+    if (!sound(old) || !old.on) return;
+    all = people(); f = old.okF || 0;
+    games = TB.store.games().map(function (g) { return g.id === cur.created ? { id: g.id, st: cur, now: true } : g; });
+    function best(g) { return Math.min(120, (g.st.delve && g.st.delve.best) || 0); }
+    games.forEach(function (g) { if (f ? best(g) >= f && (!own || best(g) < best(own)) : g.now) own = g; });
+    if (own && !own.now) old.name = own.bn || undefined;   // (the name typed for the boards was the one of the game being played)
+    old.old = 1; delete old.sum;
+    all[own && !all[own.id] ? own.id : "x" + old.key.slice(0, 8)] = old;
+    // the others were never asked about their floors: they are, once, when they are next played
+    games.forEach(function (g) { if (g !== own && best(g) > 0 && !all[g.id]) all[g.id] = { ask: 1 }; });
+    if (!keep(all)) return;
+    try { window.localStorage.removeItem(OLD); } catch (e) {}
+  }
   function load() {
-    if (me) return me;
-    if (!net.URL) return (me = { on: false });   // (the practice server: who you are there is not kept, and your real key is left alone)
-    try { me = JSON.parse(window.localStorage.getItem(KEY) || "null"); } catch (e) { me = null; }
-    if (!me || typeof me !== "object" || !/^[0-9a-f]{32}$/.test(me.key || "")) me = { on: false };
+    var id = gameId();
+    if (me && meId === id) return me;
+    if (meId !== null && meId !== id) net.noPong = net.noGiven = false;
+    handOver();
+    me = people()[id]; meId = id;
+    if (sound(me)) return me;
+    var asked = !!me && me.ask;
+    me = { on: false };
+    if (asked) { store(); if (!net.want) net.want = "floor"; }
     return me;
   }
-  function store() { if (!net.URL) return; try { if (me && me.on) window.localStorage.setItem(KEY, JSON.stringify(me)); else window.localStorage.removeItem(KEY); } catch (e) {} }
-  // left in another tab: left here too
-  window.addEventListener("storage", function (e) { if (net.URL && (e.key === KEY || e.key === null)) me = null; });
+  function store() { var all = people(); if (me && me.on) all[meId] = me; else delete all[meId]; keep(all); }
+  // rows of games that are not here any more
+  function strays() {
+    var all = people(), here = {};
+    if (!net.URL) return [];
+    TB.store.games().forEach(function (g) { here[g.id] = 1; }); here[gameId()] = 1;
+    return Object.keys(all).filter(function (k) { return !here[k] && sound(all[k]); });
+  }
+  net.onBoards = function () { return net.available() && (net.on() || strays().length > 0); };
+  // changed in another tab: read again here
+  window.addEventListener("storage", function (e) { if (net.URL && (e.key === KEY || e.key === OLD || e.key === null)) me = null; });
   net.me = load;
   net.available = function () { return !!(net.URL || TB.localTest); };
   net.on = function () { return net.available() && !!load().on; };
   // the name others see: the tibbie's own, from the save, unless another was typed for the boards
   net.myName = function () { var own = load().on && typeof me.name === "string" ? TB.cleanName(me.name) : ""; return own || TB.cleanName(TB.state && TB.state.name) || "Pup"; };
   net.setName = function (v) { if (!load().on) return; me.name = TB.cleanName(v) || undefined; store(); };
-  net.typed = function () { return load().on && typeof me.name === "string" ? me.name : undefined; };   // (the name typed for the boards, if any)
   // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong and
   // biscuits given once (they then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
   net.want = null; net.noPong = false; net.noGiven = false;
-  // (carry: what the same player had on the boards from the valley before this one, so that a new game counts on from there)
-  function mine() { var st = TB.state, c = (st && st.carry) || {}; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, ((st && st.stats && st.stats.pingpongWins) || 0) + (c.p || 0)), Math.min(999999, ((st && st.given) || 0) + (c.g || 0))]; }
-  net.carry = function () {   // asked before the old valley is forgotten: { p: wins, g: biscuits }, of the ones posted
-    var v = mine(), s = load().sent || [];
-    return me.on ? { p: me.okP ? Math.max(v[1], s[1] || 0) : 0, g: me.okG ? Math.max(v[2], s[2] || 0) : 0 } : null;
-  };
+  // (carry: from when one row was shared by every game here. It counts only for the game that has that row now)
+  function mine() { var st = TB.state, c = (load().old && st && st.carry) || {}; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, ((st && st.stats && st.stats.pingpongWins) || 0) + (c.p || 0)), Math.min(999999, ((st && st.given) || 0) + (c.g || 0))]; }
   function face() { return JSON.stringify([net.myName(), TB.look.shown(TB.state)]); }
   net.signed = function () { if (load().on) { me.book = face(); store(); } };   // (their line in the guest book follows their name and coat)
   net.due = function (kind) {
@@ -110,11 +152,19 @@
     me = { on: true, key: k, sent: [0, 0, 0] };
     store();
   };
+  // this game's row comes off, and those of games that are gone. The other saved games keep theirs.
   net.leave = function (cb) {
-    var key = load().key;
-    function done(ok) { if (ok) { me = { on: false }; store(); } if (cb) cb(ok); }
-    if (!key) { done(true); return; }
-    net.call("/forget", { key: key }, function (r) { done(!!(r && r.ok)); });
+    var key = load().key, id = meId, left = strays();
+    function next(ok) {
+      var k = left.shift(), all;
+      if (!ok || !k) { if (cb) cb(ok); return; }
+      net.call("/forget", { key: people()[k].key }, function (r) { if (r && r.ok) { all = people(); delete all[k]; keep(all); } next(!!(r && r.ok)); });
+    }
+    if (!key) { next(true); return; }
+    net.call("/forget", { key: key }, function (r) {
+      if (r && r.ok) { var all = people(); delete all[id]; keep(all); if (meId === id) me = { on: false }; }
+      next(!!(r && r.ok));
+    });
   };
 
   // ---- the practice server (localhost only, and only without an address)

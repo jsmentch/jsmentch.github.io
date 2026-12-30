@@ -1,5 +1,5 @@
 /* Little Lions: how somebody looks. One short description of anybody (a "look"), one way to draw it, the
- * tibbie designer, and playing as somebody else once the game has been beaten. */
+ * tibbie designer, and playing as somebody else once that has been earned. */
 (function () {
   "use strict";
   var TB = window.TB, D = TB.data, ui = TB.ui, view = TB.view, input = TB.input;
@@ -91,13 +91,18 @@
     if (d.hat) TB.friendHat(ctx, d.as, k, d.hat, x, y, false, true);
   };
 
-  // ---------------------------------------------------------------- beaten it once? (kept through a new game)
+  // ---------------------------------------------------------------- the two things that open, each by its own road
+  //   the caves done (The Cone shooed)      go down as anybody in this game's pack (this game only)
+  //   the wall full (every tibbie home)     start a new game as any dog or cat (kept in this browser, through a new game)
+  // Before 2.3.5 either one opened both. A game that was told so then (st.flags.wonTold) keeps both.
   var WON = "tibbies.won.v1";
-  TB.wonIn = function (st) { return !!(st && (st.seenEnding || (st.delve && st.delve.bosses && st.delve.bosses.boss_cone > 0))); };
+  function told(st) { return !!(st.flags && st.flags.wonTold); }
+  TB.cavesDone = function (st) { return !!(st && ((st.delve && st.delve.bosses && st.delve.bosses.boss_cone > 0) || told(st))); };
+  TB.wallFull = function (st) { return !!(st && (st.seenEnding || Object.keys(st.pack || {}).length >= TB.TOTAL || told(st))); };
   // (st: a game that has just come in from a file. Left out: the one being played)
   TB.won = function (st) {
     st = st || TB.state;
-    var now = TB.wonIn(st);
+    var now = TB.wallFull(st);
     try {
       if (now && !window.localStorage.getItem(WON)) window.localStorage.setItem(WON, "1");
       if (window.localStorage.getItem(WON)) return true;
@@ -282,10 +287,10 @@
     out.slice().forEach(function (id) { var d = TB.game.dogDef(id); if (d && d.twin && out.indexOf(d.twin) < 0) out.push(d.twin); });
     return out;
   };
-  // and who they have chosen to be: an id, or null for themselves. Only once this very game has been beaten
+  // and who they have chosen to be: an id, or null for themselves. Only once the caves are done in this very game
   look.goAs = function (st) {
     var as = st && st.delve && st.delve.as;
-    return as && (TB.wonIn(st) || (st.flags && st.flags.testOpen && TB.localTest)) && look.goers().indexOf(as) >= 0 ? as : null;
+    return as && (TB.cavesDone(st) || (st.flags && st.flags.testOpen && TB.localTest)) && look.goers().indexOf(as) >= 0 ? as : null;
   };
   look.everybody = function () {
     return ["", "francois"].concat((D.roster || []).map(function (r) { return r.id; }), D.friendIds || []);

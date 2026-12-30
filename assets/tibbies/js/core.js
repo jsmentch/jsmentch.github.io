@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.3.4";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.3.5";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -592,7 +592,7 @@
   };
 
   // ---- the other saved games. The one being played is always under SAVE_KEY; the rest wait on a shelf of their own:
-  // a list of { s: the save as text, bn: the name typed for the boards, if any }. A game is known by when it was begun.
+  // a list of { s: the save as text } (bn: the name typed for the boards, from before 2.3.5: see net.js). A game is known by when it was begun.
   // Every step here writes the new copy before the old one goes, so a full or stubborn browser loses nothing.
   var SHELF = "tibbies.saves.v1";
   store.MOST = 6;   // games in all
@@ -616,12 +616,12 @@
     var s = null, st = null;
     if (store.failed) return null;
     try { s = window.localStorage.getItem(SAVE_KEY); st = JSON.parse(s || "null"); } catch (e) {}
-    return st && st.started ? { s: s, st: st, bn: TB.net && TB.net.typed ? TB.net.typed() : undefined } : null;
+    return st && st.started ? { s: s, st: st } : null;
   }
   // every game there is, the one being played first: [{ id, st, now }]
   store.games = function () {
     var c = current();
-    return (c ? [{ id: c.st.created, st: c.st, now: true }] : []).concat(shelf().map(function (e) { return { id: e.st.created, st: e.st, now: false }; })
+    return (c ? [{ id: c.st.created, st: c.st, now: true }] : []).concat(shelf().map(function (e) { return { id: e.st.created, st: e.st, now: false, bn: e.bn }; })
       .sort(function (a, b) { return (b.st.lastSeen || 0) - (a.st.lastSeen || 0); }));
   };
   // before a new game: the old one goes on the shelf. False if it could not be kept.
@@ -630,19 +630,14 @@
   store.swap = function (id) {
     var list = shelf(), e = list.filter(function (q) { return q.st.created === id; })[0], c = current();
     if (!e || (c && !putShelf(list.concat([c])))) return false;
-    var on = TB.net && TB.net.carry && c ? TB.net.carry() : null, keep = TB.state && TB.state.settings;
+    var keep = TB.state && TB.state.settings;
     try { window.localStorage.setItem(SAVE_KEY, e.s); } catch (err) { return false; }
     store.failed = false;
     store.load();
     putShelf(shelf());
     var st = TB.state;
     if (keep) st.settings = keep;
-    // (the boards count one player, whichever game is on: this one carries on from there)
-    if (on) {
-      var was = st.carry || {};
-      st.carry = { p: Math.max(was.p || 0, on.p - ((st.stats && st.stats.pingpongWins) || 0)), g: Math.max(was.g || 0, on.g - (st.given || 0)) };
-    }
-    if (TB.net) { TB.net.want = null; if (st.flags.testOpen) TB.net.URL = ""; TB.net.setName(e.bn || ""); }
+    if (TB.net) { TB.net.want = null; if (st.flags.testOpen) TB.net.URL = ""; }   // (each game has its own row on the boards: net.js)
     var seen = st.lastSeen;
     store.write();
     st.lastSeen = seen;   // (what the lookouts earned meanwhile is counted from here when the valley opens)

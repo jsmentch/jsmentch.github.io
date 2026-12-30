@@ -75,6 +75,7 @@
     TB.actors = [];
 
     game.syncWorn();
+    if (TB.net) TB.net.me();   // (which player this game is to the others)
 
     // the player
     var sp = world.spots.player;
@@ -834,16 +835,25 @@
   // the next time the valley is entered (play.enter):
   //   st.flags.morningDue   this save was seen in the valley before The Cone was shooed: the morning is owed
   //   st.flags.morningSeen  it has been told (or the bottom was quiet before any of this was kept: nothing is owed)
-  // Beaten: what is open now. Told once in each game, when all is quiet again (and to those who had beaten it before)
+  // What has just opened (look.js: TB.cavesDone, TB.wallFull). Each is told once in each game, when all is quiet again
   function tellWon() {
-    var st = TB.state;
-    if (st.flags.wonTold || !TB.wonIn(st) || play.gathering || play.fright || play.waking || ui.busy() || morningOwed()) return;
-    st.flags.wonTold = 1;
+    var st = TB.state, fl = st.flags, lines = null;
+    if (fl.wonTold || play.gathering || play.fright || play.waking || ui.busy() || morningOwed()) return;   // (wonTold: told of both, before 2.3.5)
+    if (!fl.downTold && TB.cavesDone(st)) {
+      fl.downTold = 1;
+      lines = ["You beat the Dream Caves! Something new is open.",
+        "Now you can go down as any friend in your pack, and use their move.",
+        "At the cave door, pick \"Go down as\"."];
+    } else if (!fl.newTold && TB.wallFull(st)) {
+      fl.newTold = 1;
+      TB.won();   // (remembered in this browser from here on)
+      lines = ["Every tibbie is home! Something new is open.",
+        "Now you can start a new game as any dog or cat, in any color you like!",
+        "To do that, save and quit, then pick New game. This game is kept under Saved games."];
+    }
+    if (!lines) return;
     TB.sfx("levelup");
-    TB.say(["You beat the game! Two new things are open now.",
-      "In the Dream Caves, you can go down as any friend in your pack, and use their move. Look for \"Go down as\".",
-      "And you can start a new game as any dog or cat, in any color you like!",
-      "To do that, save and quit, then pick New game. This game is kept under Saved games."]);
+    TB.say(lines);
     TB.store.write();
   }
   function morningOwed() {
@@ -1907,12 +1917,12 @@
   // Who comes down: up to three, each bringing a move. The choice is remembered for next time.
   function chooseTeam(done) {
     var st = TB.state, MAX = 3, all = game.cavers(), P = (TB.delve && TB.delve.powers) || {};
-    var won = TB.wonIn(st) || !!(st.flags.testOpen && TB.localTest);   // (this game, and not some other one played here before it)
+    var won = TB.cavesDone(st) || !!(st.flags.testOpen && TB.localTest);   // (this game, and not some other one played here before it)
     function being() { return TB.look.goAs(st) || ""; }
     // nobody goes down twice over: whoever you are being cannot also come along (nor can the brother of one)
     function isYou(id) { var b = being(), d = b && game.dogDef(b); return !!b && (id === b || id === d.twinOf); }
     function ok(id) { return all.indexOf(id) >= 0 && !isYou(id); }
-    // once this game has been beaten you may go down as anybody in your pack, and bring their move
+    // once the caves are done you may go down as anybody in your pack, and bring their move
     function whoMenu() {
       var ids = [""].concat(TB.look.goers());
       var wm = TB.menu({
@@ -1951,7 +1961,7 @@
       },
       items: function () {
         var rows = [];
-        if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You have seen this through once. Go down as anybody in your pack.", onPick: whoMenu });
+        if (won) rows.push({ label: "Go down as", right: being() ? game.dogDef(being()).name : "yourself", keep: true, icon: "ui/i_star", iconDx: 3, iconDy: 4, desc: "You beat the caves. Go down as any friend in your pack.", onPick: whoMenu });
         // a brave sticker marks whoever was at the bottom of the caves when The Cone was shooed
         var brave = (st.delve && st.delve.brave) || {}, rib = TB.has("ui/i_ribbon") ? "ui/i_ribbon" : "ui/i_star";
         all.forEach(function (id) {

@@ -3036,7 +3036,7 @@
     R.cardHeld = heldDirs();
     recalc();
     R.hp = R.maxHp;
-    // you are yourself, or (once the game has been beaten) anybody you care to be: st.delve.as, chosen with the team
+    // you are yourself, or (once the caves are done) anybody in the pack: st.delve.as, chosen with the team
     var as = playingAs(), being = as || st.as, bd = being && TB.game && TB.game.dogDef ? TB.game.dogDef(being) : null;
     R.asId = as || "";
     R.pl = makeDog(bd ? bd : { id: "you", name: st.name || "Pup", coat: st.coat, markings: TB.playerMarkings ? TB.playerMarkings() : st.markings, voice: 1 }, PW / 2, PH / 2);

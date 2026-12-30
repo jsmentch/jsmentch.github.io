@@ -8,8 +8,8 @@
 
   // off the boards for good (from Settings)
   board.leave = function () {
-    TB.confirm("Take your name, scores and note off the boards?", "Take them off", "Keep them", function (yes) {
-      if (yes) net.leave(function (ok) { narrate(ok ? "Done. Nothing of yours is kept there any more." : "Nobody answered, so you are still on the boards. Try again in a while."); });
+    TB.confirm("Take this game's name, scores and note off the boards?", "Take them off", "Keep them", function (yes) {
+      if (yes) net.leave(function (ok) { narrate(ok ? "Done. Nothing from this game is kept there any more." : "Nobody answered, so you are still on the boards. Try again in a while."); });
     });
   };
 
