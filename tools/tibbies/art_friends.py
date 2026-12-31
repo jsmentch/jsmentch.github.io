@@ -131,11 +131,12 @@ BX_DARK = {"L": "#6e4530", "M": "#553424", "D": "#3b241b"}
 BX_FAWN = {"L": "#d8a468", "M": "#bd864c", "D": "#8f5c33"}
 
 
-def brindle(p, cx):
+def brindle(p, cx, dip=0):
     """Turn every coat pixel painted so far into full brindle: a dark coat with thin fawn streaks
     showing through, slanting down and outwards from the middle of the dog. The streaks are short
     and broken, a few pixels each, so they read as hair and not as ruled lines; the three shades
-    of the coat stay three shades, so the legs and chest keep their shape."""
+    of the coat stay three shades, so the legs and chest keep their shape.
+    dip: how far this frame's body has sunk. The streaks sink with it, or they would jump about at every step."""
     shade = {rgba(BX[k]): k for k in ("L", "M", "D")}
     for y in range(p.h):
         for x in range(p.w):
@@ -143,7 +144,8 @@ def brindle(p, cx):
             if k is None:
                 continue
             ax = abs(x - int(cx))
-            u = y - (ax * 2) // 3 + ((x // 6 + y // 5) % 2)      # the rows wander a little
+            yy = y - dip
+            u = yy - (ax * 2) // 3 + ((x // 6 + yy // 5) % 2)      # the rows wander a little
             row = u // 3
             fawn = u % 3 == 0 and ((ax + row * 5) % 7) < 4       # every third row; dashes four long, gaps of three, staggered row to row
             p.im.putpixel((x, y), rgba((BX_FAWN if fawn else BX_DARK)[k]))
@@ -191,7 +193,7 @@ def braxton_sit(breath=0, turn=0, wag=None):
     return p.done()
 
 
-def braxton_head(p, cx, cy, turn=0, mouth=False, asleep=False):
+def braxton_head(p, cx, cy, turn=0, mouth=False, asleep=False, dip=0):
     c = BX
     coat = [c["L"], c["M"], c["D"]]
     hx = -2 * turn
@@ -206,7 +208,7 @@ def braxton_head(p, cx, cy, turn=0, mouth=False, asleep=False):
     for s in (-1, 1):
         p.ell(cx + s * 8.8, cy - 0.5, 1.4, 3.4, c["k"], clip=True, only=[c["K"]])
     ix = int(round(cx))
-    brindle(p, cx)
+    brindle(p, cx, dip)
     # the black mask: the muzzle, the bridge of the nose, and the hanging jowls
     mx = cx + hx * 0.5
     im = int(round(mx))
@@ -423,7 +425,7 @@ def braxton_walk(f=0):
         p.box(px0, 36 - up, px0 + 7, 36 - up, c["M"])
         p.dots([(px0 + 2, 35 - up), (px0 + 4, 35 - up)], c["D"])
     p.box(17, 24 + by, 20, 30, c["D"])            # the dark between the legs
-    braxton_head(p, 18.5, 10 + by, 0, False)
+    braxton_head(p, 18.5, 10 + by, 0, False, dip=by)
     return p.done()
 
 
@@ -510,7 +512,7 @@ def braxton_side(f=0):
     p.ell(hx, hy, 6, 5.8, c["M"])
     p.box(hx - 4, hy - 5, hx + 4, hy + 4, c["M"])
     p.ell(hx - 1, hy - 4, 4, 2, c["L"], clip=True, only=[c["M"]])
-    brindle(p, 22)
+    brindle(p, 22, by)
     # ear: a dark triangle lying against the cheek
     p.ell(hx - 4, hy - 1.5, 2.4, 3, c["K"]); p.ell(hx - 3.6, hy + 1.5, 1.8, 3, c["K"])
     p.px(hx - 4, hy - 2, c["k"]); p.px(hx - 4, hy - 1, c["k"])

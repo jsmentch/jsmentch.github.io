@@ -603,7 +603,7 @@
           var crop = D.crops[D.items[id].crop];
           return {
             label: D.items[id].name, icon: D.itemIcon(id), right: "×" + TB.inv.count(id),
-            desc: crop.name + ": ready in about " + Math.round(crop.time / 60) + " min. Gives " + crop.yield + ".",
+            desc: crop.name + ": ready in about " + Math.round(crop.time / 60) + " min. Gives " + crop.yield * finds().crop + ".",
             onPick: function () {
               if (!TB.inv.take(id)) return;
               st.garden[i] = { crop: D.items[id].crop, planted: Date.now(), bonus: 0, fast: TB.hasTalent("gardener") };
@@ -616,7 +616,7 @@
       return;
     }
     if (ps.ready) {
-      var n = ps.crop.yield;
+      var n = ps.crop.yield * finds().crop;
       TB.inv.add(ps.crop.item, n);
       st.garden[i] = null;
       st.stats.harvests += n;
@@ -770,8 +770,11 @@
   // ---------------------------------------------------------------- foraging, digging, wheels
   // How many of a thing a forage or a dig turns up: one as a rule, two now and then, three rarely.
   // Walking with a tibbie who has the knack (Forager, Digger) makes two and three a good deal likelier.
+  // A Story game has more of everything (core.js, TB.mode.EASE.finds).
+  function finds() { return TB.mode.pick("finds", { least: 1, three: 0, knack: 0, wish: 0, crop: 1, coins: 1 }); }
   game.findCount = function (knack) {
-    var r = Math.random();
+    var r = Math.random(), F = finds();
+    if (F.least > 1) return r < (knack ? F.knack : F.three) ? 3 : F.least;
     return knack ? (r < 0.12 ? 3 : r < 0.55 ? 2 : 1) : (r < 0.03 ? 3 : r < 0.2 ? 2 : 1);
   };
   game.forageReady = function (act) { return (TB.state.forage[act.id] || 0) < TB.state.day; };
@@ -786,6 +789,18 @@
     if (TB.play) TB.play.burst(act.obj.x, act.obj.y - 6, D.itemIcon(act.item), 1);
   };
 
+  // What is still missing for everybody who is not home yet: { item: 1 }
+  game.stillWanted = function () {
+    var out = {};
+    function ask(w) {
+      if (!w || !w.item || game.hasWish(w.item, w.qty)) return;
+      if (!D.recipes[w.item]) out[w.item] = 1;
+      else game.recipeParts(w.item).forEach(function (p) { if (p.have < p.need) out[p.item] = 1; });
+    }
+    (D.roster || []).forEach(function (r) { if (!game.inPack(r.id)) ask(r.want); });
+    (D.friendIds || []).forEach(function (id) { if (!game.friendIn(id)) ask(D.friends[id].want); });
+    return out;
+  };
   function lootWeight(zone, id) {
     var table = D.loot[zone] || D.loot.village;
     for (var k = 0; k < table.length; k++) if (table[k][0] === id) return table[k][1];
@@ -802,8 +817,13 @@
       var alt = D.rollLoot(spot.zone);
       if (lootWeight(spot.zone, alt) < lootWeight(spot.zone, item)) item = alt;
     }
+    var F = finds();
+    if (F.wish && item !== "letter" && Math.random() < F.wish) {   // (an old letter is never swapped for anything)
+      var want = game.stillWanted(), here = want[item] ? [] : (D.loot[spot.zone] || D.loot.village).filter(function (l) { return want[l[0]]; });
+      if (here.length) item = TB.pick(here)[0];
+    }
     var n = game.findCount(TB.hasTalent("digger"));
-    var coins = 1 + TB.randInt(3) + (lucky ? 1 : 0);
+    var coins = (1 + TB.randInt(3) + (lucky ? 1 : 0)) * F.coins;
     TB.inv.add(item, n);
     game.earn(coins, false, spot.tx * T + 8, spot.ty * T);
     TB.toast("Dug up " + (n > 1 ? n + " × " : "") + D.items[item].name + " and " + TB.biscuits(coins) + ".", D.itemIcon(item), 3);

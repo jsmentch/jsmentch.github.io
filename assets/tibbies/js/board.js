@@ -59,7 +59,8 @@
 
   // ---------------------------------------------------------------- the score board
   // One screen: three tabs, everybody in order, and your own standing along the bottom. Tap a name (or a cause)
-  // and the bottom turns into "Give to ...", with the amounts: biscuits go from here to anybody on it.
+  // and the bottom is about them. On the Biscuits tab, and only there, that is "Give to ...", with the amounts: everybody on any
+  // of the boards is in that list, so biscuits can go to anybody.
   // The last tab is the guest book: one line each, in their own words.
   // Looking is open to all; nothing about you goes out until you post a score, give to another player or sign.
   var TABS = [{ id: "floors", kind: "floor", label: "Floors" }, { id: "pong", kind: "pong", label: "Ping-pong" }, { id: "given", kind: "given", label: "Biscuits" }, { id: "book", kind: "book", label: "Guest book" }], BOOK = 3;
@@ -116,9 +117,10 @@
 
     // ---- giving
     var SUMS = [10, 50, 250];
+    function giving() { return page === 2 && !story; }
     function most() { return Math.min(st.biscuits, 10000); }
     function give(e, n) {
-      if (busy || !e || story) return;
+      if (busy || !e || !giving()) return;
       if (n < 1 || st.biscuits < n) { TB.sfx("nope"); return; }
       function done(r) { busy = false; take(r); build(); }
       function spent() { TB.game.gave(n); sparkle(e.key); }
@@ -170,7 +172,10 @@
     function buttons() {
       var e = chosen(), out = [], kind = TABS[page].kind;
       if (page === BOOK) { if (data) out.push({ label: signed() ? "Change yours" : "Sign it", fn: sign }); }
-      else if (story) { if (e && e.r) out.push({ label: "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } }); }
+      else if (e && !giving()) {
+        if (e.me && net.unposted(kind)) out.push({ label: "Post it", fn: post });
+        if (e.r) out.push({ label: "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } });
+      }
       else if (e) {
         SUMS.forEach(function (n) { out.push({ label: String(n), off: st.biscuits < n, fn: function () { give(e, n); } }); });
         out.push({ label: "All", off: st.biscuits < 1, fn: function () { giveAll(e); } });
@@ -308,7 +313,7 @@
           TB.button(ctx, b.label, bx, yy, bw, function () { press(b); }, { color: b.off || busy ? C.dim : C.ink });
           if (m.chip === q) { ctx.strokeStyle = C.red; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, yy - 0.5, bw + 1, 17); }
         }
-        if (sel && !story) {
+        if (sel && giving()) {
           var trip = B[4], tripW = trip ? TB.measure(trip.label) + 12 : 0, cw = (w - 19) / 4, ly = low ? fy + 1 : fy + 5;
           TB.text(ctx, TB.fit("Give to " + (sel.me ? "your own name" : name(sel)), w - 22 - tripW), x + 11, ly, {});
           if (trip) {   // (words, not a button box: there is no room for two rows of those on a phone held sideways)
@@ -318,11 +323,10 @@
           for (k = 0; k < 4; k++) button(B[k], k, x + 11 + Math.round(k * cw), low ? by + 1 : by - 1, Math.floor(cw - 3));
         } else {
           var kind = TABS[page].kind, me = net.mine(kind), at = find("me"), pile = B.length > 1 && w < 240 && !low && !slim, bws = B.map(function (b) { return TB.measure(b.label) + (pile ? 12 : 16); }), bw = pile ? Math.max.apply(null, bws) : bws.reduce(function (s, v) { return s + v + 3; }, -3), my = slim ? fy + 1 : low ? fy + 3 : fy + 6, room = slim ? w - 22 : w - 26 - bw;
-          var line = story && !tops ? (sel ? name(sel) : "Story game") : kind === "floor" ? (me ? "Best floor: " + me : "Try the Dream Caves") : kind === "pong" ? (me ? "Your wins: " + me : "Play ping-pong") : tops ? (signed() ? "You signed it" : "Leave a note") : "You gave " + me;
+          var line = sel && !tops && (story || !sel.me) ? name(sel) : story && !tops ? "Story game" : kind === "floor" ? (me ? "Best floor: " + me : "Try the Dream Caves") : kind === "pong" ? (me ? "Your wins: " + me : "Play ping-pong") : tops ? (signed() ? "You signed it" : "Leave a note") : "You gave " + me;
           TB.text(ctx, TB.fit(line, room), x + 11, my, {});
-          var hint = page === 2 || L.length ? "Tap a name to give" : "";
-          if (!input.touch && hint) hint = "Pick a name to give";
-          if (tops) hint = "Say anything you like"; else if (story) hint = page === 2 ? "Biscuits stay home." : "Scores stay home."; else if (net.unposted(kind) && kind !== "given") hint = "Not posted yet"; else if (at >= 0 && kind !== "given") hint = "You are number " + (at + 1) + ".";
+          var hint = page !== 2 ? "" : input.touch ? "Tap a name to give" : "Pick a name to give";
+          if (tops) hint = "Say anything you like"; else if (story) hint = page === 2 ? "Biscuits stay home." : "Scores stay home."; else if (sel && !sel.me) hint = kind === "floor" ? "Best floor: " + sel.v : "Wins: " + sel.v; else if (net.unposted(kind) && kind !== "given") hint = "Not posted yet"; else if (at >= 0 && kind !== "given") hint = "You are number " + (at + 1) + ".";
           TB.text(ctx, TB.fit(hint, room), x + 11, my + 11, { color: C.inkSoft });
           for (k = 0, i = x + w - 11 - bw; k < B.length; k++) { button(B[k], k, i, pile ? fy + 1 + k * 18 : slim ? by - 1 : low ? by - 2 : by - 6, pile ? bw : bws[k]); if (!pile) i += bws[k] + 3; }
         }

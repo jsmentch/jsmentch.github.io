@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.4.5";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.4.6";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -566,6 +566,10 @@
       keep: true,                 // every biscuit comes home, however the dream ends
       helpAfter: 2,               // so many dreams in a row out of hearts, and somebody comes down to help from the start
     },
+    // what the valley gives (against game.js FINDS). Everybody asks for as much as in Normal: there is just more of it about.
+    // least, three, knack: how many a find is, how often it is three, and how often with a tibbie who has the knack.
+    // wish: how often a dig turns up something that somebody is still waiting for. crop, coins: harvests, and biscuits dug up
+    finds: { least: 2, three: 0.3, knack: 0.6, wish: 0.6, crop: { x: 2 }, coins: { x: 2 } },
     // (against pingpong.js newMatch. How often he has lost never makes him any better: k is 0)
     pong: { R: { x: 1.5 }, grace: { x: 2 }, pace0: { x: 0.7 }, paceMax: { x: 0.6 }, growth: 1.03, e0: { x: 1.7 }, e1: { x: 1.5 }, react: { x: 1.6 }, vmax: { x: 0.75 } },
     lead: { most: 4 },            // points up at the start: one for each finished game lost in a row, up to this many

@@ -972,7 +972,7 @@
       sub: S("mode.keep", "You cannot change this later. To change it, start a new game."),
       items: [
         { label: "Normal", icon: "items/star", desc: S("mode.normal", "The full game. Your scores can go on the score board."), onPick: go("normal") },
-        { label: "Story", icon: "items/book", desc: S("mode.story", "A lot easier. For anyone who is here for the tibbies and the tale. Scores stay off the score board."), onPick: go("story") },
+        { label: "Story", icon: "items/book", desc: S("mode.story", "A lot easier, with more to find. For anyone who is here for the tibbies and the tale. Scores stay off the score board."), onPick: go("story") },
       ],
       onCancel: function () { title.menuOpen = false; },
     });

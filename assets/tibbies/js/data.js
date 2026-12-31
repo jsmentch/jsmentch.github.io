@@ -278,7 +278,21 @@
 
   var coatSheets = {};
   // A brindle coat: thin slanting streaks of the coat's "streak" colours through the lit and middle tones of
-  // the body and head, a frame at a time so that they sit in the same place in every frame of a sheet.
+  // the body and head, a frame at a time. In the frames of one movement (side_walk_0, _1 ...) they go with the body as it
+  // bobs (see slid): held still in the frame, they jumped about on the fur at every step and the dog looked blurred.
+  // slid: how far the body in frame f has moved since frame a, by where the most pixels are the same.
+  function slid(d, W, a, f) {
+    var best = -1, at = [0, 0], sx, sy, x, y, n, p, q;
+    [0, 1, -1, 2, -2, 3, -3].forEach(function (yy) { [0, 1, -1, 2, -2, 3, -3].forEach(function (xx) {
+      n = 0; sx = xx; sy = yy;
+      for (y = Math.max(0, -sy); y < Math.min(a.h, a.h - sy); y++) for (x = Math.max(0, -sx); x < Math.min(a.w, a.w - sx); x++) {
+        p = ((a.y + y) * W + a.x + x) * 4; q = ((f.y + y + sy) * W + f.x + x + sx) * 4;
+        if (d[p + 3] && d[q + 3] && d[p] === d[q] && d[p + 1] === d[q + 1] && d[p + 2] === d[q + 2]) n++;
+      }
+      if (n > best) { best = n; at = [sx, sy]; }
+    }); });
+    return at;
+  }
   function streaks(cv, sh, coatId, face) {
     var c = D.coats[coatId], x, id;
     if (!c || !c.streak || !cv || !cv.getContext || !sh.frames) return;
@@ -287,11 +301,17 @@
     x = cv.getContext("2d");
     try { id = x.getImageData(0, 0, cv.width, cv.height); } catch (e) { return; }
     var d = id.data, W = cv.width;
+    var moved = {};   // (all of them measured before any is painted)
+    if (!face) Object.keys(sh.frames).forEach(function (name) {
+      var m = /^(.*_)[1-9]$/.exec(name), a = m && sh.frames[m[1] + "0"], f = sh.frames[name];
+      if (a && a.w === f.w && a.h === f.h) moved[name] = slid(d, W, a, f);
+    });
     Object.keys(sh.frames).forEach(function (name) {
-      var f = sh.frames[name], fx, fy, i, to, n;
+      var f = sh.frames[name], mv = moved[name] || [0, 0], fx, fy, i, to, n, px, py;
       for (fy = 0; fy < f.h; fy++) for (fx = 0; fx < f.w; fx++) {
-        n = fx + ((fy * 3) >> 1) + ((fy >> 2) & 1);
-        if (n % 5 !== 0 || ((fx >> 1) * 7 + (fy >> 1) * 13) % 4 === 0) continue;   // (broken here and there, so it is fur and not a fence)
+        px = fx - mv[0]; py = fy - mv[1];
+        n = px + ((py * 3) >> 1) + ((py >> 2) & 1);
+        if (n % 5 !== 0 || ((px >> 1) * 7 + (py >> 1) * 13) % 4 === 0) continue;   // (broken here and there, so it is fur and not a fence)
         i = ((f.y + fy) * W + f.x + fx) * 4;
         if (!d[i + 3]) continue;
         to = from[(d[i] << 16) | (d[i + 1] << 8) | d[i + 2]];

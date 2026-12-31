@@ -1006,7 +1006,7 @@
     });
     if (francoisWalking()) opts.push({ label: "Back to the wall", onPick: function () { endWalk(true); } });
     else opts.push({ label: "Walk?", onPick: function () { startWalk(fr); } });
-    if (fr.place === "pingpong" && TB.dist(fr.x, fr.y, world.spots.francois.pingpong.tx * T + 8, world.spots.francois.pingpong.ty * T + 11) < 20) opts.push({ label: "Ping pong", onPick: askPingPong });
+    if (pongReady()) opts.push({ label: "Ping pong", onPick: askPingPong });
     // and again whenever you like, with whoever has come home since (play.ending: nothing is changed by it)
     if (st.seenEnding && !play.fright) opts.push({ label: "Watch the sunset", icon: "ui/i_sun", onPick: function () { play.ending(true); } });
     TB.menu({ title: "François", items: opts, width: 150, desc: false });
@@ -1216,6 +1216,13 @@
     }
   }
 
+  // Is there a game to be had? He is at the table (afternoons), or he is out on a walk with you and you are both by it.
+  function pongReady() {
+    var fr = play.francois, pl = TB.player, at = world.spots.francois.pingpong, x = at.tx * T + 8, y = at.ty * T + 11;
+    if (!fr) return false;
+    if (francoisWalking()) return TB.dist(pl.x, pl.y, x, y) < 72 && TB.dist(fr.x, fr.y, pl.x, pl.y) < 120;
+    return fr.place === "pingpong" && TB.dist(fr.x, fr.y, x, y) < 20;
+  }
   function askPingPong() {
     var fr = play.francois, st = TB.state;
     TB.say([one(S("francois.pingpong_challenge", ["Ping pong? I warn you. I am very good."]))], {
@@ -1972,8 +1979,9 @@
       case "forage": game.forage(a); a.obj.key = a.emptyKey || null; a.obj.hidden = !a.obj.key; break;
       case "cave": enterCave(); break;
       case "pingpong":
-        if (play.francois.place === "pingpong" && TB.dist(play.francois.x, play.francois.y, pl.x, pl.y) < 60) askPingPong();
-        else TB.say(["A ping-pong table. It needs a second player. François comes by in the afternoon."]);
+        if (francoisWalking() && pongReady()) { if (play.fright && !play.fright.comforted) talkFrancois(play.francois); else if (!(play.francois.danceT > 0)) askPingPong(); }   // (not in the middle of thunder)
+        else if (play.francois.place === "pingpong" && !francoisWalking() && TB.dist(play.francois.x, play.francois.y, pl.x, pl.y) < 60) askPingPong();
+        else TB.say(["A ping-pong table. It needs a second player. François comes by in the afternoon, or bring him here on a walk."]);
         break;
       case "radio":
         TB.say([one(S("francois.music", ["More low end. Less everything else."]))], { who: { name: "François, Executive Producer", voice: 0.62, portrait: function (c, x, y) { TB.drawPortrait(c, TB.FRANCOIS.coat, TB.FRANCOIS.markings, x, y, "neutral", null, "francois"); } } });

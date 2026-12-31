@@ -2236,7 +2236,7 @@
   "ask": "How do you want to play?",
   "keep": "You cannot change this later. To change it, start a new game.",
   "normal": "The full game. Your scores can go on the score board.",
-  "story": "A lot easier. For anyone who is here for the tibbies and the tale. Scores stay off the score board.",
+  "story": "A lot easier, with more to find. For anyone who is here for the tibbies and the tale. Scores stay off the score board.",
   "bail": "You woke early. Every biscuit came too.",
   "caves_wake": "If your hearts run out, you wake in your bed with all your biscuits. No harm.",
   "bowl": [

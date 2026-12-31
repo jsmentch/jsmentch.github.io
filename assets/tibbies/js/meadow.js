@@ -8,6 +8,9 @@
   var FR = { x: 240, y: 196 }, POND = { x: 384, y: 236, rx: 46, ry: 26 }, SOLID = [[262, 176, 9, 5], [90, 150, 15, 6], [430, 130, 8, 5], [40, 196, 8, 5], [300, 112, 8, 5], [150, 104, 8, 5]];
   var DOZE = 240000;                          // this long without doing anything and you nod off (and your place is free)
   var PX = 208, PY = 160;                     // grass past the edges, for a screen bigger than the meadow
+  // how far the view goes on past the bottom and the right, so that nobody who sleeps there is under the bar or the round buttons
+  function foot() { return input.touch ? 72 : 26; }
+  function side() { return input.touch ? 90 : 0; }
   var M = null, ground = null;
   var meadow = (TB.meadow = { kind: "meadow" });
   meadow._test = { state: function () { return M; }, FR: FR, SOLID: SOLID, POND: POND };
@@ -215,7 +218,8 @@
   meadow.draw = function (ctx) {
     if (!M) return;
     if (!ground) paintGround();
-    var me = M.me, cx = Math.round(view.w >= W ? (W - view.w) / 2 : TB.clamp(me.x - view.w / 2, 0, W - view.w)), cy = Math.round(view.h >= H ? (H - view.h) / 2 : TB.clamp(me.y - view.h * 0.55, 0, H - view.h));
+    var me = M.me, endX = W + side() - view.w, endY = H + foot() - view.h;
+    var cx = Math.round(view.w >= W ? (W - view.w) / 2 : TB.clamp(me.x - view.w / 2, 0, endX)), cy = Math.round(endY <= 0 ? Math.max((H - view.h) / 2, endY) : TB.clamp(me.y - view.h * 0.55, 0, endY));
     M.cx = cx; M.cy = cy;
     ctx.fillStyle = "#7cc05c"; ctx.fillRect(0, 0, view.w, view.h);
     ctx.drawImage(ground, -cx - PX, -cy - PY);
