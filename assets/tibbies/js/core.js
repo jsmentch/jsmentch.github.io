@@ -4,7 +4,7 @@
   "use strict";
 
   var TB = (window.TB = {});
-  TB.VERSION = "2.3.5";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
+  TB.VERSION = "2.4.5";   // shown on the title screen and in Settings. Goes up with every version put live: big change . new things . fixes only
   TB.TILE = 16;
 
   // ---------------------------------------------------------------- utils
@@ -443,6 +443,7 @@
   store.fresh = function () {
     return {
       v: 1,
+      mode: "normal",    // or "story": chosen at New game and never again (TB.mode)
       created: Date.now(),
       lastSeen: Date.now(),
       started: false,
@@ -458,7 +459,7 @@
       met: {},           // id -> timestamp of first meeting
       followers: [],
       flags: {},
-      stats: { balloons: 0, barks: 0, digs: 0, harvests: 0, wheels: 0, pingpongWins: 0, steps: 0, pets: 0 },
+      stats: { balloons: 0, barks: 0, digs: 0, harvests: 0, wheels: 0, pingpongWins: 0, pongPlayed: 0, pongLost: 0, pongBestRally: 0, pongSweet: 0, steps: 0, pets: 0 },   // (pongLost: finished games lost in a row)
       clock: 7 * 60,     // minutes since midnight, in-game
       day: 1,
       garden: [],
@@ -467,10 +468,13 @@
       dug: {},           // spot id -> day dug
       wheels: {},        // wheel id -> day spun
       // bosses: kind -> times shooed. brave: id (or "you") -> 1, there when The Cone was shooed.
+      // deep20: id -> 1, had their heart for quieting floor 20 or deeper (2: their hearts were all full already).
       // runs: cave runs come back from. from: the start floor last chosen (1, 6, 11 or 16).
-      delve: { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, from: 1 },
+      delve: { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, deep20: {}, from: 1 },
       settings: { sound: true, music: true },
       facts: [],
+      shades: [],        // the colours of sunglasses found so far (look.EYES). The pair that is worn: markings.shades
+      tunes: {},         // the tunes really heard so far (tunes.js): the Tunes list in Settings
       seenEnding: false,
     };
   };
@@ -504,6 +508,7 @@
   }
   store.migrate = function (s) {
     if (!s || typeof s !== "object") return s;
+    if (TB.mode.ON || s.mode !== "story") s.mode = TB.mode.story(s) ? "story" : "normal";   // (every game from before there were two kinds is a Normal one)
     if (!s.flags || typeof s.flags !== "object") s.flags = {};
     if (!s.delve || typeof s.delve !== "object") s.delve = store.fresh().delve;
     var d = s.delve, fl = s.flags;
@@ -515,6 +520,7 @@
     // the big dreams already quieted, worked out from how deep this save has been
     if (!d.bosses || typeof d.bosses !== "object" || Array.isArray(d.bosses)) d.bosses = {};
     if (!d.brave || typeof d.brave !== "object" || Array.isArray(d.brave)) d.brave = {};
+    if (!d.deep20 || typeof d.deep20 !== "object" || Array.isArray(d.deep20)) d.deep20 = {};
     var best = d.best || 0, b = d.bosses;
     if (best >= 6 && !b.boss_balloon) b.boss_balloon = 1;
     if (best >= 11 && !b.boss_vacuum) b.boss_vacuum = 1;
@@ -523,11 +529,81 @@
     // whoever shooed The Cone was there: the player's own brave sticker (who came along is not known)
     if (b.boss_cone > 0 && !d.brave.you) d.brave.you = 1;
     if (typeof d.runs !== "number") d.runs = 0;
+    // a pair of dark glasses in the bag, or given to Nyima: the black ones are yours to wear
+    if (!Array.isArray(s.shades)) s.shades = [];
+    if (((s.inv && (s.inv.sunglasses || s.inv.sun_kit)) || (s.pack && s.pack.nyima)) && s.shades.indexOf("black") < 0) s.shades.push("black");
     if (d.from !== 6 && d.from !== 11 && d.from !== 16) d.from = 1;
     // Calpurnia goes where Braxton goes
     if (fl.fq_braxton >= 2 && !(fl.fq_calpurnia >= 2)) fl.fq_calpurnia = 2;
     return s;
   };
+
+  // ---------------------------------------------------------------- Normal and Story games
+  // Two kinds of game. Normal is the game as it always was. Story is a lot easier, and its scores stay off the
+  // boards. It is chosen once, on the first card of a new game (screens.js), and nothing else ever sets st.mode.
+  // EASE holds every number Story changes, a row for each part of the game, and no other file has one of its own.
+  // Each part works out its Normal numbers first and then has them eased: TB.mode.apply("pong", cfg).
+  // A plain value takes the place of the Normal one; { x: n } is so many times the Normal one.
+  var mode = (TB.mode = {});
+  // The switch for all of Story. While it is false nobody is offered it, nothing speaks of it, and every game plays
+  // as a Normal one (a Story save keeps its mark, and is one again when this is true).
+  mode.ON = true;
+  mode.EASE = {
+    cave: {
+      hearts: 7,                  // to start a dream with (Normal: 5)
+      hurt: 1,                    // half-hearts less for a bump, wherever it is
+      safe: 3, up: 3,             // seconds of blinking after a bump, and after getting back up: the same on every floor
+      spd: 0.75, hp: 0.7,         // Jitters: how fast, and how much shooing each one takes
+      crowd: 0.6, wait: 1.5,      // how many at once, and how long between them
+      quota: 0.6,                 // how many to shoo before the stairs open
+      xp: 1.67,                   // fewer Jitters, so each is worth more courage: a pack is as strong on each floor as in Normal
+      boss: 0.5, bossSecs: 0.5,   // big dreams: how much shooing, and the shortest one can last
+      tire: 0.5,                  // how soon the Jitters of a long floor begin to tire
+      rest: 4, heartP: 2,         // half-hearts a quiet floor gives back, and how much oftener one is dropped
+      // out of hearts: once on each floor the pup gets back up with all of them. Switched off: a clumsy test player got to
+      // floor 20 just as surely without it (2.4.0). true brings it back, and nothing else needs to change.
+      wind: false,
+      keep: true,                 // every biscuit comes home, however the dream ends
+      helpAfter: 2,               // so many dreams in a row out of hearts, and somebody comes down to help from the start
+    },
+    // (against pingpong.js newMatch. How often he has lost never makes him any better: k is 0)
+    pong: { R: { x: 1.5 }, grace: { x: 2 }, pace0: { x: 0.7 }, paceMax: { x: 0.6 }, growth: 1.03, e0: { x: 1.7 }, e1: { x: 1.5 }, react: { x: 1.6 }, vmax: { x: 0.75 } },
+    lead: { most: 4 },            // points up at the start: one for each finished game lost in a row, up to this many
+    balloon: { hp: 3, hpLoud: 2, vx: 8, reach: 160, hurry: 1 },
+    fright: { storm: 120, fireworks: 90, near: 44, sit: 3 },
+    booda: { comeOver: 12, wait: 4, speed: { x: 0.65 }, tease: false },   // (against chase.js tune)
+  };
+  mode.apply = function (row, cfg) {
+    var E = mode.EASE[row];
+    Object.keys(E).forEach(function (k) { cfg[k] = E[k] && typeof E[k] === "object" ? cfg[k] * E[k].x : E[k]; });
+    return cfg;
+  };
+  // the numbers for a part of the game being played: n in a Normal game, those eased in a Story one
+  mode.pick = function (row, n) { return mode.story() ? mode.apply(row, n) : n; };
+  // This browser remembers which games were begun as Story ones (by when each was begun), so that a file with the word taken out of it is one still.
+  var TALES = "tibbies.story.v1";
+  function tales() {
+    var l = null;
+    try { l = JSON.parse(window.localStorage.getItem(TALES) || "[]"); } catch (e) {}
+    return Array.isArray(l) ? l : [];
+  }
+  function remember(st) {
+    var l = tales();
+    if (l.indexOf(st.created) >= 0) return;
+    l.push(st.created);
+    try { window.localStorage.setItem(TALES, JSON.stringify(l)); } catch (e) {}
+  }
+  // For a new game only, just after store.reset
+  mode.begin = function (st, kind) { if (kind === "story") { st.mode = "story"; remember(st); } };
+  // Is it a Story game? (No game given: the one being played.) Every save is stamped as it is loaded or brought in, so
+  // the list is only looked at for one that has not been yet.
+  mode.story = function (st) {
+    if (!mode.ON) return false;
+    if (!st) return !!TB.state && TB.state.mode === "story";
+    if (st.mode !== "story" && tales().indexOf(st.created) >= 0) st.mode = "story";
+    return st.mode === "story";
+  };
+  mode.label = function (st) { return mode.story(st) ? "Story game" : "Normal game"; };
 
   // The save as this tab last read or wrote it. If it is anything else by the time of the next write, another tab
   // has been playing: this one is stale, and must not put its old valley over the newer one (main.js: gone).
@@ -676,12 +752,16 @@
       st = JSON.parse(f.save, function (k, v) { return k === "__proto__" ? undefined : v; });
     } catch (e) { return { why: "file" }; }
     if (!st || typeof st !== "object" || st.v !== 1 || st.started !== true || typeof st.created !== "number" || !shaped(st, store.fresh(), true)) return { why: "file" };
+    if (st.mode !== undefined && st.mode !== "story" && st.mode !== "normal") return { why: "file" };
+    var tale = TB.mode.story(st);   // (asked before a second copy gets a number of its own)
     st.name = TB.cleanName(st.name) || "Pup";
     list = store.games();
     if (list.length >= store.MOST) return { why: "full" };
     list.forEach(function (g) { ids[g.id] = 1; });
-    while (ids[st.created]) st.created++;   // (the same game twice: a copy of its own)
-    return putShelf(shelf().concat([{ s: JSON.stringify(st) }])) ? { ok: true, st: st } : { why: "room" };
+    while (ids[st.created] || (!tale && tales().indexOf(st.created) >= 0)) st.created++;   // (the same game twice: a copy of its own)
+    if (!putShelf(shelf().concat([{ s: JSON.stringify(st) }]))) return { why: "room" };
+    if (tale) remember(st);
+    return { ok: true, st: st };
   };
 
   store.exists = function () {
@@ -698,6 +778,7 @@
     add: function (id, n) {
       n = n === undefined ? 1 : n;
       TB.state.inv[id] = (TB.state.inv[id] || 0) + n;
+      if (id === "sunglasses" && n > 0 && TB.look) TB.look.gotShades("black");   // (to wear, from now on, even when this pair is given away)
       if (TB.state.inv[id] <= 0) {
         delete TB.state.inv[id];
         // the last one left the bag (given, sold, used) while it was being worn: it comes off

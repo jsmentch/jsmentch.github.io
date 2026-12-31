@@ -419,6 +419,7 @@
     if (this.mode === "follow") this.followStep(dt);
     else if (this.mode === "home") this.homeStep(dt);
     else if (this.mode === "errand" && this.outing) TB.wall.step(this, dt);   // up on the wall (wall.js)
+    else if ((this.mode === "chase" || this.mode === "aside") && TB.chase) TB.chase.step(this, dt);   // Booda, at play by the lake (chase.js)
     else if (this.mode === "errand" && TB.sticks) TB.sticks.step(this, dt);   // Braxton, off to find a stick
   };
 
@@ -523,6 +524,7 @@
     ctx.fillStyle = "rgba(28,20,32,0.28)";
     ctx.fillRect(sx - hw, sy - 1, hw * 2, 3);
     ctx.fillRect(sx - hw + 3, sy + 2, hw * 2 - 6, 1);
+    if (this.mode === "chase") TB.chase.under(ctx, this, sx, sy);
     if (this.barkT > 0.1) sy -= 2;   // (the shadow stays on the ground)
     // what a friend was given stays beside the paws (drawn first, so the dog overlaps it and not the other way round)
     if (this.prop && !this.mode && TB.has(this.prop) && TB.game && TB.game.friendIn(this.id)) {
@@ -533,6 +535,7 @@
     if (rear) TB.sticks.carry(ctx, this.stick - 1, key, sx, sy, this.flip);
     TB.spr(ctx, key, sx, sy, { flip: this.flip });
     if (held && !rear) TB.sticks.carry(ctx, this.stick - 1, key, sx, sy, this.flip);
+    if (this.mode === "chase") TB.chase.carry(ctx, this, key, sx, sy);
     if (this.emote) TB.spr(ctx, "items/" + this.emote, sx + (this.emote === "bubble_zzz" ? (this.small ? 6 : this.mid ? 8 : 12) : 0), sy - (f ? f.h : 38) - 2 + Math.round(Math.sin(this.t * 6)), { alpha: TB.clamp(this.emoteT * 4, 0, 1) });
   };
   TB.Friend = Friend;

@@ -8,7 +8,7 @@
   // the live site shows nothing of all this; on localhost an empty address means the practice server.
   var net = (TB.net = { URL: "https://little-lions.jsmentch.workers.dev", restUntil: 0, wait: 0 });   // (empty: every online part is hidden)
 
-  // APPEND ONLY, all of them: the server keeps places in these lists. Their lengths are LIMITS in worker.js.
+  // APPEND ONLY, all of them: the server keeps places in these lists. LIMITS in worker.js is at least their lengths.
   net.NAMES = ["Biscuit", "Button", "Clover", "Pepper", "Maple", "Acorn", "Teacup", "Barley", "Juniper", "Marble", "Pebble", "Poppy", "Rusty", "Tuppence", "Walnut", "Willow",
     "Bramble", "Cinnamon", "Dumpling", "Ember", "Fern", "Ginger", "Hazel", "Honey", "Inky", "Jasper", "Kipper", "Lentil", "Mango", "Mittens", "Moss", "Nettle",
     "Nutmeg", "Oatcake", "Olive", "Parsnip", "Peanut", "Pip", "Plum", "Pudding", "Quill", "Radish", "Rhubarb", "Rosie", "Saffron", "Sesame", "Socks", "Sorrel",
@@ -28,7 +28,7 @@
   // what comes from outside is looked at before it is drawn: whole numbers, inside our own lists
   function within(v, n) { return typeof v === "number" && v >= 0 && v < n && Math.floor(v) === v; }
   net.good = function (e) {
-    var L = TB.look, n = e && e.n, l = e && e.l;
+    var L = TB.look, n = e && e.n, l = e && e.l;   // (l[5], the eyes, is not looked at: look.dog leaves out what it does not know)
     return !!e && typeof e === "object" && (typeof n === "string" ? n.length >= 1 && n.length <= 12 && !!TB.cleanName(n) : Array.isArray(n) && within(n[0], net.NAMES.length) && within(n[1], net.TITLES.length)) &&
       Array.isArray(l) && within(l[0], L.ANIMALS.length) && within(l[1], L.COATS.length) && within(l[2], 16) && within(l[3], L.NECKS.length) && within(l[4], L.HATS.length);
   };
@@ -84,8 +84,9 @@
     all = people(); f = old.okF || 0;
     games = TB.store.games().map(function (g) { return g.id === cur.created ? { id: g.id, st: cur, now: true } : g; });
     function best(g) { return Math.min(120, (g.st.delve && g.st.delve.best) || 0); }
+    // (a Story game has no scores to share, so the row was never its own, however deep it has been)
+    games = games.filter(function (g) { return !TB.mode.story(g.st); });
     games.forEach(function (g) { if (f ? best(g) >= f && (!own || best(g) < best(own)) : g.now) own = g; });
-    if (own && !own.now) old.name = own.bn || undefined;   // (the name typed for the boards was the one of the game being played)
     old.old = 1; delete old.sum;
     all[own && !all[own.id] ? own.id : "x" + old.key.slice(0, 8)] = old;
     // the others were never asked about their floors: they are, once, when they are next played
@@ -119,15 +120,16 @@
   net.me = load;
   net.available = function () { return !!(net.URL || TB.localTest); };
   net.on = function () { return net.available() && !!load().on; };
-  // the name others see: the tibbie's own, from the save, unless another was typed for the boards
-  net.myName = function () { var own = load().on && typeof me.name === "string" ? TB.cleanName(me.name) : ""; return own || TB.cleanName(TB.state && TB.state.name) || "Pup"; };
-  net.setName = function (v) { if (!load().on) return; me.name = TB.cleanName(v) || undefined; store(); };
+  // the name others see is the tibbie's own, always. (Before 2.4.2 another could be typed for the boards: me.name, which
+  // nothing reads any more. A row under one takes the tibbie's name the next time it is sent.)
+  net.myName = function () { return TB.cleanName(TB.state && TB.state.name) || "Pup"; };
   // A score goes on the board only when its owner has said so: a floor each time it is beaten, ping-pong and
   // biscuits given once (they then keep counting). net.want is set where a score is made; the valley asks at a quiet moment.
   net.want = null; net.noPong = false; net.noGiven = false;
   // (carry: from when one row was shared by every game here. It counts only for the game that has that row now)
-  function mine() { var st = TB.state, c = (load().old && st && st.carry) || {}; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, ((st && st.stats && st.stats.pingpongWins) || 0) + (c.p || 0)), Math.min(999999, ((st && st.given) || 0) + (c.g || 0))]; }
-  function face() { return JSON.stringify([net.myName(), TB.look.shown(TB.state)]); }
+  // (a Story game has none, and this is what keeps them all at home: nothing is due, nothing can be posted, nothing goes out)
+  function mine() { if (TB.mode.story()) return [0, 0, 0]; var st = TB.state, c = (load().old && st && st.carry) || {}; return [Math.min(120, (st && st.delve && st.delve.best) || 0), Math.min(2000, ((st && st.stats && st.stats.pingpongWins) || 0) + (c.p || 0)), Math.min(999999, ((st && st.given) || 0) + (c.g || 0))]; }
+  function face() { return JSON.stringify([net.myName(), TB.look.of(TB.state)]); }
   net.signed = function () { if (load().on) { me.book = face(); store(); } };   // (their line in the guest book follows their name and coat)
   net.due = function (kind) {
     var st = TB.state, v = mine();
@@ -135,12 +137,14 @@
     load();
     return kind === "floor" ? v[0] > (me.okF || 0) : kind === "pong" ? v[1] > 0 && !me.okP && !net.noPong : kind === "given" ? v[2] > 0 && !me.okG && !net.noGiven : false;
   };
+  net.tale = function () { return TB.mode.story() ? 1 : undefined; };   // (said with a call from a Story game: the server then keeps its scores out as well)
   // your own score of a kind; whether it is one the others cannot see yet; and what was given since they were last told
   net.mine = function (kind) { return mine()[kind === "floor" ? 0 : kind === "pong" ? 1 : 2]; };
   net.unposted = function (kind) { load(); return net.available() && net.mine(kind) > (kind === "floor" ? me.okF || 0 : 0) && !(kind === "pong" ? me.okP : kind === "given" && me.okG); };
   net.unsent = function () { return Math.max(0, mine()[2] - ((load().sent || [])[2] || 0)); };
-  net.approve = function (kind, name) {
-    net.join(); net.setName(name);
+  net.approve = function (kind) {
+    if (TB.mode.story()) return;
+    net.join();
     if (kind === "floor") me.okF = mine()[0]; else if (kind === "given") me.okG = true; else me.okP = true;
     store();
   };
@@ -175,7 +179,10 @@
     devWait = [cb];
     var c = document.getElementById("tb-canvas"), base = (c && c.getAttribute("data-base")) || "/assets/tibbies/";
     // (import() by way of Function, so that an old browser on the live site never has to read the word)
-    new Function("u", "return import(u)")(new URL(base + "server/dev-hall.js", window.location.href).href).then(function (m) { return m.start(); }).then(function (d) {
+    new Function("u", "return import(u)")(new URL(base + "server/dev-hall.js", window.location.href).href).then(function (m) {
+      var L = TB.look;   // (its pretend visitors wear only what this game can draw)
+      return m.start({ animals: L.ANIMALS.length, coats: L.COATS.length, necks: L.NECKS.length, hats: L.HATS.length, eyes: L.EYES.length });
+    }).then(function (d) {
       dev = d; devWait.forEach(function (f) { f(d); }); devWait = null;
     }).catch(function (e) { console.error("[tibbies] practice server", e); devWait.forEach(function (f) { f(null); }); devWait = null; });
   }
@@ -204,7 +211,7 @@
         .then(function (r) { return r.json(); }).then(end, function () { end(null); });
     } catch (e) { end(null); }
   };
-  net.trouble = function (why) { return why === "gone" ? "They are not on the boards any more." : why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
+  net.trouble = function (why) { return why === "story" ? "Biscuits stay home in a Story game." : why === "gone" ? "They are not on the boards any more." : why === "tomorrow" ? "So many new faces today. Try again tomorrow." : why === "resting" ? "The far meadow is resting for now. Come back a little later." : "Nobody answers just now. Try again in a while."; };
 
   // best floor, ping-pong wins and biscuits given, as far as their owner has agreed (net.approve), sent when they have gone up
   net.score = function (cb) {
@@ -215,9 +222,9 @@
     var br = st.delve && st.delve.bestRun, run = br && br.f === f && net.goodRun(br) ? { t: br.t, g: br.g, u: br.u } : undefined;
     if (run && br.a) run.a = br.a;
     if (run && br.c) run.c = br.c;
-    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.shown(st), run || 0]);
+    var sum = JSON.stringify([Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG), net.myName(), TB.look.of(st), run || 0]);
     if (me.sum === sum || (!f && !p && !g && (!me.book || me.book === face()))) { if (cb) cb(null); return; }
-    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.shown(st), floor: f, pong: p, given: g, run: run }, function (r) {
+    net.call("/score", { key: me.key, name: net.myName(), look: TB.look.of(st), floor: f, pong: p, given: g, run: run, story: net.tale() }, function (r) {
       if (r.ok) { if (me.book) me.book = face(); me.sent = [Math.max(f, was[0]), Math.max(p, was[1]), Math.max(g, wasG)]; if (!g || (r.rank && r.rank.given)) me.sum = sum; store(); }   // (an older server says nothing of what was given: ask it again later)
       if (cb) cb(r);
     });
@@ -229,13 +236,14 @@
   net.letter = function (kind, text, cb) { net.call("/letter", { kind: kind, text: text, v: TB.VERSION, touch: TB.input && TB.input.touch ? 1 : 0 }, cb); };
 
   // Biscuits for somebody else. A player: cb(answer), and the biscuits are only spent on an ok.
-  net.give = function (to, n, cb) { net.call("/give", { key: me.key, name: net.myName(), look: TB.look.shown(TB.state), to: to, n: n }, cb); };
+  // (A Story game gives nothing, to players or to causes. It is not even asked: the server would only say no.)
+  net.give = function (to, n, cb) { if (TB.mode.story()) { cb({ ok: false, why: "story" }); return; } net.call("/give", { key: me.key, name: net.myName(), look: TB.look.of(TB.state), to: to, n: n }, cb); };
   // A cause: kept in the save (owed) until the others can be told, which is once this player has joined them.
   var telling = false;
   net.tell = function (cb, last) {   // cb(the last answer, if there was one)
     var st = TB.state, o = st && st.owed, i, n;
     function done() { if (cb) cb(last); }
-    if (telling || !net.on() || !o || (st.flags && st.flags.testOpen && net.URL)) { done(); return; }
+    if (telling || !net.on() || !o || TB.mode.story() || (st.flags && st.flags.testOpen && net.URL)) { done(); return; }
     for (i = 0; i < net.CAUSES.length && !(o[i] > 0); i++);
     if (i >= net.CAUSES.length) { done(); return; }
     n = Math.min(10000, o[i]); telling = true;
@@ -255,7 +263,7 @@
     function wire(s) {
       if (link.over) { s.close(); return; }
       ws = s;
-      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, net.myName(), TB.look.shown(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
+      s.onopen = function () { link.up = true; s.send(JSON.stringify(["hi", me.key, net.myName(), TB.look.of(TB.state)])); beat = setInterval(function () { try { if (ws.readyState === 1) ws.send("ping"); } catch (e) {} }, 45000); };
       s.onmessage = function (e) {
         var m = null;
         if (e.data === "pong") return;

@@ -99,6 +99,7 @@
         if (!def) return;
         st.flags["friend_" + f] = st.flags["friend_" + f] || 1;
         if (def.want && def.want.returns) { st.flags[f + "_n"] = def.want.returns; st.flags[f + "_runs"] = st.delve.runs || 0; }
+        if (def.want && def.want.chase) st.flags[f + "_n"] = def.want.chase;
         TB.game.friendJoin(f, true);
       });
       return TB.game.cavers();

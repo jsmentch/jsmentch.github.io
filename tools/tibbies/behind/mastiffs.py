@@ -421,4 +421,54 @@ def gonpo_b(f):
     return gp_walk(f, m, b, gp_plume(4 + f, 17))
 
 
+# ---------------------------------------------------------------------------
+# At the ping pong table nobody may be wider than the bat (26 px, see check_table.py), and these two are.
+def braxton_table(f):
+    """The same walk, drawn in by one pixel each side: a column out of the flat of either haunch."""
+    im = braxton_b(f)
+    out = im.copy()
+    for a, b, step in ((9, 0, -1), (28, im.width - 1, 1)):
+        for x in range(a, b, step):
+            out.paste(im.crop((x + step, 0, x + step + 1, im.height)), (x, 0))
+        out.paste((0, 0, 0, 0), (b, 0, b + 1, im.height))
+    return out
+
+
+def gonpo_table(f):
+    """Sitting up, the mane and the plume pulled in close. f 1: a breath, and the plume a pixel over."""
+    c = GP
+    p = gp_layer()
+    p.ell(21.5, 25, 12, 8.2, c["K"])
+    p.ell(14.8, 25.5, 4.9, 6, c["M"])
+    p.ell(28.2, 25.5, 4.9, 6, c["M"])
+    p.ell(13.6, 23.4, 2.4, 2.4, c["L"], clip=True)
+    m = gp_layer()
+    gp_ball(m, 21.5, 16.5, 10.8, 7, c["M"])
+    m.ell(21.5, 20.5, 10.4, 4, c["K"], clip=True, only=[c["M"]])
+    for x, y in ((11, 15), (12, 14), (13, 13), (11, 16), (12, 15), (12, 18), (13, 17), (11, 19), (14, 20),
+                 (31, 15), (30, 14), (30, 18), (29, 17), (31, 19)):
+        m.px(x, y, c["L"], clip=True)
+    p.add(m)
+    h = gp_layer()
+    gp_skull(h, 21.5, 9.4, 6, 5.8, drop=1.6)
+    h.dots([(14, 9), (14, 10), (28, 9), (28, 10), (15, 8), (28, 11)], c["L"])
+    p.add(h, 0, f, edge=c["K"])
+    gp_red(p, [(x, y + 1 + f) for x, y in GP_COLLAR])
+    for x0 in (11, 27):                              # a tan foot either side
+        p.box(x0, 31, x0 + 5, 33, c["T"])
+        p.box(x0, 31, x0 + 3, 31, c["U"])
+        p.box(x0, 33, x0 + 5, 33, c["t"])
+    t = gp_layer()
+    rows = [r for i, r in enumerate(PLUME.strip().split("\n")) if i not in (4, 7, 10)]
+    for y, row in enumerate(rows):                   # the plume, three rows and two columns smaller
+        for x, ch in enumerate(q for i, q in enumerate(row) if i not in (3, 9)):
+            if ch != ".":
+                t.px(15 + f + x, 21 + y, c[ch])
+    p.add(t, edge=c["K"])
+    out = gp_layer().im
+    out.alpha_composite(outline(p.im), (0, 7))       # down to the ground the walk stands on
+    return out
+
+
 DOGS = {"braxton": (braxton_a, braxton_b), "gonpo": (gonpo_a, gonpo_b)}
+TABLE = {"braxton": braxton_table, "gonpo": gonpo_table}

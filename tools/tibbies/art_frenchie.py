@@ -13,6 +13,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 import px
+import shades
 import art_tibbie as T
 import tibbie_poses as POSES
 import tibbie_action as ACT
@@ -320,7 +321,7 @@ def save(f):
         assert all(c in ok for _, c in f[n].getcolors() if c[3]), n + ": a colour that is not a role"
         atlas.paste(f[n], (r["x"], r["y"]))
     atlas.save(os.path.join(px.OUT_DIR, "frenchie.png"))
-    json.dump({"meta": {"sheet": "frenchie", "size": lay["meta"]["size"]}, "frames": {n: lay["frames"][n] for n in want}},
+    json.dump({"meta": {"sheet": "frenchie", "size": lay["meta"]["size"], "eyes": shades.small(f)}, "frames": {n: lay["frames"][n] for n in want}},
               open(os.path.join(px.OUT_DIR, "frenchie.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 

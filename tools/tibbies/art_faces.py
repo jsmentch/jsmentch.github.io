@@ -12,6 +12,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import px
 import facekit as K
+import shades
 
 
 def build():
@@ -25,6 +26,7 @@ def build():
     sh.meta["roles"] = K.FR
     sh.meta["collar"] = {s: list(v) for s, v in K.COLLAR.items()}
     sh.meta["styles"] = K.STYLES
+    sh.meta["eyes"] = shades.faces(sh.names())   # where sunglasses go
     sh.save(preview=False)
     for style in K.STYLES:
         K.show(style)

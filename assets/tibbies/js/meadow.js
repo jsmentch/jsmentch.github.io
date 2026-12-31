@@ -17,9 +17,9 @@
   meadow.enter = function () {
     var st = TB.state;
     M = { link: null, status: "coming", why: "", people: {}, naps: [], t: 0, acted: Date.now(), sentT: 0, last: "", petals: [], cx: 0, cy: 0, goal: null, frHeart: 0, frBlink: 0,
-      me: { no: 0, name: net.myName(), look: TB.look.dog(TB.look.shown(st)), x: 240, y: 250, dir: "down", state: "idle", t: 0, left: false, say: null, sayT: 0, barkT: 0, heartT: 0 } };
+      me: { no: 0, name: net.myName(), look: TB.look.dog(TB.look.of(st)), x: 240, y: 250, dir: "down", state: "idle", t: 0, left: false, say: null, sayT: 0, barkT: 0, heartT: 0 } };
     for (var i = 0; i < 14; i++) M.petals.push({ x: Math.random() * W, y: Math.random() * H, s: 5 + Math.random() * 7, p: Math.random() * 6 });
-    if (TB.audio && TB.audio.music) TB.audio.music("valley");
+    if (TB.audio && TB.audio.music) TB.audio.music(TB.audio.first(["meadow", "valley"]));
     link();
   };
   meadow.exit = function () { if (M && M.link) M.link.close(); if (M && M.doze) clearInterval(M.doze); M = null; ui.clear(); };
@@ -129,7 +129,7 @@
       { label: "Say something", icon: "items/bubble_dots", onPick: talk },
       { label: "Dance", icon: "items/bubble_note", onPick: function () { pose("dance"); } },
       { label: "Take a nap", icon: "items/bubble_zzz", onPick: function () { pose("sleep"); } },
-      { label: "Change your look", icon: "items/bandana", onPick: function () { TB.look.change(function (l) { if (!M) return; act(); M.me.look = TB.look.dog(l); M.me.heartT = 1; M.link.send(["look", l]); }); } },
+      { label: "Change your look", icon: "items/bandana", onPick: function () { TB.look.redesign(function (l) { if (!M) return; act(); M.me.look = TB.look.dog(l); M.me.heartT = 1; M.link.send(["look", l]); }); } },
       { label: "Go home", icon: "items/paw", onPick: home },
     ] });
   }

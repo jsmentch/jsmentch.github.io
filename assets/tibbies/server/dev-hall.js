@@ -4,6 +4,9 @@
 import { Hall } from "./worker.js";
 
 const LIMITS = Hall.LIMITS;
+// How long the lists of looks are in the game today (LIMITS leaves room for more, and the game does not draw what
+// it does not have). js/net.js hands start() the real lengths; these are for when nobody does.
+const SHOWN = { animals: 13, coats: 12, necks: 13, hats: 8, eyes: 8 };
 
 const STORE = "tibbies.practice.v2", ORIGIN = "http://localhost:4000";
 
@@ -35,7 +38,8 @@ export function makeSock(out) {
   };
 }
 
-export async function start() {
+export async function start(shown) {
+  Object.assign(SHOWN, shown);
   const bc = new BroadcastChannel("tibbies.hall"), me = Math.random().toString(36).slice(2), waits = {}, mine = {}, theirs = {};
   let hall = null, n = 0, line = Promise.resolve();
 
@@ -99,12 +103,12 @@ export async function start() {
 // a few pretend visitors: two who walk about, some who are asleep, and something on the boards
 async function pretend(ask, connect) {
   const R = (n) => Math.floor(Math.random() * n), key = (i) => ("" + i).padStart(32, "a");
-  const look = (i) => (i % 5 === 4 ? [1 + (i % (LIMITS.animals - 1)), 0, 0, 0, 0] : [0, (i * 3) % LIMITS.coats, (i * 5) % 16, (i * 2) % LIMITS.necks, i % LIMITS.hats]);
+  const look = (i) => (i % 5 === 4 ? [1 + (i % (SHOWN.animals - 1)), 0, 0, 0, 0] : [0, (i * 3) % SHOWN.coats, (i * 5) % 16, (i * 2) % SHOWN.necks, i % SHOWN.hats].concat(i % 3 === 1 ? [1 + (i % (SHOWN.eyes - 1))] : []));   // (one in three has sunglasses on)
   for (let c = 0; c < LIMITS.causes; c++) await ask("/give", { key: key(20), name: [1, 1], look: look(1), to: c, n: 900 - 250 * c }, "c" + c);
   for (let i = 0; i < 14; i++) {
     const who = { key: key(i), name: [(i * 7 + 3) % LIMITS.names, (i * 5) % LIMITS.titles], look: look(i) };
     await ask("/score", { ...who, floor: 4 + ((i * 11) % 33), pong: (i * 5) % 19, given: (i * 370) % 2900 }, "p" + i);
-    await ask("/book", { ...who, note: i % 3 ? (i * 3) % LIMITS.notes : ["For Maple, the best girl. She would have loved the wall.", "hi!!", "My daughter named her tibbie after our old dog and we both cried a little. Thank you \u2665", "WOOF", "floor 30 or bust"][i / 3] }, "p" + i);
+    await ask("/book", { ...who, note: i % 3 ? (i * 3) % LIMITS.notes : ["For Maple, the best girl. She would have loved the wall.", "hi!!", "My daughter named her tibbie after our old dog and we both cried. Thank you \u2665", "WOOF", "floor 30 or bust"][i / 3] }, "p" + i);
     if (i < 9) {
       const c = await connect("p" + i, () => {});
       await c.say(JSON.stringify(["hi", who.key, who.name, who.look]));

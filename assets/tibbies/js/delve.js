@@ -29,6 +29,13 @@
   function rr(a, b) { return a + Math.random() * (b - a); }
   function sfx(name, pitch, vol) { TB.sfx(name, { pitch: pitch || 1, vol: vol === undefined ? 1 : vol }); }
   function music(name) { if (TB.audio && TB.audio.music) { try { TB.audio.music(name); } catch (e) {} } }
+  // the tune of a floor: each part of the caves has its own, and so has each big dream (tunes.js; without it, the old one)
+  function floorTune(n, boss) {
+    var t = themeFloor(n), A = TB.audio;
+    if (!A || !A.first) return boss ? "boss" : "cave";
+    A.layer("cave", "deep", t > 5 && t <= 10);
+    return boss ? A.first([bossKind(n), "boss"]) : A.first([t > 15 ? "waiting" : t > 10 ? "festival" : "cave", "cave"]);
+  }
 
   // ---------------------------------------------------------------- cave gear and stats
   // What the charm or collar that is on gives (data.js, D.gear: at), or 0 when it is another one, or none
@@ -50,7 +57,7 @@
     s.bisc = 1 + 0.1 * u.lucky + worth("collar_gold");
     var lion = worth("charm_lion");   // (half-hearts)
     // Eight hearts is all there is room for. Whatever comes after that is armor, over the last of them.
-    var all = 5 + u.heart + lion / 2, mh = 2 * Math.min(HEARTS, all), ma = Math.min(HEARTS, Math.max(0, Math.floor(all - HEARTS)));
+    var all = (R.ease ? R.ease.hearts : 5) + u.heart + lion / 2, mh = 2 * Math.min(HEARTS, all), ma = Math.min(HEARTS, Math.max(0, Math.floor(all - HEARTS)));
     R.armor = clamp((R.armor || 0) + Math.max(0, ma - (R.maxArmor || 0)), 0, ma); // a new plate arrives whole
     R.maxArmor = ma;
     if (mh > R.maxHp) R.hp += mh - R.maxHp; // a new heart arrives full
@@ -524,7 +531,7 @@
   }
 
   function pullPlayer(e, ux, uy, d, range, force) {
-    if (d < range && e.spawnT <= 0 && e.stun <= 0) { var f = force * (1 - (d / range) * 0.6); R.pullX -= ux * f; R.pullY -= uy * f; }
+    if (d < range && e.spawnT <= 0 && e.stun <= 0 && !(e.turned > 0)) { var f = force * (1 - (d / range) * 0.6); R.pullX -= ux * f; R.pullY -= uy * f; }
   }
   function aiVacuum(e, dt, ux, uy, d) { aiWalk(e, dt, ux, uy); pullPlayer(e, ux, uy, d, 95, 20); }
 
@@ -942,9 +949,9 @@
     var again = k.boss ? round(R.floor) : 0;
     e.hp = e.mhp = Math.max(1, Math.round(k.boss ? bossHp(k.hp) * (1 + 0.2 * again) : k.hp * R.hpMult));
     e.r = k.r; e.spd = k.spd * R.spdMult * (k.boss ? Math.min(1.6, 1 + 0.14 * again) : rr(0.9, 1.1));
-    if (!k.boss && R.floor > BOTTOM) e.spd = Math.max(e.spd, paceAt(R.floor) * (k.big ? 0.6 : 1) * rr(0.85, 1.1));
+    if (!k.boss && R.floor > BOTTOM) e.spd = Math.max(e.spd, paceAt(R.floor) * (R.ease ? R.ease.spd : 1) * (k.big ? 0.6 : 1) * rr(0.85, 1.1));
     e.t = rnd() * 10; e.ph = rnd() * TAU;
-    e.flash = 0; e.stun = 0; e.dizzy = 0; e.blinkT = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0;
+    e.flash = 0; e.stun = 0; e.dizzy = 0; e.blinkT = 0; e.lull = 0; e.lullK = 1; e.pit = 0; e.chill = 0; e.haste = 0; e.turned = 0;
     e.spawnT = 0.45; e.dead = false; e.state = 0; e.st = 0; e.a = 0; e.b = 0; e.c = 0; e.dx = 0; e.dy = 0;
     e.scale = 1; e.small = false; e.carry = 0; e.z = 0; e.counts = !k.boss; e.face = 1; e.xp = k.xp;
     e.sx = e.x; e.sy = e.y; // where it stood before the crowd shoved it (see separate)
@@ -968,7 +975,7 @@
     if (e.k.boss && R.floor > 5) {
       // A big dream takes its time: however strong the pack is, only so much can be knocked off it in a second
       // (TUNE.bossSecs: the shortest a fight can be).
-      var rate = e.mhp / TUNE.bossSecs[Math.min(TUNE.bossSecs.length - 1, Math.ceil(R.floor / 5) - 2)];
+      var rate = e.mhp / (TUNE.bossSecs[Math.min(TUNE.bossSecs.length - 1, Math.ceil(R.floor / 5) - 2)] * (R.ease ? R.ease.bossSecs : 1));
       e.give = Math.min(rate * 2, (e.give || 0) + (R.time - (e.giveAt || R.time)) * rate); e.giveAt = R.time;
       if (dmg > e.give) dmg = e.give;
       e.give -= dmg;
@@ -996,7 +1003,7 @@
     dropPick(0, e.x, e.y, e.xp);
     var r = rnd();
     if (r < TUNE.biscP) dropPick(1, e.x, e.y, 1);
-    else if (r < TUNE.biscP + TUNE.heartP[kindOf(R.floor)] && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
+    else if (r < TUNE.biscP + TUNE.heartP[kindOf(R.floor)] * (R.ease ? R.ease.heartP : 1) && R.hp < R.maxHp) dropPick(2, e.x, e.y, 1);
     else if (r > 0.994) dropPick(3, e.x, e.y, 1);
     if (e.carry) dropPick(1, e.x, e.y, e.carry + 1);
     if (!k.boss && !R.cleared && R.goodCd <= 0 && rnd() < GOOD_CHANCE && dropGood(e.x, e.y)) R.goodCd = GOOD_GAP;
@@ -1122,6 +1129,8 @@
       } else {
         k.ai(e, dt, dx / d, dy / d, d);
         if (e.dead) continue;
+        // breathed on by Booda: it has forgotten what it was after, and wanders off the other way (not a slow, so it adds to them)
+        if (e.turned > 0) { e.turned -= dt; e.mx = -dx / d * e.spd * 0.6; e.my = -dy / d * e.spd * 0.6; }
         var sm = slowAll;
         if (e.lull > 0) { e.lull -= dt; sm *= e.lullK; }
         if (e.pit > 0) { e.pit -= dt; sm *= 0.45; }
@@ -1348,7 +1357,7 @@
   function nursed() { return (R.nursed || 0) < 2 && heal(1) && !!(R.nursed = (R.nursed || 0) + 1); }
 
   function gainXp(v) {
-    R.xp += v * R.s.xp * (TUNE.early.xp[R.floor - 1] || 1);
+    R.xp += v * R.s.xp * (TUNE.early.xp[R.floor - 1] || 1) * (R.ease ? R.ease.xp : 1);
     while (R.xp >= R.xpNeed) { R.xp -= R.xpNeed; R.level++; R.xpNeed = xpNeed(R.level); R.pendingLevels++; }
   }
 
@@ -2583,6 +2592,31 @@
     },
   };
 
+  // Booda's move: he sits, and breathes out, long and slow. What is near him turns round and wanders away. The big
+  // dreams do not turn, they only slow a little; and a rocket goes where it is going.
+  POW.f_breath = {
+    desc: "Booda breathes out, long and slow. Jitters near him turn and wander away.",
+    best: "Good when you are crowded.",
+    cd: function (l) { return 8.5 - 0.5 * l; },
+    fire: function (p) {
+      var o = p.o, rad = 48 * far(p), dur = 2 * lasts(p), n, i, e, any = false;
+      if (o.busy) return false;
+      n = queryCircle(o.x, o.y, rad);
+      for (i = 0; i < n; i++) {
+        e = Q[i];
+        if (e.dead || e.spawnT > 0.2 || e.k.fw || (e.stun > 0 && !e.k.boss)) continue;   // (nor one that is standing still already)
+        if (e.k.boss) e.chill = Math.max(e.chill, dur); else e.turned = Math.max(e.turned, dur);
+        any = true;
+      }
+      if (!any) return false;
+      p.rad = rad;
+      pose(o, "sit", 1.2);
+      addFx(FX_SHOCK, o.x, o.y - 4, 0.9, 0, rad, 0, "#cfe8f4"); addFx(FX_SHOCK, o.x, o.y - 4, 1.2, 0.2, rad * 0.75, 0, PALE);
+      sfx("heart", 0.6, 0.22);
+      return true;
+    },
+  };
+
   var MASTER = 5;
   // The ways a move can get better, and which of them mean anything to which move. A card raises one.
   var WAYS = {
@@ -2603,6 +2637,7 @@
     f_guard: ["power", "range", "speed", "longer"], f_wall: ["power", "range", "speed"], f_mane: ["power", "range", "speed", "more"],
     f_pounce: ["range", "speed", "longer"], f_round: ["power", "range", "speed"], f_check: ["speed"],
     f_blink: ["range", "deeper", "longer"], f_twins: ["power", "range", "speed"], f_look: ["more", "speed", "longer"],
+    f_breath: ["range", "speed", "longer"],
   };
   // where a move's range is really the size of something, its card says so
   function wayName(p, w) { var k = moveKind(p); return w === "range" && (k === "snowball" || k === "sunbeam") ? "Size" : WAYS[w].name; }
@@ -2612,6 +2647,7 @@
     pinecones: { size: "Bigger pinecones hit more Jitters at once.", range: "The pinecones spin farther out." },
     f_dance: { cheer: "After the dance, everyone is even stronger.", longer: "Everyone stays strong for longer." },
     f_look: { more: "She can stop more Jitters at once." },
+    f_breath: { longer: "Jitters stay turned away for longer." },
     snowball: { range: "A bigger snowball hits more Jitters." },
     sunbeam: { range: "A bigger splash hits more Jitters nearby." },
     sunpatch: { range: "A bigger sunny spot warms more Jitters." },
@@ -2645,6 +2681,7 @@
     else if (k === "f_mane") shower(sp, x, y, 20, 150, [GOLD, PALE], 0, 0.5, 0);
     else if (k === "fetch" || k === "f_check") shower(sp, x, y - 6, 14, 40, [GOLD, "#f2a0b4"], 90, 0.8, 140);
     else if (k === "shield") { for (i = 0; i < 12; i++) { a = i * TAU / 12; spark(sp, R.pl.x + Math.cos(a) * 15, R.pl.y - 6 + Math.sin(a) * 13, Math.cos(a) * 12, -20, 0.7, i & 1 ? PALE : GOLD, 2, 0); } }
+    else if (k === "f_breath") { addFx(FX_SHOCK, x, y + 1, 1, 0.15, (p.rad || 48) * 1.35, 0, GOLD); shower(sp, x, y, 10, 60, [GOLD, PALE], 20, 0.8, 0); }
     else if (k === "lullaby" || k === "f_blink" || k === "f_wall") addFx(FX_SHOCK, x, y + 4, 0.7, 0, Math.max(gr, p.rad || 0), 0);
   }
   function goldEcho(p) {
@@ -2826,7 +2863,7 @@
         burst(pl.x, pl.y, push, (v.dmg + v.dmgL) * p.mult, v.kb);
         addFx(FX_RING, pl.x, pl.y - 4, 0.3, 0, push, 0);
         addFx(FX_CIRC, pl.x, pl.y - 4, 0.45, 0, push, 0, v.col);
-        pl.inv = TUNE.safe; shake(1.5);
+        pl.inv = R.safe; shake(1.5);
         sfx("pop", 0.7, 0.8);
         addText("blocked", pl.x, pl.y - 24, v.col);
         return;
@@ -2834,7 +2871,7 @@
     }
     if (R.blanket) {
       R.blanket--;
-      pl.inv = TUNE.safe; shake(1.5);
+      pl.inv = R.safe; shake(1.5);
       burst(pl.x, pl.y, 36, 0, 220);
       sfx("pop", 0.6, 0.8);
       addText(R.blanket ? "a blanket took it. " + R.blanket + " left." : "the blanket took it", pl.x, pl.y - 24, TB.COL.cream);
@@ -2843,7 +2880,7 @@
     if (R.coat > 0) {
       // the coat takes it
       R.coat--;
-      pl.inv = TUNE.safe; shake(1.5);
+      pl.inv = R.safe; shake(1.5);
       burst(pl.x, pl.y, 36, 0, 220);
       sfx("pop", 0.6, 0.8);
       addText(R.coat ? "the coat took it" : "the coat took it. That was the last.", pl.x, pl.y - 24, TB.COL.cream);
@@ -2852,7 +2889,7 @@
     if (R.armor > 0) {
       // a plate of armor takes a whole bump, however hard, and is gone until the next big dream is shooed
       R.armor--; R.armorT = 0.5;
-      pl.inv = TUNE.safe; shake(2);
+      pl.inv = R.safe; shake(2);
       burst(pl.x, pl.y, 36, 0, 220);
       sfx("clank", 1, 1);
       addText("armor!", pl.x, pl.y - 24, "#c9d6ea");
@@ -2860,24 +2897,35 @@
       return;
     }
     R.hp -= R.bump || 2; R.hits++;
-    pl.inv = TUNE.safe; pl.hurtT = 0.35; R.redFlash = 0.25;
+    pl.inv = R.safe; pl.hurtT = 0.35; R.redFlash = 0.25;
     shake(3.5);
     sfx("hurt", 1, 1);
     burst(pl.x, pl.y, 36, 0, 220);
     if (R.hp <= 0 && R.khata) {
       // the khata: once a dream, you get back up
       R.khata = false; R.khataUsed = true;
-      R.hp = Math.min(R.maxHp, gearAt("khata", wearing("khata")).hp); R.healPulse = 0.8;
-      pl.inv = 2.5;
-      burst(pl.x, pl.y, 76, 30, 320);
-      clearShots(pl.x, pl.y - 4, 84);
-      addFx(FX_RING, pl.x, pl.y - 4, 0.4, 0, 76, 1);
-      addFx(FX_CIRC, pl.x, pl.y - 6, 0.6, 0, 34, 0, "#f2c040");
-      addText("the khata holds", pl.x, pl.y - 26, TB.COL.gold);
-      sfx("heart", 0.9, 1);
+      upAgain(gearAt("khata", wearing("khata")).hp, "the khata holds");
+      return;
+    }
+    if (R.hp <= 0 && R.ease && R.ease.wind && R.wind !== R.floor) {
+      // a Story game: once on each floor, with every heart
+      R.wind = R.floor;
+      upAgain(R.maxHp, "up you get");
       return;
     }
     if (R.hp <= 0) { R.hp = 0; startFall(); }
+  }
+
+  function upAgain(hp, says) {
+    var pl = R.pl;
+    R.hp = Math.min(R.maxHp, hp); R.healPulse = 0.8;
+    pl.inv = R.ease ? R.ease.up : 2.5;
+    burst(pl.x, pl.y, 76, 30, 320);
+    clearShots(pl.x, pl.y - 4, 84);
+    addFx(FX_RING, pl.x, pl.y - 4, 0.4, 0, 76, 1);
+    addFx(FX_CIRC, pl.x, pl.y - 6, 0.6, 0, 34, 0, "#f2c040");
+    addText(says, pl.x, pl.y - 26, TB.COL.gold);
+    sfx("heart", 0.9, 1);
   }
 
   // ---------------------------------------------------------------- the run
@@ -2996,7 +3044,7 @@
 
   function newRun(opts) {
     var st = TB.state, party = [], seen = {};
-    if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, from: 1 };
+    if (!st.delve) st.delve = { best: 0, runs: 0, gear: [], banked: 0, bosses: {}, brave: {}, deep20: {}, from: 1 };
     if (!st.delve.bosses) st.delve.bosses = {};
     if (!st.delve.brave) st.delve.brave = {};
     (opts.party || []).forEach(function (id) {
@@ -3029,8 +3077,12 @@
       hpMult: 1, bossMult: 1, spdMult: 1, fleeDist: 220,
       cards: null, cardLock: 0, cardHeld: null, end: null, onStairs: false, hint: 0,
       gear: { toy: null, toyT: 0, wear: null, wearT: 0, charm: null, charmT: 0, collar: null, collarT: 0 }, coat: 0, khata: false, khataUsed: false, beans: 0,
+      // a Story game: what makes it easier (TB.mode.EASE), or null. wind: the floor the pup last got back up on
+      ease: TB.mode.story(st) ? TB.mode.EASE.cave : null, safe: TUNE.safe, wind: 0,
       from: 1, froms: [1], grant: 0, gearTold: false, bossesDown: [], firstCone: false,
+      hearts: { got: [], gold: [], full: [], fr: false },   // floor 20 and deeper: see deepHearts
     };
+    if (R.ease) R.safe = R.ease.safe;
     R.froms = startFloors();
     R.from = startFrom(R.froms, st.delve.from);
     R.cardHeld = heldDirs();
@@ -3132,6 +3184,11 @@
     R.grit = step > 0 ? 1 + LP.grit * step : 1;
     R.bump = step < 0 ? 2 : LP.hurt[Math.min(step, LP.hurt.length - 1)];
     R.bossMult = n > 20 ? TUNE.bossUp * Math.pow(hpMult(n) / TUNE.loopBase / hpMult(20), 0.7) : 1;   // (they grow more gently: a long fight is not a better one)
+    var cost = R.bump, E = R.ease;
+    if (E) {
+      R.bump = Math.max(1, cost - E.hurt);
+      R.spdMult *= E.spd; R.hpMult *= E.hp; R.bossMult *= E.boss;
+    }
     buildPool(n);
     resolveArt();
     buildMap();
@@ -3139,7 +3196,7 @@
     recycle(R.en, R.free); recycle(R.picks, R.pickFree); recycle(R.fx, R.fxFree); recycle(R.haz, R.hazFree); recycle(R.shots, R.shotFree);
     buildGrid(); // nothing stale left to find
     R.zones.length = 0; R.texts.length = 0;
-    R.kills = 0; R.quota = quotaFor(n); R.cleared = false; R.boss = null;
+    R.kills = 0; R.quota = E ? Math.round(quotaFor(n) * E.quota) : quotaFor(n); R.cleared = false; R.boss = null;
     R.stairs = null; R.chest = null; R.jar = null; R.jampa = null; R.onStairs = false;
     R.pullX = 0; R.pullY = 0; R.hurtQ = false;
     if (n % 5 === 1) R.coat = wearing("coat");   // (good as new after each boss)
@@ -3172,6 +3229,10 @@
         S.cap = Math.min(LP.capMax, S.cap + TUNE.deep.cap);
       }
     }
+    if (E) {
+      S.interval *= E.wait;
+      S.cap = Math.max(4, Math.round(S.cap * E.crowd)); S.full = Math.round(S.full * E.crowd); S.waveSize = Math.round(S.waveSize * E.crowd);
+    }
     snapCam();
     // the first few dreams with a piece of gear say that it looks after itself
     if (!R.gearTold && R.gear && TB.data && TB.data.gear) { // on the floor the dream starts from, whichever that is
@@ -3191,13 +3252,13 @@
     R.banner = {
       title: n > BOTTOM ? "Floor " + n : n === BOTTOM ? "Floor " + n + ", the bottom" : "Floor " + n + " of " + BOTTOM,
       sub: boss ? KINDS[bossKind(n)].name + BOSS_AGAIN[Math.min(round(n), BOSS_AGAIN.length - 1)] : n === BOTTOM + 1 ? "The dream comes round again"
-        : step > 0 && n % 5 === 1 ? (R.bump > LP.hurt[Math.min(step, LP.hurt.length) - 1] ? "Harder again. A bump costs more now" : "Harder again") : band ? band + ". " + usual : usual,
+        : step > 0 && n % 5 === 1 ? (cost > LP.hurt[Math.min(step, LP.hurt.length) - 1] ? "Harder again. A bump costs more now" : "Harder again") : band ? band + ". " + usual : usual,
       t: 0,
     };
     R.quip = null;
     quipFor(n);
     hold();
-    music(boss ? "boss" : "cave");
+    music(floorTune(n, boss));
     if (boss) sfx("boss", 1, 0.8); else if (n > 1) sfx("stairs", 1, 0.8);
     R.fade = 1; R.fadeOut = 0;
   }
@@ -3234,11 +3295,26 @@
     R.fleeDist = Math.max(view.w, view.h) * 0.5 + 60;
   }
 
+  // Floor 20 or a deeper one has gone quiet: everybody who is here for it gets one heart for that, once in a game
+  // (deeds.js). Kept at once, whatever becomes of the rest of the dream. Told only when somebody gains.
+  function deepHearts() {
+    var G = TB.game, H = R.hearts, all = R.comps.concat(R.echoes || []).map(function (c) { return c.id; }).filter(Boolean), n;
+    if (!G || !G.deepHearts) return;
+    if (all.indexOf("francois") >= 0) H.fr = true;   // (he has no hearts to fill: a kind line on the last card)
+    n = G.deepHearts(all);
+    ["got", "gold", "full"].forEach(function (k) { H[k] = H[k].concat(n[k]); });
+    if (n.got.length || n.full.length) TB.store.write();
+    if (!n.got.length) return;
+    TB.toast(G.deepSay("quiet", n.got, R.floor) + (n.gold.length ? " " + G.deepSay("quiet_gold", n.gold) : ""), n.gold.length ? G.goldKey() : "items/heart", 6);
+    sfx(n.gold.length ? "levelup" : "heart", 1, 1);
+  }
+
   // the floor goes quiet: what is left loses its nerve, and the way down appears
   function clearFloor() {
     var en = R.en, pl = R.pl, i;
     if (R.cleared) return;
     R.cleared = true;
+    if (R.floor >= 20) deepHearts();
     for (i = 0; i < en.length; i++) {
       var e = en[i];
       if (e.dead) continue;
@@ -3269,9 +3345,9 @@
     // more, and without this the cards would come slower the further down a pack went.
     if (R.floor >= 6) { R.xp += R.s.xp * R.xpNeed * Math.min(TUNE.deepXpMax, TUNE.deepXp * R.floor); gainXp(0); }
     // a breath on the quiet floor: one heart comes back, the same on every floor
-    var rest = TUNE.rest;
+    var rest = R.ease ? R.ease.rest : TUNE.rest;
     if (rest && heal(rest)) { addFx(FX_SPR, pl.x, pl.y - 18, 0.7, 0, 0, -14, "ui/i_heart"); sfx("heart", 1, 0.8); }
-    if (isBoss(R.floor)) music("cave");
+    if (isBoss(R.floor)) music(floorTune(R.floor));
   }
 
   function bossDown(e) {
@@ -3450,6 +3526,7 @@
     if (boss && !(st.pack && st.pack.nyima) && !holding("sunglasses")) {
       R.items.push("sunglasses"); TB.toast("A pair of dark glasses. Very dignified.", "items/sunglasses", 3.5);
     }
+    if (boss) TB.game.findShades(1 / 8);
     var cards = chestCards(boss);
     if (then === true) {   // waking up with the chest still shut: the treasure if there is one, or the biscuits
       var keep = null;
@@ -3691,7 +3768,7 @@
     // (the rows are asked for again after each pick: "The pack" says which way it is now)
     input.consume("cancel"); input.consume("menu");
     var togo = Math.max(0, R.quota - R.kills);
-    var half = !R.cleared, left = R.boss ? KINDS[R.boss.kind].name + " is still up." : togo + (togo === 1 ? " Jitter to go." : " Jitters to go.");
+    var half = !R.cleared && !(R.ease && R.ease.keep), left = R.boss ? KINDS[R.boss.kind].name + " is still up." : togo + (togo === 1 ? " Jitter to go." : " Jitters to go.");
     calmMenu({
       title: "Paused", width: 190,
       items: function () { return [
@@ -3701,7 +3778,7 @@
         R.comps.length ? delve.closeRow() : null,
         { label: "Your cave gear", keep: true, desc: "What you have on, and what it does.", onPick: gearMenu },
         { label: "Good things to find", keep: true, desc: "What the cheese, the bell and the rest do.", onPick: goodMenu },
-        { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(half ? "bail" : "woke"); } },
+        { label: "Wake up now", desc: half ? "Mid-floor you keep half your biscuits. The stairs keep them all." : "Keep everything: " + R.biscuits + " biscuit" + (R.biscuits === 1 ? "" : "s") + ".", onPick: function () { endRun(R.cleared ? "woke" : "bail"); } },
       ].filter(Boolean); },
       onCancel: function () {},
     }, 0);
@@ -3723,8 +3800,8 @@
     if (outcome !== "faint" && outcome !== "bail") openChest(true);
     jampaUp(true); // (found is found, however the dream ends)
     if (R.triumph && outcome === "woke") outcome = "triumph";
-    var got = R.biscuits, kept = outcome === "faint" || outcome === "bail" ? Math.ceil(got / 2) : got;
-    R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), gear: R.gearGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed, from: R.from, bosses: R.bossesDown.slice(), firstCone: !!R.firstCone };
+    var got = R.biscuits, kept = (outcome === "faint" || outcome === "bail") && !(R.ease && R.ease.keep) ? Math.ceil(got / 2) : got;
+    R.end = { outcome: outcome, floor: R.floor, got: got, kept: kept, best: R.floor > R.bestBefore, items: R.items.slice(), gear: R.gearGot.slice(), rescued: R.rescued, level: R.level, shooed: R.shooed, from: R.from, bosses: R.bossesDown.slice(), firstCone: !!R.firstCone, hearts: R.hearts };
     R.phase = "end"; R.cardT = 0; R.cards = null; R.cardOut = null; R.mast = null; R.mastQ.length = 0;
     ui.toasts.length = 0; // the card says it all
     if (!R.committed) {
@@ -3733,13 +3810,14 @@
       st.delve.best = Math.max(st.delve.best || 0, R.floor);
       if (R.floor > R.bestBefore) st.delve.bestRun = snapshot();   // for the score board, if they put it there
       st.delve.runs = (st.delve.runs || 0) + 1;
+      if (R.ease) st.delve.soft = R.floor > R.bestBefore ? 0 : Math.min(3, (st.delve.soft || 0) + (outcome === "faint" ? 1 : 0));   // (see begin)
       st.delve.banked = (st.delve.banked || 0) + kept;
       if (R.treats) st.delve.treats = (st.delve.treats || 0) + R.treats;
       st.biscuits = (st.biscuits || 0) + kept;
       for (i = 0; i < R.items.length; i++) TB.inv.add(R.items[i], 1);
       TB.store.write();
       if (TB.won) TB.won();               // (remembers it, if this was the first time)
-      if (TB.net) { if (R.floor > R.bestBefore) TB.net.want = "floor"; else TB.net.score(); }
+      if (TB.net) { if (R.floor > R.bestBefore && !R.ease) TB.net.want = "floor"; else TB.net.score(); }
     }
     for (i = 0; i < R.comps.length; i++) { var c = R.comps[i]; c.busy = null; c.hidden = false; }
     for (i = 0; R.echoes && i < R.echoes.length; i++) { R.echoes[i].busy = null; R.echoes[i].hidden = false; }
@@ -3751,7 +3829,7 @@
   // the next time it opens (play.enter), and a dream that ends as it should strikes it out.
   function hold() {
     if (!R || R.phase !== "play" || R.committed) return;
-    TB.state.delve.held = { b: Math.ceil(R.biscuits / 2), items: R.items.slice(), treats: R.treats, run: R.floor > R.bestBefore ? snapshot() : null };
+    TB.state.delve.held = { b: R.ease && R.ease.keep ? R.biscuits : Math.ceil(R.biscuits / 2), items: R.items.slice(), treats: R.treats, run: R.floor > R.bestBefore ? snapshot() : null };
     TB.store.write();
   }
   delve.hold = hold;
@@ -3759,7 +3837,7 @@
     if (!R || R.exited) return;
     R.exited = true;
     var e = R.end, cb = R.onExit;
-    var result = e ? { floor: e.floor, biscuits: e.kept, rescued: e.rescued || null, items: e.items, outcome: e.outcome, gear: e.gear, from: e.from, bosses: e.bosses, firstCone: !!e.firstCone } : null;
+    var result = e ? { floor: e.floor, biscuits: e.kept, rescued: e.rescued || null, items: e.items, outcome: e.outcome, gear: e.gear, from: e.from, bosses: e.bosses, firstCone: !!e.firstCone, hearts: e.hearts.got, gold: e.hearts.gold } : null;
     if (cb) cb(result);
   }
 
@@ -3948,6 +4026,7 @@
     f_blink: function (p) { return [["Slows by", 100 * (1 - slowTo(p, 0.37)), "%"], ["Range", 46], ["Lasts", 2.5 * lasts(p), "s"]]; },
     f_twins: function () { return [["Power", 18.5], ["Range", 66]]; },
     f_look: function (p) { return [["Stops for", 3 * lasts(p), "s"], ["Looks at", 1 + p.ct]]; },
+    f_breath: function (p) { return [["Turns away for", 2 * lasts(p), "s"], ["Range", 48]]; },
   };
   function moveStats(p) {
     var def = POW[p.id], f = STATS[moveKind(p)], out = f ? f(p, def.v || {}).filter(Boolean) : [];
@@ -4124,7 +4203,7 @@
     var pl = R.pl, i;
     R.time += dt; R.tick++;
     if (R.floor >= 5) {
-      var over = R.cleared ? 0 : R.time - R.floorT0 - (R.floor === 5 ? TUNE.tireFirst : isBoss(R.floor) ? TUNE.tireBoss : TUNE.tireAt);
+      var over = R.cleared ? 0 : R.time - R.floorT0 - (R.floor === 5 ? TUNE.tireFirst : isBoss(R.floor) ? TUNE.tireBoss : TUNE.tireAt) * (R.ease ? R.ease.tire : 1);
       R.tire = over > 0 ? Math.min(TUNE.tireMax, 1 + over * TUNE.tireK) : 1;
     }
     if (R.falling > 0) {
@@ -4874,6 +4953,8 @@
 
   function begin() {
     if (R.phase !== "card") return;
+    // (in a Story game somebody turns up at once, if the last few dreams all ended out of hearts)
+    var help = !!R.ease && (TB.state.delve.soft || 0) >= R.ease.helpAfter && helpersLeft().length > 0;
     var st = TB.state, from = startFrom(startFloors(), R.from), picks = startPicks(from);
     R.from = from;
     st.delve.from = from; // remembered for next time
@@ -4889,7 +4970,8 @@
     }
     // and whoever would have come down after a tenth floor turns up when the cards have got that far (see meeting)
     R.meets = [];
-    if (picks > 0) { R.floorBanner = R.banner; R.banner = null; }   // (the floor's own banner waits until then)
+    if (picks > 0 || help) { R.floorBanner = R.banner; R.banner = null; }   // (the floor's own banner waits until then)
+    if (help) R.meets.push(picks);
     for (var i = 10; i < from; i += 10) R.meets.push(Math.max(0, picks - startPicks(i + 1)));
   }
   function back() {
@@ -5176,17 +5258,27 @@
     var w = Math.min(view.w - 8, 224), tw = w - 18;
     var title = TB.wrap(END_TITLE[e.outcome] || END_TITLE.woke, tw, "b");
     var note = e.outcome === "faint" ? "It was only a dream. You were quite brave in it."
-      : e.outcome === "bail" ? "Half the biscuits rolled under the bed."
+      : e.outcome === "bail" ? (R.ease && R.ease.keep ? scr("mode.bail", "You woke early. Every biscuit came too.") : "Half the biscuits rolled under the bed.")
       : e.outcome === "triumph" ? (hasFr ? "François stood on his hind legs. He rarely does." : "You get a treat. Everybody gets a treat.")
       : "Everything you found came up with you.";
     var noteL = TB.wrap(note, tw);
-    lines.push(["Deepest floor", String(e.floor), e.best ? "new best!" : ""]);
+    lines.push(["Deepest floor", String(e.floor), R.ease ? "(Story game)" : e.best ? "new best!" : ""]);
     lines.push(["Jitters shooed", String(e.shooed), ""]);
     lines.push(["Biscuits", "+" + e.kept, e.kept < e.got ? "half of " + e.got : ""]);
+    // hearts from a deep floor: how many, and whose. told: those lines (on a short screen the last of them goes first)
+    var hs = e.hearts, G = TB.game, told = [], toldH = 0;
+    if (hs.got.length) lines.push(["Hearts", "+" + hs.got.length, ""]);
+    function tell(s, col) { var l = TB.wrap(s, tw); told.push({ l: l, col: col }); toldH += l.length * 10 + 2; }
+    var warmed = hs.got.filter(function (id) { return hs.gold.indexOf(id) < 0; });
+    if (warmed.length) tell(G.deepSay("trust", warmed), TB.COL.green);
+    if (hs.gold.length) tell(G.deepSay("gold", hs.gold), TB.COL.goldDark);
+    if (hs.fr) tell(scr("deep.francois", "François was glad to be there."), TB.COL.inkSoft);
+    if (hs.full.length) tell(G.deepSay("full", hs.full), TB.COL.inkSoft);
     var resL = e.rescued ? TB.wrap("Jampa is up, and waiting by the cave door.", tw) : []; // one line is wider than a phone
-    var extra = (e.items.length ? 20 : 0) + (e.gear.length ? 20 : 0) + (resL.length ? resL.length * 10 + 2 : 0);
+    var extra = (e.items.length ? 20 : 0) + (e.gear.length ? 20 : 0) + (resL.length ? resL.length * 10 + 2 : 0) + toldH;
     var h = 8 + 26 + title.length * 12 + noteL.length * 10 + 6 + lines.length * 11 + extra + 6 + 18 + 7;
     if (h > view.h - 4) { h -= noteL.length * 10; noteL = []; } // a short screen: the numbers matter more than the aside
+    while (h > view.h - 4 && told.length) h -= told.pop().l.length * 10 + 2;   // (the row of hearts stays, and the valley tells it again)
     var x = Math.round((view.w - w) / 2), y = Math.max(2, Math.round((view.h - h) / 2));
     if (y + h > view.h) y = view.h - h; // whatever else does not fit, the button must: it is the only way out by touch
     TB.box(ctx, "ui/panel", x, y, w, h);
@@ -5230,6 +5322,7 @@
     }
     for (i = 0; i < resL.length; i++) TB.text(ctx, resL[i], x + w / 2, cy + i * 10, { align: "center", color: TB.COL.green });
     if (resL.length) cy += resL.length * 10 + 2;
+    told.forEach(function (t) { t.l.forEach(function (s, k) { TB.text(ctx, s, x + w / 2, cy + k * 10, { align: "center", color: t.col }); }); cy += t.l.length * 10 + 2; });
     cy += 6;
     if (R.cardT > 0.9) TB.button(ctx, "Good dog", x + Math.round(w / 2) - 40, cy, 80, finish);
   }
@@ -5303,7 +5396,7 @@
       newRun(opts || {});
       bind();
       ensureSheet2();
-      music("cave");
+      music(floorTune(1));
     },
     update: function (dt) {
       if (!R) return;
@@ -5344,6 +5437,7 @@
     exit: function () {
       unbind();
       R = null;
+      if (TB.audio && TB.audio.layer) TB.audio.layer("cave", "deep", false);   // (picked from the Tunes list later, it is the plain tune)
     },
   };
 

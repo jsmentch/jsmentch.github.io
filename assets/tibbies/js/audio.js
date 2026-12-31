@@ -4,12 +4,15 @@
  *   TB.audio.unlock()             called on every key / pointer press; the first one creates the context
  *   TB.audio.play(name, opts)     a sound effect; opts is {pitch, vol} or just a pitch number
  *   TB.audio.music(track | null)  crossfade to a looping track, or stop
+ *   TB.audio.first(names)         the first of these tracks there is (so a tune that is left out falls back)
+ *   TB.audio.layer(track, key, on)  bring an extra part of a track in or out, softly
  *   TB.audio.apply()              re-read TB.state.settings.sound / .music
  *
  * Signal path:  voices -> part filter -> track gain (+ a tempo-synced feedback delay) -> music bus \
  *               sfx voices (+ a short feedback delay) ---------------------------------> sfx bus   +-> compressor -> master
  * Music is note data (see TRACKS) played by a lookahead scheduler: a timer wakes every 25ms and books
- * every note that falls in the next 120ms on the audio clock, so timing never depends on frame rate.
+ * every note that falls in the next quarter second on the audio clock, so timing never depends on frame rate.
+ * The first seven tunes are here. The later ones are in tunes.js, which hands them over with addTrack and addLayer.
  */
 (function () {
   "use strict";
@@ -36,8 +39,15 @@
   var lastAt = {};         // sfx name -> audio time it last played
   var live = [];           // end times of sfx still sounding (a rough voice budget)
   var cache = {};          // compiled tracks
+  var memo = {};           // track -> {pos, at}: how far in it was when it last stopped (makePlayer)
+  var MEMO_MS = 180000;    // a tune asked for again within three minutes carries on from there
+  var FROM_TOP = { title: 1, ending: 1, boss: 1 };   // always from the first bar (and so is a track with `once` or `top`)
+  var LOCKED = { title: 1, ending: 1 };              // nothing is ever added to these two
+  var layersOn = {};       // "track/key" -> true while that layer is wanted
+  var LAYER_S = 1.5;       // seconds for a layer to come in or go out
   var dev = { errors: [], notes: 0 };
   function oops(what) { if (dev.errors.length < 20) dev.errors.push(String(what)); }
+  function warn(what) { if (window.console && console.warn) console.warn("[tibbies] audio:", what); }
 
   function nowMs() { return Date.now(); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -59,6 +69,8 @@
   // "C4+E4" is a chord, a trailing ' plays softer and ^ louder. Drum bars are 16 characters:
   // k kick, s rim, h shaker, o long shaker, t tick, "." nothing (capitals are accents).
   // `chords` is documentation for humans and for the test harness; the players do not read it.
+  // Also: vol (0.6 to 1) turns a whole track down, once plays it one time only, top always starts it at bar 1, and
+  // a part with layer: "key" is silent until audio.layer(track, key, true).
   var NONE = "................";
   var R = "-:16";
   var TRACKS = {};
@@ -295,6 +307,7 @@
       e.len = Math.max(0.03, e.d * step - (swung ? sw : 0));
     }
     evs.sort(function (a, b) { return a.t - b.t || a.p - b.p; });
+    if (problems.length) warn(problems.join("; "));
     cache[name] = { name: name, bpm: tr.bpm, bars: tr.bars, key: tr.key, chords: tr.chords, step: step, dur: tr.bars * spb * step,
       events: evs, problems: problems, track: tr };
     return cache[name];
@@ -509,9 +522,18 @@
   // ------------------------------------------------------------------ the music player
   function makePlayer(name, when) {
     var c = compile(name), tr = c.track, e = tr.echo || { steps: 3, fb: 0.25, wet: 0.2 };
-    var p = { name: name, c: c, i: 0, loop: 0, origin: when, dying: false, endAt: 0, buses: [], nodes: [] };
+    // booked: it has put at least one note on the clock. lay: key -> {g: the gains of its parts, off: when it falls silent}
+    var p = { name: name, c: c, i: 0, loop: 0, origin: when, dying: false, endAt: 0, spent: false, buses: [], nodes: [], booked: false, lay: {} };
+    // heard a moment ago: on it goes, from the next bar line after the place where it stopped
+    var m = memo[name], bar = 16 * c.step;
+    if (m && nowMs() - m.at < MEMO_MS && !fromTop(name)) {
+      var b = Math.ceil(m.pos / bar - 1e-6) % tr.bars;
+      while (p.i < c.events.length && c.events[p.i].s < b * 16) p.i++;
+      if (p.i >= c.events.length) p.i = b = 0;   // (nothing after that line: round to the top)
+      p.origin = when - b * bar;
+    }
     p.out = ctx.createGain();
-    p.out.gain.setValueAtTime(1, ctx.currentTime);
+    p.out.gain.setValueAtTime(tr.vol ? clamp(tr.vol, 0.6, 1) : 1, ctx.currentTime);
     p.out.connect(musicBus);
     var send = ctx.createGain(), dl = ctx.createDelay(1.5), lp = ctx.createBiquadFilter(), fb = ctx.createGain(), wet = ctx.createGain();
     dl.delayTime.value = Math.min(1.4, e.steps * c.step);      // echoes land on the grid (3 steps = a dotted eighth)
@@ -523,8 +545,17 @@
     for (var i = 0; i < tr.parts.length; i++) {
       var part = tr.parts[i], inst = INST[part.i], bus = ctx.createBiquadFilter();
       bus.type = "lowpass"; bus.frequency.value = part.lp || inst.lp; bus.Q.value = 0.6;
-      bus.connect(p.out);
       p.nodes.push(bus);
+      p.buses.push(bus);
+      if (part.layer) {
+        // (the echo is taken after this gain, or a silent layer would still be heard in it)
+        var on = !!layersOn[name + "/" + part.layer], lg = ctx.createGain(), lay = p.lay[part.layer] || (p.lay[part.layer] = { g: [], off: on ? Infinity : 0 });
+        lg.gain.setValueAtTime(on ? 1 : 0, ctx.currentTime);
+        lay.g.push(lg.gain);
+        bus.connect(lg); p.nodes.push(lg);
+        bus = lg;
+      }
+      bus.connect(p.out);
       var amt = part.send !== undefined ? part.send : inst.send;
       if (amt > 0) {
         var sg = ctx.createGain();
@@ -532,10 +563,10 @@
         bus.connect(sg); sg.connect(send);
         p.nodes.push(sg);
       }
-      p.buses.push(bus);
     }
     return p;
   }
+  function fromTop(name) { return own(FROM_TOP, name) || !!TRACKS[name].top || !!TRACKS[name].once; }
 
   function dispose(p) {
     for (var i = 0; i < p.nodes.length; i++) { try { p.nodes[i].disconnect(); } catch (e) {} }
@@ -548,6 +579,11 @@
     for (var pi = players.length - 1; pi >= 0; pi--) {
       var p = players[pi], evs = p.c.events;
       if (!evs.length || (p.dying && now > p.endAt + 0.6)) { dispose(p); players.splice(pi, 1); continue; }
+      if (p.spent) {
+        // played its one time to the end: from here nothing is wanted, until the game asks for the next tune
+        if (!p.dying && now >= p.origin + p.c.dur) { p.dying = true; p.endAt = now; playing = null; if (want === p.name) want = null; }
+        continue;
+      }
       for (var guard = 0; guard < 300; guard++) {
         var ev = evs[p.i];
         var t = p.origin + p.loop * p.c.dur + ev.t;
@@ -556,14 +592,19 @@
         // never play catch-up: the whole tune simply slips later by however long we were away.
         if (t < now + 0.004) { var slip = now + 0.03 - t; p.origin += slip; t += slip; }
         var part = p.c.track.parts[ev.p], inst = INST[part.i], bus = p.buses[ev.p];
+        // a layer that has gone quiet (or has not come in) costs nothing: its notes are passed over
+        var mute = part.layer && t >= p.lay[part.layer].off;
         // a note that cannot be made is skipped: it must not throw out of the timer every 25ms
-        try {
+        if (!mute) try {
           if (inst.drum) voiceDrum(bus, part, ev, t);
           else if (inst.bell) voiceBell(bus, part, inst, ev, t);
           else voiceTone(bus, part, inst, ev, t);
         } catch (e) { oops(e); }
-        dev.notes++;
-        if (++p.i >= evs.length) { p.i = 0; p.loop++; }
+        if (!mute) {
+          dev.notes++;
+          if (!p.booked) { p.booked = true; if (audio.onHeard && !p.dying) try { audio.onHeard(p.name); } catch (e2) { oops(e2); } }
+        }
+        if (++p.i >= evs.length) { p.i = 0; p.loop++; if (p.c.track.once) { p.spent = true; break; } }
       }
     }
     if (!players.length) stopTimer();
@@ -581,13 +622,14 @@
     // A player that has not booked a note yet is silent, so it can go at once. (Otherwise tracks
     // swapped faster than they fade, or swapped while the clock stands still, would pile up.)
     for (i = players.length - 1; i >= 0; i--) {
-      if (players[i].i === 0 && players[i].loop === 0) { dispose(players[i]); players.splice(i, 1); }
+      if (!players[i].booked) { dispose(players[i]); players.splice(i, 1); }
     }
     var had = players.length > 0;
     for (i = 0; i < players.length; i++) {
       var p = players[i];
       if (p.dying) continue;
       p.dying = true; p.endAt = now + FADE;
+      memo[p.name] = { pos: Math.max(0, now - p.origin) % p.c.dur, at: nowMs() };
       p.out.gain.setTargetAtTime(0, now, FADE / 4);
     }
     playing = target;
@@ -897,6 +939,12 @@
       blip(E, "pulse", at, f * 1.68, 0.55, 0.11 * v, { to: f * 1.2, slide: 0.5, hold: 0.12, vib: 0.012, rate: 6.5 });
       hiss(D, at, 0.55, 0.07 * v, { type: "lowpass", f: 340 * p, to: 150 * p, q: 0.8, a: 0.03, hold: 0.1 });
     } },
+    // a new pair of sunglasses: three cool notes going up, the last one held (tunes.js can switch it off)
+    shades: { gap: 0.4, jit: 0, len: 0.7, snap: "key", fn: function (t, p, v) {
+      blip(E, "pulse", t, NOTE.G4 * p, 0.09, 0.09 * v, { a: 0.008 });
+      blip(E, "pulse", t + 0.11, NOTE.C5 * p, 0.09, 0.09 * v, { a: 0.008 });
+      blip(E, "pulse", t + 0.27, NOTE.E5 * p, 0.42, 0.08 * v, { a: 0.008, hold: 0.1, vib: 0.006 });
+    } },
     // a doorbell Jitter: ding, dong
     bell: { gap: 0.25, jit: 0.006, len: 1.2, snap: "semi", fn: function (t, p, v) {
       var ns = [NOTE.E5 * p, NOTE.C5 * p];
@@ -921,6 +969,22 @@
     bounce: { gap: 0.04, jit: 0.03, len: 0.06, fn: function (t, p, v) {
       blip(D, "sine", t, 587 * p, 0.04, 0.13 * v, { to: 500 * p, a: 0.002 });
       hiss(D, t, 0.01, 0.05 * v, { f: 1800, q: 1, a: 0.001 });
+    } },
+    // off the light stripe, on top of the ping: warm below, a shimmer above
+    sweet: { gap: 0.04, jit: 0, len: 0.4, fn: function (t, p, v) {
+      blip(E, "triangle", t, NOTE.C5 * p, 0.3, 0.1 * v, { a: 0.006, hold: 0.03 });
+      blip(E, "sine", t + 0.03, NOTE.C6 * p, 0.26, 0.05 * v, { a: 0.006 });
+      blip(E, "sine", t + 0.06, NOTE.C6 * 2 * p, 0.2, 0.022 * v, { a: 0.006 });
+    } },
+    // a bat with no ball on it: a breath of air, nothing sharp
+    whiff: { gap: 0.2, jit: 0.04, len: 0.25, fn: function (t, p, v) {
+      hiss(D, t, 0.2, 0.09 * v, { type: "bandpass", f: 700 * p, to: 1300 * p, slide: 0.1, q: 0.9, a: 0.05 });
+    } },
+    // everybody watching, softly: ooh
+    ooh: { gap: 0.5, jit: 0, len: 0.9, fn: function (t, p, v) {
+      var ns = [NOTE.A4, NOTE.C5, NOTE.A4 / 1.2599], i;
+      for (i = 0; i < 3; i++) blip(E, "triangle", t + i * 0.03, ns[i] * p * 0.94, 0.7, 0.045 * v, { to: ns[i] * p, slide: 0.2, a: 0.09, hold: 0.25 });
+      hiss(E, t, 0.6, 0.012 * v, { type: "bandpass", f: 700, q: 1.5, a: 0.12, hold: 0.2 });
     } },
     point: { gap: 0.2, jit: 0, len: 0.6, snap: "key", fn: function (t, p, v) {
       blip(E, "pulse", t, NOTE.G5 * p, 0.07, 0.1 * v);
@@ -1018,8 +1082,10 @@
     if (name === undefined || name === false || name === "") name = null;
     if (name !== null) {
       name = String(name);
-      if (!own(TRACKS, name)) name = own(TRACK_ALIAS, name) ? TRACK_ALIAS[name] : null;
-      if (!name) return;
+      if (!own(TRACKS, name)) {
+        if (!own(TRACK_ALIAS, name)) { warn("there is no tune called " + name); return; }
+        name = TRACK_ALIAS[name];
+      }
     }
     var changed = stale();
     if (name === want && !changed) return;
@@ -1027,6 +1093,44 @@
     if (changed) { audio.apply(); return; }       // re-reads the switches, then syncs
     try { sync(); } catch (e) { oops(e); }
   };
+
+  audio.has = function (name) { return own(TRACKS, name); };
+  audio.wanted = function () { return want; };
+  audio.first = function (names) { for (var i = 0; i < names.length; i++) if (own(TRACKS, names[i])) return names[i]; return null; };
+  // A new tune. (Never in place of one there is: the first seven stay as they are.)
+  audio.addTrack = function (name, def) {
+    if (own(TRACKS, name) || !def) return false;
+    delete cache[name]; delete memo[name];
+    TRACKS[name] = def;
+    return true;
+  };
+  // One more part for a tune there is, silent until it is asked for. What was there already is not touched.
+  audio.addLayer = function (name, key, part) {
+    if (!own(TRACKS, name) || own(LOCKED, name) || !part) return false;
+    var o = {}, k;
+    for (k in part) o[k] = part[k];
+    o.layer = key;
+    TRACKS[name].parts.push(o);
+    delete cache[name];
+    return true;
+  };
+  audio.layer = function (name, key, on) {
+    var id = name + "/" + key, i, j, lay, now;
+    on = !!on;
+    if (on === !!layersOn[id] || (on && own(LOCKED, want))) return;
+    layersOn[id] = on;
+    if (!ctx) return;
+    now = ctx.currentTime;
+    for (i = 0; i < players.length; i++) {
+      lay = players[i].name === name && players[i].lay[key];
+      if (!lay) continue;
+      lay.off = on ? Infinity : now + LAYER_S;
+      for (j = 0; j < lay.g.length; j++) {
+        try { var g0 = lay.g[j].value; lay.g[j].cancelScheduledValues(now); lay.g[j].setValueAtTime(g0, now); lay.g[j].linearRampToValueAtTime(on ? 1 : 0, now + LAYER_S); } catch (e) { oops(e); }
+      }
+    }
+  };
+  // audio.onHeard(name), if the game sets it: a tune has really begun to sound (never with Music off, or out of sight)
 
   audio.play = function (name, opts) {
     if (ctx && stale()) audio.apply();
@@ -1036,11 +1140,12 @@
     // a context that is not running has a frozen clock; anything booked on it would burst out
     // together later. (The grace period lets the very first tap be heard.)
     if (ctx.state !== "running" && nowMs() - askedAt > 500) return;
-    var pitch = 1, vol = 1;
+    var pitch = 1, vol = 1, jit = def.jit;
     if (typeof opts === "number") pitch = opts;
     else if (opts) {
       if (typeof opts.pitch === "number") pitch = opts.pitch;
       if (typeof opts.vol === "number") vol = opts.vol;
+      if (typeof opts.jit === "number") jit = opts.jit;   // (0: the very note that was asked for)
     }
     if (!(pitch > 0) || !isFinite(pitch)) pitch = 1;
     if (!(vol >= 0) || !isFinite(vol)) vol = 1;
@@ -1059,7 +1164,7 @@
       pitch = Math.pow(2, Math.round(semis) / 12);
     }
     if (def.wheel) pitch *= hz(WHEEL[Math.floor(Math.random() * WHEEL.length)]);
-    if (def.jit) pitch *= 1 + (Math.random() * 2 - 1) * def.jit;
+    if (jit) pitch *= 1 + (Math.random() * 2 - 1) * jit;
     // (a little ahead of the clock: on a busy frame a sound booked for right now begins late, with its soft start
     // already over, and that is a click)
     try { def.fn(now + 0.02, pitch, vol); } catch (e) { oops(name + ": " + e); }
@@ -1069,6 +1174,9 @@
   dev.tracks = function () { var o = {}; for (var k in TRACKS) o[k] = compile(k); return o; };
   dev.fx = function () { return Object.keys(FX); };
   dev.tick = tick;
+  dev.master = function () { return master; };
+  dev.inst = INST;
+  dev.forget = function () { memo = {}; };   // (the listening page: every tune from its first bar)
   dev.state = function () {
     return { ctx: ctx, dead: dead, unlocked: unlocked, hidden: hidden, soundOn: soundOn, musicOn: musicOn, want: want, playing: playing,
       players: players, timer: timer, live: live.length };

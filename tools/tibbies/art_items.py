@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from px import *  # noqa: E402,F401
+import booda  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 sh = Sheet("items")
@@ -1905,7 +1906,10 @@ icon("garden_shears", """
 ................
 """, "s=grey3 S=grey2 k=grey0 r=r3 R=r2")
 
-REQUIRED = """green_bean biscuit bone tennis_ball pingpong_ball paddle stick great_stick feather pinecone watch_supper dream_catcher rattle_sock cheese_board wrapped_gift garden_basket round_things bell_pole apple_basket sun_kit stone_seat snow_coffee warm_nest momo_lunch garden_shears
+# a boiled egg, cut in half: Booda's and François's
+sh.add_img("boiled_egg", booda.booda_egg())
+
+REQUIRED = """green_bean biscuit bone tennis_ball pingpong_ball paddle stick great_stick feather pinecone watch_supper dream_catcher rattle_sock cheese_board wrapped_gift garden_basket round_things bell_pole apple_basket sun_kit stone_seat snow_coffee warm_nest momo_lunch garden_shears boiled_egg
 squeaky_duck
 river_stone old_boot bell butter_tea momo cheese cheese_soft cheese_blue apple berries mushroom carrot pumpkin sunflower
 flower bean_seeds carrot_seeds pumpkin_seeds sunflower_seeds watering_can khata prayer_flag lantern

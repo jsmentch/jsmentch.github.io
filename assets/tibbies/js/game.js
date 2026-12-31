@@ -88,7 +88,7 @@
   // ---- who has turned up in the valley yet. The friends do not all stand waiting from the first morning:
   // they arrive one by one as the pack grows, and the two by the cave only once Jampa is out of it.
   // (Anybody already met stays: an old save loses nobody. Once here, always here: the flag "fa_<id>".)
-  var ARRIVES = { gonpo: 0, leo: 2, hana: 4, sam: 6, fluff: 8, kiko: 10 };   // by the size of the pack
+  var ARRIVES = { gonpo: 0, leo: 2, hana: 4, sam: 6, fluff: 8, booda: 9, kiko: 10 };   // by the size of the pack
   game.friendHere = function (id) {
     var st = TB.state, f = (D.friends || {})[id];
     if (!f) return false;
@@ -157,7 +157,7 @@
     if (!f || !f.want || !f.want.returns || game.friendStage(id) !== 1) return false;
     return ((st.delve && st.delve.runs) || 0) > (st.flags[id + "_runs"] || 0);
   };
-  // Is what they asked for done or in the bag? item wants are given (and taken); boss, returns and
+  // Is what they asked for done or in the bag? item wants are given (and taken); boss, returns, chase and
   // found wants take nothing.
   game.friendWantMet = function (id) {
     var f = (D.friends || {})[id], w = f && f.want, st = TB.state;
@@ -169,6 +169,7 @@
     var caves = !!(TB.delve && TB.delve.start);
     if (w.boss && caves && !game.bossBeaten(w.boss)) return false;
     if (w.returns && caves && (st.flags[id + "_n"] || 0) < w.returns) return false;   // told often enough (mochi_n)
+    if (w.chase && (st.flags[id + "_n"] || 0) < w.chase) return false;                // caught often enough (booda_n)
     if (w.found && (st.flags[w.found] || 0) < 3) return false;                        // found, and with you or home (sprinkles 3 or 4)
     return true;
   };
@@ -179,7 +180,8 @@
     var t = f.wantText || "";
     // something made out of finds: how far along the finding is, until the thing itself is in the bag
     if (w && w.item) t += game.madeNote(w.item);
-    if (w && w.returns) t = t.replace(/,?\s*\d+ times\.?$/, "") + " (" + Math.min(w.returns, TB.state.flags[id + "_n"] || 0) + " / " + w.returns + ")";
+    var times = w && (w.returns || w.chase);
+    if (times) t = t.replace(/,?\s*\d+ times\.?$/, "") + " (" + Math.min(times, TB.state.flags[id + "_n"] || 0) + " / " + times + ")";
     return t;
   };
   game.friendJoin = function (id, quiet) {
@@ -806,6 +808,21 @@
     game.earn(coins, false, spot.tx * T + 8, spot.ty * T);
     TB.toast("Dug up " + (n > 1 ? n + " × " : "") + D.items[item].name + " and " + TB.biscuits(coins) + ".", D.itemIcon(item), 3);
     TB.emit("dig", item);
+    game.findShades(1 / 150);
+  };
+  // Sunglasses of a colour the player has not got, once in so many times. Every way of finding them comes through here.
+  // from: "wild" (the caves and digging) if left out: look.EYE_FROM says which colours are somewhere else.
+  // Kept at once, so that a dream cut short cannot lose them. Returns the colour, or null.
+  game.findShades = function (chance, from) {
+    var L = TB.look, have = TB.state.shades || [];
+    if (Math.random() >= chance) return null;
+    var left = L.EYES.filter(function (c) { return c && have.indexOf(c) < 0 && (L.EYE_FROM[c] || "wild") === (from || "wild"); });
+    if (!left.length) return null;
+    var got = TB.pick(left);
+    L.gotShades(got);
+    TB.sfx(TB.tunes && TB.tunes.on("shades") ? "shades" : "chest");
+    TB.store.write();
+    return got;
   };
 
   // The offering bowl by the great hall. Biscuits go to a cause, to your own name, or to another tibbie on the
@@ -821,7 +838,15 @@
     TB.sfx("coin"); TB.sfx("heart");
     TB.store.write();
   };
-  game.offering = function () { TB.board.show("given"); };
+  game.offering = function () {
+    if (TB.mode.story()) { TB.say(S("mode.bowl", ["A brass bowl for offerings.", "In a Story game your biscuits stay with you. Share them with your friends."])); return; }
+    TB.board.show("given");
+  };
+  // what François says of the caves before the first time down (in a Story game every biscuit comes home)
+  game.cavesIntro = function () {
+    var own = TB.mode.story() ? S("mode.caves_wake", null) : null;
+    return [].concat(S("francois.caves_intro", []) || []).map(function (l) { return own && /half your biscuits/.test(l) ? own : l; });
+  };
 
   game.spinWheel = function (act) {
     var st = TB.state, o = act.obj;
@@ -914,11 +939,18 @@
   };
   // a treat from the bag raises hearts faster
   game.giveTreat = function (dog, itemId) {
-    if (!game.bond(dog.id) || !TB.inv.take(itemId)) return;
+    if (!game.bond(dog.id)) return;
+    // (Booda: one egg a day, however it is given, and nothing else is taken that could not warm him any more today)
+    if (dog.id === "booda") {
+      var fl = TB.state.flags, egg = itemId === "boiled_egg";
+      if (egg ? fl.booda_egg === TB.state.day : game.boodaFull()) { TB.sfx("nope"); TB.toast(egg ? "Booda has had his egg today." : "Booda has had enough today.", "ui/i_paw", 3); return; }
+      if (egg && TB.inv.count(itemId) > 0) fl.booda_egg = TB.state.day;
+    }
+    if (!TB.inv.take(itemId)) return;
     if (dog.friend || dog.cat) { if (dog.awakeT !== undefined) dog.awakeT = Math.max(dog.awakeT || 0, 20); dog.greet(); } else dog.setState("happy");
     dog.say("bubble_heart", 2);
     TB.sfx("heart");
-    game.warm(dog.id, 2);
+    if (dog.id === "booda") game.warmBooda(); else game.warm(dog.id, 2);
   };
 
   // ---------------------------------------------------------------- the spine: five parts

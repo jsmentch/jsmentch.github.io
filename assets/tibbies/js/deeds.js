@@ -16,31 +16,89 @@
   game.hearts = function (id) { var b = game.bond(id); return b ? b.hearts || 1 : 0; };
   game.gold = function (id) { return game.hearts(id) >= MOST; };
   function nameOf(id) { var d = game.dogDef(id), lead = d && d.twinOf ? game.dogDef(d.twinOf) : d, bro = lead && lead.twin && game.dogDef(lead.twin); return bro ? lead.name + " and " + bro.name : d ? d.name : ""; }
-  // n more towards the next heart. True when that made one
-  game.warm = function (id, n) {
-    var b = game.bond(id), h = b && (b.hearts || 1), two;
+  // n more towards the next heart. True when that made one (quiet: without a word or a sound, for whoever tells it themselves)
+  game.warm = function (id, n, quiet) {
+    var b = game.bond(id), h = b && (b.hearts || 1);
     if (!b || h >= MOST) return false;
     b.pets = (b.pets || 0) + n;
     if (b.pets < h * 2) return false;
-    b.pets = 0; b.hearts = h + 1; two = / and /.test(nameOf(id));
+    b.pets = 0; b.hearts = h + 1;
+    if (quiet) return true;
     TB.sfx(b.hearts >= MOST ? "levelup" : "heart");
-    if (b.hearts >= MOST) TB.toast("A gold heart! " + nameOf(id) + (two ? " are" : " is") + " your friend for good. In the caves, their move starts at level 2.", game.goldKey(), 7);
-    else TB.toast(nameOf(id) + (two ? " trust" : " trusts") + " you more.  " + b.hearts + " / 5 hearts", "items/heart", 3);
+    if (b.hearts >= MOST) game.goldTold([id]);
+    else TB.toast(nameOf(id) + (/ and /.test(nameOf(id)) ? " trust" : " trusts") + " you more.  " + b.hearts + " / 5 hearts", "items/heart", 3);
     return true;
   };
+  game.goldTold = function (ids) { TB.toast(game.deepSay("gold", ids) + " In the caves, their " + (ids.length > 1 ? "moves start" : "move starts") + " at level 2.", game.goldKey(), 7); };
   // a whole heart at once, for something out of the ordinary. False if theirs is gold already
-  game.heartUp = function (id) {
+  game.heartUp = function (id, quiet) {
     var b = game.bond(id);
     if (!b || (b.hearts || 1) >= MOST) return false;
+    var had = b.pets || 0, up;   // (what was done towards the next one is kept. It is never enough for a second heart)
     b.pets = 0;
-    return game.warm(id, (b.hearts || 1) * 2);
+    up = game.warm(id, (b.hearts || 1) * 2, quiet);
+    if (up && b.hearts < MOST) b.pets = had;
+    return up;
+  };
+
+  // ---- the deep cave heart: one whole heart for everybody who was there when floor 20, or any deeper one, went
+  // quiet, once each (st.delve.deep20). ids: who was there. Gives back who got one, whose heart that turned gold, and
+  // whose was gold already. Somebody who is not a friend yet is left out, and can still earn theirs later on.
+  game.deepHearts = function (ids) {
+    var had = TB.state.delve.deep20 || (TB.state.delve.deep20 = {}), out = { got: [], gold: [], full: [] };
+    ids.forEach(function (id) {
+      var f = D.friends[id];
+      if (f && f.twinOf) id = f.twinOf;              // (the brothers share theirs: one between them)
+      if (had[id] || !game.bond(id)) return;         // (François and the player have no hearts to fill)
+      if (game.heartUp(id, true)) { had[id] = 1; out.got.push(id); if (game.gold(id)) out.gold.push(id); }
+      else { had[id] = 2; out.full.push(id); }
+    });
+    return out;
+  };
+  // everybody by name, the brothers as two: "Pema, Leo and Sprinkles"; past four of them, "Pema, Leo and 3 more"
+  function namesOf(ids) { return ids.reduce(function (o, id) { return o.concat(nameOf(id).split(" and ")); }, []); }
+  function listed(l) { return l.length < 2 ? l.join("") : l.length > 4 ? l[0] + ", " + l[1] + " and " + (l.length - 2) + " more" : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]; }
+  // What is said of it (script.json: deep), each line for one of them and for more than one
+  var DEEP = {
+    quiet: ["Floor {f} is quiet. {names} trusts you more.", "Floor {f} is quiet. {names} trust you more."],
+    quiet_gold: ["A gold heart for {names}!", "Gold hearts for {names}!"],
+    trust: ["{names} trusts you more.", "{names} trust you more."],
+    gold: ["A gold heart! {names} is your friend for good.", "Gold hearts! {names} are your friends for good."],
+    full: ["{names} already has a gold heart.", "{names} already have gold hearts."],
+    home: ["{names} trusts you more after that dream.", "{n} friends trust you more after that dream."],
+    ribbon: ["{names} was brave with you on floor 20. One more heart!", "{names} were brave with you on floor 20. One more heart each!"],
+  };
+  game.deepSay = function (k, ids, floor) {
+    var l = namesOf(ids);
+    return game.fmt(game.S("deep." + k, DEEP[k])[l.length > 1 ? 1 : 0], { names: listed(l), n: l.length, f: floor });
+  };
+  // Whoever has a brave ribbon was there when The Cone was shooed, in a game from before there were such hearts
+  // (2.4.1). They get theirs once, the first time the valley is entered.
+  game.ribbonHearts = function () {
+    var st = TB.state, r;
+    if (st.flags.deep20_back) return;
+    st.flags.deep20_back = 1;
+    r = game.deepHearts(Object.keys(st.delve.brave || {}).filter(function (id) { return st.delve.brave[id]; }));
+    if (r.got.length) TB.toast(game.deepSay("ribbon", r.got) + (r.gold.length ? " " + game.deepSay("quiet_gold", r.gold) : ""), r.gold.length ? game.goldKey() : "items/heart", 8);
   };
   // petted or greeted: it counts once a day
   game.fond = function (id) {
     var st = TB.state, b = game.bond(id);
     if (!b || b.petDay === st.day) return;
     b.petDay = st.day;
-    game.warm(id, 1);
+    if (id === "booda") game.warmBooda(); else game.warm(id, 1);
+  };
+  // Booda has three things that warm him (a pet, the first catch, an egg), so together they count for two a day at most.
+  // False if he has had his two. (The deep cave heart is a whole one, and does not come through here)
+  game.boodaFull = function () { var fl = TB.state.flags; return fl.booda_day === TB.state.day && fl.booda_steps >= 2; };
+  game.warmBooda = function () {
+    var st = TB.state, fl = st.flags;
+    if (!game.bond("booda")) return false;
+    if (fl.booda_day !== st.day) { fl.booda_day = st.day; fl.booda_steps = 0; }
+    if (game.boodaFull()) return false;
+    fl.booda_steps++;
+    game.warm("booda", 1);
+    return true;
   };
 
   // the gold heart, made from the red one
@@ -75,6 +133,8 @@
     { id: "garden", name: "Green paws", desc: "Pick 50 things you grew in the garden.", icon: "items/green_bean", of: 50, gift: 20, n: stat("harvests") },
     { id: "pong", name: "Table champion", desc: "Win 10 games of ping pong.", icon: "items/pingpong_ball", of: 10, gift: 25, n: stat("pingpongWins") },
     { id: "sky", name: "Clear skies", desc: "Chase off 25 hot-air balloons.", icon: "items/bubble_exclaim", of: 25, gift: 25, n: stat("balloons") },
+    { id: "chase10", name: "Got you!", desc: "Catch Booda 10 times when he runs off with his toy.", icon: "items/tennis_ball", of: 10, gift: 20, n: stat("chases") },
+    { id: "rally", name: "Long rally", desc: "Keep a rally going for 20 hits at ping pong.", icon: "items/paddle", of: 20, gift: 10, n: stat("pongBestRally") },
   ];
   game.stickerIcon = function (s) { return s.icon === "gold" ? game.goldKey() : s.icon; };
   game.stickerCount = function () { var got = TB.state.stickers || {}; return game.STICKERS.filter(function (s) { return got[s.id]; }).length; };

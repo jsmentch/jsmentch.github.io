@@ -32,7 +32,7 @@ sitemap: true
 <p>A cozy pixel-art game about Tibetan spaniels, the little lion dogs that kept watch from the walls of Himalayan monasteries. Arrive as a young tibbie, meet François the Head Lookout, befriend twenty tibbies across the valley, grow green beans, bark at hot-air balloons, and bring everyone home to the wall. Free, in the browser, on desktop and phone. Made by Jeff Mentch for François.</p>
 </div>
 {% assign v = site.time | date: '%s' %}
-{% assign scripts = "core,ui,data,data-roster,world,entities,look,sticks,wall,game,deeds,play,screens,audio,pingpong,delve,net,board,meadow,main" | split: "," %}
+{% assign scripts = "core,ui,data,data-roster,world,entities,look,sticks,wall,chase,game,deeds,play,screens,audio,tunes,pingpong,delve,net,board,meadow,main" | split: "," %}
 {% for s in scripts %}<script src="{{ '/assets/tibbies/js/' | append: s | append: '.js' | relative_url }}?v={{ v }}"></script>
 {% endfor %}
 </body>

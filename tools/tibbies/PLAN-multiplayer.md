@@ -118,6 +118,11 @@ An array of small whole numbers, so the server can check it completely:
 - `coat`: index into `D.coatIds` (gold, red, sable, cream, white, black, blacktan, parti, silver, chocolate).
 - `marks`: bits 1 mask, 2 socks, 4 bib, 8 belly.
 - `neck`: 0 none, then collars and bandanas in fixed order. `head`: 0 none, then the hats in fixed order.
+- `eyes`: an optional sixth number, for what is worn on the eyes. The server takes five numbers or six. The game
+  sends it only while sunglasses are worn (`look.EYES`); an older game does not read it and draws none.
+
+Since 2.4.2 the look sent is always the one in the valley (`look.of`), and the name is always the tibbie's own. Once a
+game has begun only the neck, the head and the eyes can change, from the valley, the Far Meadow and the boards alike.
 
 Every shared list is **append only**. Reordering changes what old entries say.
 
@@ -144,7 +149,7 @@ in a browser or JavaScriptCore for testing. Uses only `ctx.storage.get/put/delet
 | Call | Body | Answer |
 |---|---|---|
 | `GET /board` | none | `{ok, floors:[...20], pong:[...20], book:[...60]}` |
-| `POST /score` | `{key, name:[n,t], look, floor, pong}` | `{ok, rank, board}` |
+| `POST /score` | `{key, name:[n,t], look, floor, pong}` | `{ok, rank, board}`. With `story: 1` no number is kept (and `/give` is refused) |
 | `POST /book` | `{key, name, look, note}` | `{ok, board}` one entry each: a new one replaces the old |
 | `POST /forget` | `{key}` | removes everything held for that key |
 | `GET /meadow` | WebSocket | see below |

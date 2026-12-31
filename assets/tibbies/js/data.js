@@ -76,6 +76,20 @@
     knit: { c: { r: "#d24f40", d: "#9a3028", h: "#fff4dc" }, s: ["..hh..", ".rrrr.", "rrrrrr", "hdhdhd"], b: ["....hhh....", "....hhh....", "...rrrrr...", "..rrrrrrr..", ".rrdrrrdrr.", ".rrrrrrrrr.", "hhhhhhhhhhh", "hdhdhdhdhdh"] },
     flower: { c: { r: "#fff4dc", d: "#e8b8c8", h: "#f2c040" }, s: [".r.", "rhr", ".r."], b: ["..rr..", ".drrd.", "rrhhrr", "rrhhrr", ".drrd.", "..rr.."] },
   };
+  // Sunglasses: the frame's colour, and its shade. The lenses are dark whatever the frame is. The ones a player can have
+  // are look.EYES; tortoiseshell is François's alone, so it is only here (flecks: one dot in so many is in the second colour).
+  var SHADES = { black: ["#5a5262", "#36303e"], red: ["#e0503f", "#9a3028"], blue: ["#4a8fd0", "#2f5f9a"], green: ["#4db257", "#2f7d3d"],
+    pink: ["#f08aa8", "#c05878"], purple: ["#a878d0", "#6f4a9a"], white: ["#fff8ec", "#d8cbb8"], tortoise: ["#6e3c1c", "#d99a44"] };
+  // One lens, over an eye. at: where its corner goes, from the corner of the eye (the sheet's meta says where the eyes are:
+  // tools/tibbies/shades.py). f frame, d its shade, l lens, g a glint on it. bar, arm: the row the bridge and the arms are
+  // on. arms: how far an arm shows. s the small sprites, b the close-ups, w those with the widest eyes (a frenchie's)
+  // To change how sunglasses look, change this and nothing else.
+  var SPECS = {
+    s: { at: [-1, -1], lens: ["ffff", "lgll", "llll", ".ll."], bar: 0, arm: 0, arms: 2 },
+    b: { at: [-1, 0], lens: [".fffff.", "fgllllf", "flglllf", "fllllld", "fllllld", ".ddddd."], bar: 1, arm: 1, arms: 2 },
+    w: { at: [-1, -1], lens: [".fffffff.", "fggllllllf", "fgllllllf", "flllllllf", "flllllllf", "fllllllld", ".dllllld.", "..ddddd.."], bar: 2, arm: 2, arms: 1 },
+  };
+  var LENS = "#1c1624", GLINT = "#8a86a8";
   var TAG = "#f8d860";
   var CROWN = { P: ["#f6a8bc", "#e0708e"], Y: ["#fbe27a", "#e9b93c"], g: ["#4a9f4c", "#4a9f4c"] };
   var roleData = {};
@@ -117,11 +131,37 @@
   var WRAP = { silky: [24, 8, 2, 3], sunny: [24, 12, 4, 3], fluffy: [24, 9, 2, 3], grand: [24, 11, 3, 3], ruff: [23, 12, 3, 3], chibi: [26, 8, 1, 2], frenchie: [28, 10, 1, 2] };
   var DISC = [".yy.", "yhyy", "yyyd", ".dd."];   // its round gold tag
 
+  // e: the corners of the eyes in this picture, [x, y] from the side (looking right), [x, y, x, y] from in front, and how
+  // wide they are if that is not as usual. Pictures without any (from behind, asleep, pups) have no glasses.
+  function paintShades(e, f, face, id, dot) {
+    var S = SPECS[!face ? "s" : e[4] ? "w" : "b"], C = SHADES[id], w = S.lens[0].length, side = e.length === 2, i, x, y;
+    function put(x, y, dark) {   // (never outside its own picture)
+      if (x < 0 || y < 0 || x >= f.w || y >= f.h) return;
+      dot(f.x + x, f.y + y, id === "tortoise" ? C[(x * 2 + y * 3) % 5 === 0 ? 1 : 0] : C[dark ? 1 : 0]);
+    }
+    function lens(ex, ey) {
+      S.lens.forEach(function (row, r) {
+        for (var c = 0; c < row.length; c++) {
+          var k = row.charAt(c), px = ex + S.at[0] + c, py = ey + S.at[1] + r;
+          if (k === "f" || k === "d") put(px, py, k === "d");
+          else if (k !== "." && px >= 0 && py >= 0 && px < f.w && py < f.h) dot(f.x + px, f.y + py, k === "g" ? GLINT : LENS);
+        }
+      });
+    }
+    var x0 = e[0] + S.at[0], y0 = e[1] + S.at[1];
+    lens(e[0], e[1]);
+    if (side) { for (i = 1; i <= S.arms; i++) put(x0 - i, y0 + S.arm, true); return; }
+    lens(e[2], e[3]);
+    var x1 = e[2] + S.at[0], y1 = e[3] + S.at[1];
+    for (x = x0 + w; x < x1; x++) { y = x < (x0 + w + x1) / 2 ? y0 : y1; put(x, y + S.bar); }   // (a tilted head: the bridge takes a step)
+    if (face) for (i = 1; i <= S.arms; i++) { put(x0 - i, y0 + S.arm, true); put(x1 + w - 1 + i, y1 + S.arm, true); }
+  }
+
   function paintWorn(canvas, mk, name) {
     name = name || "tibbie";
     var rd = wornPixels(name), sh = TB.sheets[name], spots = name === "faces" ? (sh.meta && sh.meta.collar) || {} : null;
     if (!rd || !canvas.getContext) return;
-    var g = canvas.getContext("2d"), W = rd.w, map = rd.map;
+    var g = canvas.getContext("2d"), W = rd.w, map = rd.map, face = name === "faces", eyes = (sh.meta && sh.meta.eyes) || {};
     function at(x, y, f) { return x < f.x || y < f.y || x >= f.x + f.w || y >= f.y + f.h ? 0 : map[y * W + x]; }
     function dot(x, y, color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
     Object.keys(sh.frames).forEach(function (name) {
@@ -196,6 +236,11 @@
       if (mk.hat && HATS[mk.hat] && !mk.crown) {
         var H = HATS[mk.hat], rows = big ? H.b : H.s, hx0 = -1, hx1 = -1, hy = -1;
         for (y = f.y; y < f.y + f.h && hy < 0; y++) for (x = f.x; x < f.x + f.w; x++) if (map[y * W + x] === 2) { if (hy < 0) { hy = y; hx0 = x; } hx1 = x; }
+        if (hy >= 0 && (mk.breed === "frenchie" || /^frenchie_/.test(name))) {
+          // ears that stand up are not the top of the head: it goes between them, down where the head begins
+          for (y = hy; y < hy + (big ? 9 : 4); y++) for (x = f.x; x < f.x + f.w; x++) if (map[y * W + x] === 2) { hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); }
+          for (x = Math.floor((hx0 + hx1) / 2), y = hy; y < hy + (big ? 12 : 6); y++) if (at(x, y, f) === 2 || at(x, y, f) === 3) { hy = y; break; }
+        }
         if (hy >= 0) {
           var hl = Math.round((hx0 + hx1 + 1) / 2 - rows[0].length / 2), ht = Math.max(f.y, hy - rows.length + (mk.hat === "knit" ? 1 : big ? 2 : 1));   // (a portrait has no room above the head: pulled down over it)
           rows.forEach(function (row, r) {
@@ -206,6 +251,7 @@
           });
         }
       }
+      if (mk.shades && SHADES[mk.shades] && eyes[name]) paintShades(eyes[name], f, face, mk.shades, dot);
       if (mk.crown) {
         var top = -1, cols = [], x0 = -1, x1 = -1;
         for (y = f.y; y < f.y + f.h && top < 0; y++) for (x = f.x; x < f.x + f.w; x++) if (map[y * W + x] === 2) { top = y; break; }
@@ -223,8 +269,8 @@
           if (yy < 0) continue;
           var k = Math.floor(Math.abs(x - cx) / (big ? 2 : 1)), kind = PAT[Math.min(k, PAT.length - 1)], c2 = CROWN[kind];
           if (big) dot(x, yy, c2[1]);
-          dot(x, yy - 1, kind === "g" ? c2[0] : c2[big ? 0 : 1]);
-          if (kind !== "g") { dot(x, yy - 2, c2[0]); if (big) dot(x, yy - 3, c2[0]); }
+          if (yy - 1 >= f.y) dot(x, yy - 1, kind === "g" ? c2[0] : c2[big ? 0 : 1]);   // (never outside its own frame)
+          if (kind !== "g") { if (yy - 2 >= f.y) dot(x, yy - 2, c2[0]); if (big && yy - 3 >= f.y) dot(x, yy - 3, c2[0]); }
         }
       }
     });
@@ -258,20 +304,22 @@
   // The tibbie sheet recoloured for a coat. Returns an image usable as opts.img in TB.spr.
   TB.coatImage = function (coatId, markings) {
     var mk = markings || {};
-    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (mk.breed ? "/" + mk.breed : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.socks ? "s" : "") + (mk.bib ? "b" : "") + (mk.belly ? "y" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (mk.shades ? "g" + mk.shades : "") + (mk.breed ? "/" + mk.breed : "");
     if (coatSheets[k]) return coatSheets[k];
     // (a frenchie has a sheet of its own, laid out exactly as the tibbies' is: tools/tibbies/art_frenchie.py)
     var sh = (mk.breed && TB.sheets[mk.breed]) || TB.sheets.tibbie;
     if (!sh) return null;
     coatSheets[k] = TB.recolorImage(sh.img, D.coatMapping(coatId, mk));
     streaks(coatSheets[k], sh, coatId, false);
-    if (mk.crown || mk.collar || mk.hat) paintWorn(coatSheets[k], mk, sh === TB.sheets.tibbie ? "tibbie" : mk.breed);
+    if (mk.crown || mk.collar || mk.hat || mk.shades) paintWorn(coatSheets[k], mk, sh === TB.sheets.tibbie ? "tibbie" : mk.breed);
     return coatSheets[k];
   };
 
   // The friends and the cats in any coat. Each is drawn in a handful of colours, so a coat is a plain swap: m the main
   // fur (light, middle, dark), a their second colour (points, flecks, long ears), k mask, ear tips and stripes, x more of
   // the main fur (colour -> which tone). White patches, eyes, nose and Gonpo's collar stay as they are.
+  // Booda alone has g, the grey of his muzzle and his lips, n, a pink nose, and own: what a player's Labrador has with no
+  // coat chosen. The grey is his and nobody else's, so a player's is a plain yellow one.
   var FUR = {
     gonpo: { m: ["#5a4d5d", "#3c333f", "#282029"], x: { "#75677a": 0 }, a: ["#e6aa62", "#c8813c", "#96562a"] },
     braxton: { m: ["#6e4530", "#553424", "#3b241b"], a: ["#d8a468", "#bd864c", "#8f5c33"], k: ["#5f4b47", "#40302f", "#281d21"] },
@@ -283,7 +331,10 @@
     leo: { m: ["#a89783", "#8e7c68", "#6e5e4e"], x: { "#b9a78e": 0 }, k: [null, "#554538", "#342926"] },
     sprinkles: { m: ["#d3bd95", "#b59870", "#917754"], x: { "#dcc8a6": 0 }, k: [null, "#74593d", "#49352a"] },
     calpurnia: { m: [null, "#a3a8b2", "#737986"] },
+    booda: { m: ["#f8dda6", "#e6bf80", "#bd8f56"], x: { "#fff0cc": 0 }, k: ["#dda05a", "#c08045", "#94592f"], g: ["#f1eeee", "#c9c4c8", "#75686c"], n: ["#b97a72", "#8a5250", "#5d3538"],
+      own: { "#f1eeee": "#fff0cc", "#c9c4c8": "#e6bf80", "#75686c": "#94592f" } },
   };
+  var NOSES = { dark: ["#5a4a52", "#2a1f26", "#120d12"], "#4a2c20": ["#7a5040", "#4a2c20", "#2c1812"] };   // (brown for chocolate)
   // Where a friend's collar and hat go, frame by frame. n, the neck: from in front [row at the middle, middle, half its
   // width, how far it climbs, rows deep], the same with "b" last from behind, or from the side ["s", x, y, x, y, thick], nape to
   // throat. h, the hat: [middle, the row it sits on]. Nothing said: nothing seen there. (Gonpo has a collar of his own.)
@@ -294,8 +345,8 @@
     walkdown_0: { n: [14, 12, 4, 0, 1], h: [12, 6] }, walkdown_1: { n: [14, 12, 4, 0, 1], h: [12, 6] }, walkup_0: { n: [12, 12, 4, 0, 1, "b"], h: [12, 6] }, walkup_1: { n: [12, 12, 4, 0, 1, "b"], h: [12, 6] },
     portrait: { n: [26, 15.5, 9, 1, 2], h: [15.5, 7] } };
   var WORN = {
-    gonpo: also(up1({ sit: { n: [21, 22, 0, 0, 1], h: [22, 3] }, wag: { n: [21, 22, 0, 0, 1], h: [22, 3] }, walk: { n: [21, 21.5, 0, 0, 1], h: [21.5, 3] }, lie: { h: [23.5, 3] }, walkside: { h: [41, 7] }, walkup: { h: [21, 5] } }), { look: { n: [21, 21, 0, 0, 1], h: [20.5, 3] }, portrait: { n: [24, 15.5, 0, 0, 1], h: [15.5, 3] } }),
-    braxton: also(up1({ sit: { n: [19, 18, 9, 1, 2], h: [18, 3] }, wag: { n: [19, 18, 9, 1, 2], h: [18, 3] }, walk: { n: [19, 18, 9, 1, 2], h: [18, 3] }, lie: { h: [22, 6] }, walkside: { n: ["s", 32, 13, 39, 21, 2], h: [40, 6] }, walkup: { n: [18, 18.5, 9, 1, 2, "b"], h: [19, 4] } }),
+    gonpo: also(up1({ sit: { n: [21, 22, 0, 0, 1], h: [22, 3] }, wag: { n: [21, 22, 0, 0, 1], h: [22, 3] }, walk: { n: [21, 21.5, 0, 0, 1], h: [21.5, 3] }, lie: { h: [23.5, 3] }, walkside: { h: [41, 7] }, walkup: { h: [21, 5] }, table: { h: [21.5, 11] } }), { look: { n: [21, 21, 0, 0, 1], h: [20.5, 3] }, portrait: { n: [24, 15.5, 0, 0, 1], h: [15.5, 3] } }),
+    braxton: also(up1({ sit: { n: [19, 18, 9, 1, 2], h: [18, 3] }, wag: { n: [19, 18, 9, 1, 2], h: [18, 3] }, walk: { n: [19, 18, 9, 1, 2], h: [18, 3] }, lie: { h: [22, 6] }, walkside: { n: ["s", 32, 13, 39, 21, 2], h: [40, 6] }, walkup: { n: [18, 18.5, 9, 1, 2, "b"], h: [19, 4] }, table: { n: [18, 18.5, 9, 1, 2, "b"], h: [19, 4] } }),
       { look: { n: [19, 17, 9, 1, 2], h: [17, 3] }, portrait: { n: [20, 15.5, 10, 1, 3], h: [15.5, 3] } }),
     fluff: also(up1({ sit: { n: [11, 12, 6, 0, 1], h: [11, 2] }, wag: { n: [11, 12, 6, 0, 1], h: [11, 2] }, walk: { n: [11, 12, 6, 0, 1], h: [11, 3] }, lie: { h: [16, 5] }, walkside: { n: ["s", 15, 11, 21, 12, 1], h: [18, 1] }, walkup: { h: [12, 1] } }),
       { look: { n: [11, 11, 6, 0, 1], h: [10, 2] }, portrait: { n: [24, 15.5, 10, 1, 3], h: [15.5, 2] } }),
@@ -306,6 +357,8 @@
         portrait: { n: [28, 15.5, 15, 6, 3], h: [15.5, 6] } }),
     mochi: also(up1({ sit: { n: [12, 11, 4, 0, 1], h: [11.5, 1] }, wag: { n: [12, 11, 4, 0, 1], h: [11.5, 1] }, walk: { n: [12, 11.5, 4, 0, 1], h: [12, 1] }, lie: { h: [10, 3] }, walkside: { n: ["s", 14, 9, 19, 11, 1], h: [17, 1] }, walkup: { n: [11, 11, 5, 0, 1, "b"], h: [12, 1] } }),
       { look: { n: [12, 10, 4, 0, 1], h: [10, 1] }, portrait: { n: [24, 15.5, 8, 1, 3], h: [14.5, 2] } }),
+    booda: also(up1({ sit: { n: [16, 14.5, 6, 1, 2], h: [14.5, 2] }, wag: { n: [16, 14.5, 6, 1, 2], h: [14.5, 2] }, walk: { n: [16, 14.5, 6, 1, 2], h: [14.5, 2] }, lie: { h: [28, 5] }, walkside: { n: ["s", 24, 10, 29, 16, 2], h: [31, 4] }, walkup: { n: [14, 14.5, 7, 0, 1, "b"], h: [14.5, 3] } }),
+      { look: { n: [16, 12.5, 6, 1, 2], h: [11.5, 2] }, portrait: { n: [28, 15.5, 11, 1, 3], h: [15.5, 3] } }),
     kiko: CAT, leo: CAT, sprinkles: CAT, calpurnia: also(also({}, CAT), { portrait: { n: [26, 15.5, 10, 1, 2], h: [15.5, 5] } }),
   };
   var BIG = { gonpo: 1, braxton: 1 }, HARD = {};
@@ -376,17 +429,19 @@
       Object.keys(sh.frames).forEach(function (n) { if (sh.frames[n].img) sh.frames[n].img = cv; });
     });
   };
-  // the whole sheet with this friend in this coat and collar, for opts.img in TB.spr (undefined: as they are)
+  // the whole sheet with a player of this kind in this coat and collar, for opts.img in TB.spr (undefined: as they are)
   TB.friendImage = function (id, coatId, neck) {
     var F = FUR[id], c = D.coats[coatId], sh = sheetFor(id), k = id + "/" + (c ? coatId : "") + "/" + (neck || ""), m = {}, own = {}, raw = sh && (plainImg[D.friends[id].cat ? "cat" : "friends"] || sh.img);
     if (!F || !sh) return undefined;
-    if (!c && !neck) return raw === sh.img ? undefined : raw;
+    if (!c && !neck && !F.own) return raw === sh.img ? undefined : raw;
     if (furSheets[k]) return furSheets[k];
-    if (!c) { furSheets[k] = TB.recolorImage(raw, {}); collarFriend(furSheets[k], sh, raw, id, neck); return furSheets[k]; }
+    if (!c) { furSheets[k] = TB.recolorImage(raw, F.own || {}); if (neck) collarFriend(furSheets[k], sh, raw, id, neck); return furSheets[k]; }
     F.m.forEach(function (h, i) { if (h) m[h] = c.body[i]; });
     Object.keys(F.x || {}).forEach(function (h) { m[h] = c.body[F.x[h]]; });
     (F.a || []).forEach(function (h, i) { m[h] = [c.plain[0], c.plain[1], c.ears[0]][i]; });
     (F.k || []).forEach(function (h, i) { if (h) m[h] = [c.ears[0], c.ears[0], c.ears[1]][i]; });
+    (F.g || []).forEach(function (h, i) { m[h] = [c.plain[0], c.plain[1], c.ears[1]][i]; });
+    (F.n || []).forEach(function (h, i) { m[h] = (NOSES[c.nose] || NOSES.dark)[i]; });
     furSheets[k] = TB.recolorImage(raw, m);
     Object.keys(sh.frames).forEach(function (n) { if (ownFrame(id, n) !== null) own[n] = sh.frames[n]; });
     streaks(furSheets[k], { frames: own }, coatId, false);
@@ -434,11 +489,11 @@
   TB.faceImage = function (coatId, markings, old) {
     var mk = markings || {}, sh = TB.sheets.faces;
     if (!sh) return null;
-    var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (old ? "o" : "");
+    var k = coatId + (mk.mask ? "m" : "") + (mk.bib ? "b" : "") + (mk.crown ? "c" : "") + (mk.collar ? "k" + mk.collar : "") + (mk.hat ? "h" + mk.hat : "") + (mk.shades ? "g" + mk.shades : "") + (old ? "o" : "");
     if (faceSheets[k]) return faceSheets[k];
     faceSheets[k] = TB.recolorImage(sh.img, D.faceMapping(coatId, mk, old));
     streaks(faceSheets[k], sh, coatId, true);
-    if (mk.crown || mk.collar || mk.hat) paintWorn(faceSheets[k], mk, "faces");
+    if (mk.crown || mk.collar || mk.hat || mk.shades) paintWorn(faceSheets[k], mk, "faces");
     return faceSheets[k];
   };
 
@@ -470,6 +525,7 @@
     old_boot: it("Old boot", "It smells of many adventures.", "find", 0, 6),
     bell: it("Bell", "A small brass bell with a clear voice.", "find", 35, 12),
     butter_tea: it("Butter tea", "Warm, salty, and good on a cold wall.", "food", 8, 2),
+    boiled_egg: it("Boiled egg", "Still warm. Peeled with care.", "food", 12, 4),
     momo: it("Momo", "A steamed dumpling. Disappears quickly.", "food", 12, 4),
     cheese: it("Cheese", "A wedge of hard mountain cheese.", "food", 15, 5),
     turkey: it("Roast turkey", "A whole plate of it. All meats are good meats.", "food", 25, 8),
@@ -591,7 +647,7 @@
   // ---------------------------------------------------------------- friends
   // Dogs who are not tibbies, and the cats. They keep their own posts in the valley; once befriended
   // they can be asked down into the Dream Caves, each with a move of their own.
-  // want: what they ask for first ({item, qty} is given; {boss}, {returns}, {found} take nothing). Most of
+  // want: what they ask for first ({item, qty} is given; {boss}, {returns}, {chase}, {found} take nothing). Most of
   // the things asked for are made by paw from finds (D.recipes).
   // Sizes: small (one tile, small shadow), mid (one tile, medium shadow), neither = big (two tiles).
   // Order here is display order.
@@ -615,6 +671,9 @@
     sprinkles: { id: "sprinkles", name: "Sprinkles", breed: "Tabby cat", friend: true, cat: true, small: true, voice: 1.65, twinOf: "leo" },
     calpurnia: { id: "calpurnia", name: "Calpurnia", breed: "Cat", friend: true, cat: true, small: true, voice: 1.5, naps: [12, 15], comesWith: "braxton",
       power: "f_look", powerName: "The Look" },
+    // (fur: what the colours he was born with are called, where a player chooses a coat)
+    booda: { id: "booda", name: "Booda", breed: "Labrador", friend: true, mid: true, voice: 0.6, tune: "booda", naps: [21, 6], fur: "Yellow",
+      power: "f_breath", powerName: "The Long Breath", want: { chase: 3 }, wantText: "To be caught, 3 times" },
   };
   // every id, and the ones that count and can be chosen (a twin comes with his brother)
   D.friendIds = Object.keys(D.friends);
@@ -665,7 +724,7 @@
 
   // ---------------------------------------------------------------- shops
   D.shops = {
-    cafe: { title: "Café terrace", keeper: "cook", stock: ["butter_tea", "momo", "cheese", "turkey", "iced_coffee"] },
+    cafe: { title: "Café terrace", keeper: "cook", stock: ["butter_tea", "momo", "cheese", "turkey", "boiled_egg", "iced_coffee"] },
     stall: {
       title: "Trader's stall", keeper: "trader",
       stock: ["bean_seeds", "carrot_seeds", "sunflower_seeds", "pumpkin_seeds", "tennis_ball", "pingpong_ball", "squeaky_toy", "blanket", "bell", "khata", "sunglasses", "cushion", "flowerpot", "prayer_flag", "lantern", "rug", "dog_bed"],

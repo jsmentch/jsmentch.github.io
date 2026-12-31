@@ -12,9 +12,10 @@ and three small friends, each about the size of a tibbie:
 
     mochi    a miniature poodle: white and curly, a round topknot, long ears, slim legs, a pom of a tail
 
-and one in between, a medium dog on one tile:
+and two in between, medium dogs on one tile:
 
     sam      a rough collie: sable and white, a long narrow muzzle, a big white ruff, a plume carried low
+    booda    a yellow Labrador: broad, square headed, a thick tail, a grey muzzle (drawn in booda.py)
 
 Frames per dog (anchor: bottom centre):
 
@@ -31,12 +32,17 @@ Sam also has a spin cycle, on the same canvas and anchor as his side trot:
 
     sam_spin_0 .. sam_spin_3       turning on the spot: facing right, the viewer, left, away (play fast, 16 fps)
 
-and one prop:
+the two mastiffs from behind at the ping pong table, no wider than the bat:
+
+    gonpo_table_0, _1, braxton_table_0, _1
+
+and two props:
 
     fluff_toy                      9x8, Fluff's squeaky toy: a small blue bird with a yellow beak
+    booda_toy                      10x10, the soft ball Booda is chased for
 
 The mastiffs and Sam are painted from ellipses and pixel patches, the small dogs from text grids.
-None of them is recoloured at runtime.
+The game recolours them for players (FUR in data.js), so the colours of each are a fixed handful.
 
 Run:  python3 tools/tibbies/art_friends.py
 """
@@ -46,6 +52,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from px import *  # noqa: E402,F401
 import behind  # noqa: E402
+import booda  # noqa: E402
 
 sh = Sheet("friends")
 PV = os.path.join(PREVIEW_DIR, "friends_%s.png")
@@ -1760,6 +1767,7 @@ DOGS = {
     "hana": (hana_sit, hana_lie, hana_walk, hana_side, hana_portrait),
     "sam": (sam_sit, sam_lie, sam_walk, sam_side, sam_portrait),
     "mochi": (mochi_sit, mochi_lie, mochi_walk, mochi_side, mochi_portrait),
+    "booda": (booda.booda_sit, booda.booda_lie, booda.booda_walk, booda.booda_side, booda.booda_portrait),
 }
 for name, (sit, lie, walk, side, face) in DOGS.items():
     sh.add_img(name + "_sit_0", sit(0))
@@ -1778,6 +1786,11 @@ for name, (sit, lie, walk, side, face) in DOGS.items():
         sh.add_img("%s_walkup_%d" % (name, i), behind.frame(name, i))
     sh.add_img(name + "_portrait", face(), anchor=(0, 0))
 sh.add_img("fluff_toy", fluff_toy())            # a prop: the squeaky bird that sits beside Fluff
+sh.add_img("booda_toy", booda.booda_toy())      # and the toy Booda runs off with
+TABLE = ("gonpo", "braxton")
+for name in TABLE:
+    for i in (0, 1):
+        sh.add_img("%s_table_%d" % (name, i), behind.at_table(name, i))
 # dogs with a spin cycle: <dog>_spin_0..3 (facing right, the viewer, left, away), on the side trot's canvas and anchor
 SPINS = {"sam": sam_spin}
 for name, spin in SPINS.items():
@@ -1793,9 +1806,10 @@ REQUIRED = {
     "hana": ((24, 18), (24, 18), (26, 14)),
     "sam": (SAM_SIT, SAM_SIDE, SAM_LIE),
     "mochi": ((24, 22), (26, 22), (28, 14)),
+    "booda": (booda.SIT, booda.SIDE, booda.LIE),
 }
-EXPECTED = ("gonpo", "braxton", "fluff", "hana", "sam", "mochi")     # every dog the game asks this sheet for
-PROPS = {"fluff_toy": (9, 8)}
+EXPECTED = ("gonpo", "braxton", "fluff", "hana", "sam", "mochi", "booda")     # every dog the game asks this sheet for
+PROPS = {"fluff_toy": (9, 8), "booda_toy": (10, 10)}
 OWNED = tuple(e + "_" for e in EXPECTED)        # every sprite belongs to one of them: no placeholder may come back
 
 
@@ -1833,6 +1847,11 @@ def check():
     for name in DOGS:                                   # the trot must not change size or anchor against the sit
         for k in ("walk_0", "walk_1", "walkup_0", "walkup_1"):
             assert sh.get(name + "_" + k).size == sh.get(name + "_sit_0").size, name + "_" + k
+    for name in TABLE:                                  # at the table: the walk's own canvas, and never wider than the bat
+        for i in (0, 1):
+            im = sh.get("%s_table_%d" % (name, i))
+            x0, _, x1, _ = im.getbbox()
+            assert im.size == sh.get(name + "_walkup_0").size and max(im.width // 2 - x0, x1 - im.width // 2) <= 13, name + "_table"
     for name in SPINS:                                  # a spin must sit exactly where the side trot does
         for i in range(4):
             k = "%s_spin_%d" % (name, i)
@@ -1867,7 +1886,7 @@ def demo(rows, path, scale=6, bg="#5fb04a"):
     return path
 
 
-GROUNDS = ("fluff", "hana", "sam", "mochi")      # pale coats (and Sam's white ruff and legs): also shown on the ground they will really stand on
+GROUNDS = ("fluff", "hana", "sam", "mochi", "booda")      # pale coats (and Sam's white ruff and legs): also shown on the ground they will really stand on
 
 
 def grounds(rows, path, scale=6):

@@ -1130,6 +1130,13 @@
    "Start in the courtyard. One is small and loud. One is old and pretends not to hear.",
    "And if you see a balloon, bark at it. I'll explain later. Just bark."
   ],
+  "shades": [
+   "The sun is bright today. One must be prepared.",
+   "Tortoiseshell. It suits me. I have been told so by everyone who matters.",
+   "I can still see you. You cannot see me seeing you. That is the point of them.",
+   "A lookout does not squint. It worries people.",
+   "They are not for looking good. That part simply happens."
+  ],
   "idle_wall": [
    "The valley is quiet. I like it quiet. Quiet is the job going well.",
    "I can stand on my hind legs, you know. I rarely do. One doesn't spend it all at once.",
@@ -1141,7 +1148,8 @@
    "From here you can see every road home. That's why we sit here.",
    "Gonpo has the gate and the night. I have the wall and the day. It is a sound arrangement.",
    "Braxton keeps the mouth of the caves. Nothing has come up past him yet. I sleep better for it, and I do not say that about many.",
-   "The collie in the meadow knows where everybody is. I respect that. It is most of my job."
+   "The collie in the meadow knows where everybody is. I respect that. It is most of my job.",
+   "Booda sits by the lake all day. He says it is work. I believe him."
   ],
   "idle_cafe": [
    "Outdoor dining. The only civilised kind. One eats, one watches the street.",
@@ -1275,6 +1283,11 @@
    "Turkey. Stand back. I need room to appreciate this.",
    "I like all meats equally. Turkey slightly more equally.",
    "This is the best thing that has happened today. It's early, but I'm confident."
+  ],
+  "egg": [
+   "A boiled egg. Still warm. Now this is a lunch.",
+   "Booda likes these too. He is a wise dog.",
+   "Peel it for me? Thank you. Paws are not made for shells."
   ],
   "treat_full": [
    "One of each is a meal. Two of each is a nap. Ask me tomorrow.",
@@ -1510,12 +1523,13 @@
   "Tibbies kept watch from the monastery walls and barked to alert the mastiffs below."
  ],
  "help": {
-  "friends": "Some of the valley are not tibbies: six dogs and four cats. Each would like something. See to it, and they will walk with you, and come down into the caves when you ask.",
+  "friends": "Some of the valley are not tibbies: seven dogs and four cats. Each would like something. See to it, and they will walk with you, and come down into the caves when you ask.",
   "menus_touch": [
    "In a menu, tap a row to choose it. A row with something to read shows it first: tap again to choose.",
    "Drag a long list up or down. The red cross in the corner closes a menu. So does a tap beside it."
   ],
-  "menus_keys": "In a menu: arrows to move, Enter to choose, Esc to go back. With a mouse, click a row, and click again if it has something to read. The red cross closes the menu."
+  "menus_keys": "In a menu: arrows to move, Enter to choose, Esc to go back. With a mouse, click a row, and click again if it has something to read. The red cross closes the menu.",
+  "story": "Story games are easier. Their scores stay off the score board."
  },
  "friends": {
   "gonpo": {
@@ -1529,7 +1543,8 @@
     "I bark once. People find that it is enough.",
     "The collar is yak wool. The monk made it. It itches, and I would not be without it.",
     "A balloon went over this morning. François saw to it. I let him. It is good for him.",
-    "Visitors wipe their paws. I do not ask twice. I have never had to."
+    "Visitors wipe their paws. I do not ask twice. I have never had to.",
+    "Booda keeps a watch too, by the lake. A quiet kind."
    ],
    "night": [
     "Night is my shift. Sleep. I have it.",
@@ -1601,7 +1616,8 @@
     "Nothing has come up today. I would have noticed.",
     "The lookout on the wall and I have an understanding. He watches the sky. I watch the stairs.",
     "It is a good spot, this. Sun in the morning, and everybody I look after goes past it.",
-    "There is a cat about. White, grey stripes, ears folded down like a little cap. Calpurnia. If she is not here, she will be."
+    "There is a cat about. White, grey stripes, ears folded down like a little cap. Calpurnia. If she is not here, she will be.",
+    "Booda sits by the lake. I stand by the cave. We nod."
    ],
    "jampa": [
     "The one you brought up sat with me for a while afterwards. He is all right. So are you."
@@ -1696,7 +1712,8 @@
     "I squeaked the duck forty times before breakfast. Somebody on the rocks counted. Out loud, near the end.",
     "My legs are short and the beach is long. I get there. I am always pleased when I do.",
     "The sand is warm on top and cool underneath. I have tried both. I like both.",
-    "You know, in a past life, I was a professor."
+    "You know, in a past life, I was a professor.",
+    "Booda sits near my towel. He never steps on it. A gentleman."
    ],
    "night": [
     "The moon is on the lake. Everything is silver. I am silver. I like it.",
@@ -1825,7 +1842,8 @@
     "I carried a stick to the stream and back this morning. It was a good trip.",
     "I can see the wall from here. There are more little lions on it than there were. Well done.",
     "If you lose somebody, ask me. I probably saw which way they went.",
-    "The wind has gone round to the east. That is the kitchen side. Good news."
+    "The wind has gone round to the east. That is the kitchen side. Good news.",
+    "Booda does not run in circles. I asked. He said he would watch mine."
    ],
    "night": [
     "Everybody is in. You are the last one up. Now I know where you are too. Good night.",
@@ -1888,7 +1906,8 @@
     "I had my curls brushed. They went flat, and then they came back. They always come back.",
     "The old lookout can see the cave door from where he sits. He told me so. It helps.",
     "Fluff came all the way out here to sit with me once. Fluff did not say anything. Just sat, tongue out.",
-    "It is a good day. The smoke is going straight up. I like those days best."
+    "It is a good day. The smoke is going straight up. I like those days best.",
+    "Booda told me to breathe out. I did. It helped a little."
    ],
    "night": [
     "The fire is lit, and Gonpo has the gate. I cannot hear him from here. I find that I believe him anyway.",
@@ -2096,6 +2115,82 @@
     "A white tail, straight up, walking through the dark as if she owns it."
    ],
    "where": "Somebody comes and goes about the cave door and the bean garden, as she pleases."
+  },
+  "booda": {
+   "meet": [
+    "Booda sits very still by the water. Then he turns his head and looks at you.",
+    "Hello. I am Booda. I was sitting. I do a lot of that.",
+    "Some here call me a guru. I just sit, and they feel better."
+   ],
+   "ask": [
+    "I also like to run. Look. I have my toy.",
+    "Catch me three times. Then we are friends. That is the rule."
+   ],
+   "waiting": [
+    "You have not caught me yet. Come close and touch my side.",
+    "I will wait. I am good at it."
+   ],
+   "thanks": [
+    "Three times! You are quick, and you are kind.",
+    "I will walk with you now. I will go down the caves too."
+   ],
+   "day": [
+    "Sit with me. The water does the rest.",
+    "I had a hard winter once. Then spring came. I am still sitting in it.",
+    "Every day is a good day for a walk. I checked.",
+    "Breathe in. Breathe out. Now, is there an egg?"
+   ],
+   "night": [
+    "The lake is dark now. It is still the lake.",
+    "Good night. You did enough today."
+   ],
+   "asleep": [
+    "Booda is asleep with his chin on his paws. His tail thumps once. It is a good dream."
+   ],
+   "chase_go": [
+    "You want it? Come and get it!"
+   ],
+   "chase_slow": [
+    "Too slow! I say that with love."
+   ],
+   "chase_got": [
+    "You got me. Well done. Again?"
+   ],
+   "chase_over": [
+    "I came to you this time. Now you come to me. One step."
+   ],
+   "egg": [
+    "A boiled egg. This is the best thing there is.",
+    "François likes these too. He has good taste."
+   ],
+   "dogs": [
+    "Braxton is big and quiet. We sit well together.",
+    "Sam ran in circles. I watched. We both had fun.",
+    "Fluff has a towel. I have the whole shore. We are both happy."
+   ],
+   "cats": [
+    "A cat is coming. I will sit over there. No hard feelings.",
+    "Cats like their room. I like mine. It works."
+   ],
+   "cat_you": [
+    "You are a cat, and you came to say hello. Then hello. Stay as long as you like.",
+    "I keep my room from most cats. Not from you. You asked nicely."
+   ],
+   "walk": [
+    "A walk! I was hoping. I am always hoping.",
+    "Slow is fine. We still get there."
+   ],
+   "out": [
+    "I am off to say hello to everybody."
+   ],
+   "wall": [
+    "It is high up here. I can see my lake."
+   ],
+   "cave": [
+    "Breathe out. See? They are only dreams.",
+    "I am here. Go on."
+   ],
+   "where": "Somebody gentle sits by the lake, very still."
   }
  },
  "cat": {
@@ -2136,6 +2231,58 @@
    "Calpurnia is sitting on the wall as if it had been built for her. Nobody has told her otherwise.",
    "Calpurnia looks out over the valley with round amber eyes. She finds the cave door, and Braxton's place beside it."
   ]
+ },
+ "mode": {
+  "ask": "How do you want to play?",
+  "keep": "You cannot change this later. To change it, start a new game.",
+  "normal": "The full game. Your scores can go on the score board.",
+  "story": "A lot easier. For anyone who is here for the tibbies and the tale. Scores stay off the score board.",
+  "bail": "You woke early. Every biscuit came too.",
+  "caves_wake": "If your hearts run out, you wake in your bed with all your biscuits. No harm.",
+  "bowl": [
+   "A brass bowl for offerings.",
+   "In a Story game your biscuits stay with you. Share them with your friends."
+  ],
+  "pong_lead": [
+   "One point to you. I am feeling kind.",
+   "Two points to you. I am feeling kind.",
+   "Three points to you. Do not tell the others.",
+   "Four points to you. One more will do it."
+  ]
+ },
+ "deep": {
+  "quiet": [
+   "Floor {f} is quiet. {names} trusts you more.",
+   "Floor {f} is quiet. {names} trust you more."
+  ],
+  "quiet_gold": [
+   "A gold heart for {names}!",
+   "Gold hearts for {names}!"
+  ],
+  "trust": [
+   "{names} trusts you more.",
+   "{names} trust you more."
+  ],
+  "gold": [
+   "A gold heart! {names} is your friend for good.",
+   "Gold hearts! {names} are your friends for good."
+  ],
+  "full": [
+   "{names} already has a gold heart.",
+   "{names} already have gold hearts."
+  ],
+  "home": [
+   "{names} trusts you more after that dream.",
+   "{n} friends trust you more after that dream."
+  ],
+  "ribbon": [
+   "{names} was brave with you on floor 20. One more heart!",
+   "{names} were brave with you on floor 20. One more heart each!"
+  ],
+  "francois": "François was glad to be there.",
+  "earned": "Deep cave heart: earned.",
+  "to_earn": "Deep cave heart: still to earn. Quiet floor 20 or deeper together.",
+  "to_earn_short": "Deep cave heart: still to earn."
  }
 };
   D.rosterById = {};

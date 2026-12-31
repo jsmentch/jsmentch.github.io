@@ -5,7 +5,7 @@
   "use strict";
   var TB = window.TB, T = 16, ROW = 22, LANE = ROW * T + 1, SIT = ROW * T + 11, WEST = 33, EAST = 63, GATE = 48 * T + 8;
   // how often each goes, next to the others
-  var KEEN = { fluff: 4, mochi: 4, calpurnia: 1.6, kiko: 1.6, leo: 1.2, sprinkles: 1.2, hana: 1.2, sam: 1, gonpo: 0.3, braxton: 0.3 };
+  var KEEN = { fluff: 4, mochi: 4, calpurnia: 1.6, kiko: 1.6, leo: 1.2, sprinkles: 1.2, hana: 1.2, sam: 1, booda: 0.6, gonpo: 0.3, braxton: 0.3 };
   var MOST = 3, wait = 0;
   var wall = (TB.wall = { KEEN: KEEN });
   function between(a, b) { return a + Math.random() * (b - a); }
@@ -19,6 +19,7 @@
     var a = TB.play.animal(id), g = TB.game, h = TB.time.hour();
     if (!a || !g.friendIn(id === "sprinkles" ? "leo" : id) || a.outing || a.hidden || a.held || a.keepOut || a.stick || a.emoteT > 0) return false;
     if (TB.state.followers.indexOf(id) >= 0 || a.asleep()) return false;
+    if (id === "booda" && out().some(function (o) { return o.cat; })) return false;   // (he lets the cats have it to themselves. Once up, he stays)
     if (a.cat) return a.mode === null && a.state === "sit" && !a.homing && !(a.petT > 0) && !a.fleeing && !a.napping() && (id !== "sprinkles" || a.where === "home");
     return !a.mode && !a.away && !!a.post && h >= 6.5 && h < 20;
   }

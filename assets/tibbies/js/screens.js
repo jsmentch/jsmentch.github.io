@@ -20,7 +20,7 @@
           { label: "To do", icon: "items/map", keep: true, onPick: screens.todo },
           { label: "Bag", icon: "items/bone", keep: true, onPick: function () { screens.bag(); } },
           { label: "Pack Book", icon: "items/book", keep: true, onPick: screens.book },
-          { label: st.as || (st.markings && st.markings.breed) ? "Your look" : "Your tibbie", icon: "items/bandana", keep: true, onPick: TB.look.redesign },
+          { label: TB.look.title(st), icon: "items/bandana", keep: true, onPick: function () { TB.look.redesign(); } },
           TB.net && TB.net.available() ? { label: "Score board", icon: "items/star", keep: true, onPick: function () { TB.board.show(); } } : null,
           { label: "Postcard", icon: "items/camera", onPick: screens.postcard },
           { label: "Settings", icon: "items/bell", keep: true, onPick: screens.settings },
@@ -42,15 +42,29 @@
     TB.menu({
       title: "Settings", width: 170, desc: false, hideUnder: true, titleRight: "v" + TB.VERSION,
       items: function () {
-        return [
+        return (TB.mode.ON ? [
+          { label: "Game", right: TB.mode.story(st) ? "Story" : "Normal", icon: TB.mode.story(st) ? "items/book" : "items/star", keep: true },   // (to read: it is never changed)
+        ] : []).concat([
           { label: "Sound", right: st.settings.sound ? "on" : "off", icon: "items/bell", keep: true, onPick: flip("sound") },
           { label: "Music", right: st.settings.music ? "on" : "off", icon: "items/note", keep: true, onPick: flip("music") },
+          TB.scene === TB.play && TB.tunes.heard(st).length ? { label: "Tunes", right: String(TB.tunes.heard(st).length), icon: "items/note", keep: true, onPick: screens.tunes } : null,
           { label: "How to play", icon: "items/bubble_question", keep: true, onPick: screens.help },
           { label: "Export this game", icon: "ui/i_paw", iconDx: 3, iconDy: 4, keep: true, onPick: function () { TB.play.save(); exportGame(st); } },
           TB.net && TB.net.available() ? { label: "Send feedback", icon: "items/letter", keep: true, onPick: screens.feedback } : null,
           TB.net && TB.net.onBoards() ? { label: "Take me off the boards", icon: "items/letter", keep: true, onPick: TB.board.leave } : null,
-        ].filter(Boolean);
+        ]).filter(Boolean);
       },
+    });
+  };
+
+  // any tune heard so far, played for as long as you stay in the valley
+  screens.tunes = function () {
+    var st = TB.state, play = TB.play;
+    function row(id, name) { return { label: name, right: (play.jukebox || null) === id ? "on" : "", icon: id ? "items/note" : "ui/i_paw", iconDx: id ? 0 : 3, iconDy: id ? 0 : 4, keep: true, onPick: function () { play.jukebox = id; play.musicNow(); } }; }
+    TB.menu({
+      title: "Tunes", width: 170, desc: false, hideUnder: true,
+      sub: st.settings.music ? "These are the tunes you have heard. Pick one to hear it again." : "Music is off. Turn it on in Settings.",
+      items: function () { return [row(null, "The valley picks")].concat(TB.tunes.heard(st).map(function (n) { return row(n[0], n[1]); })); },
     });
   };
 
@@ -90,6 +104,8 @@
     var lines = input.touch
       ? ["Drag anywhere to walk. Drag further, until the little square lights up, to run.", "Tap a thing to walk to it and use it. Tap twice to run there.", "The paw button uses what is in front of you. The others bark, sniff and sit.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "A bump takes hearts. With none left you wake up in bed, with half your biscuits and all your gear.", "A chest lets you pick one of three things. Cave gear is yours to keep. One charm, one collar, one thing carried and one worn can be on: choose in your Bag. Find the same one again and it gets better.", friendsLine]
       : ["Walk: arrows or WASD, or click where you want to go. Hold Shift to run, or double-click to run there.", "E or Space: talk, use, dig.  B: bark.  Q: sniff.  X: sit.  Tab: menu.  P: postcard.", "Find tibbies, learn what each one wants, and bring them home to the wall.", "Sniff to find buried things. Bark at balloons. Grow beans. Sit with the shy ones.", "The cave under the wall opens at a pack of 4. The trader sells gear for it, and makes it better for moonstones from the caves.", "Down there, the count at the top is how many Jitters to shoo before the stairs open. Now and then one leaves something good behind: walk over it.", "A bump takes hearts. With none left you wake up in bed, with half your biscuits and all your gear.", "A chest lets you pick one of three things. Cave gear is yours to keep. One charm, one collar, one thing carried and one worn can be on: choose in your Bag. Find the same one again and it gets better.", friendsLine];
+    if (TB.mode.story()) lines = lines.map(function (l) { return l.replace("with half your biscuits and all your gear", "with all your biscuits and all your gear"); });
+    if (TB.mode.ON) lines.push(game.S("help.story", "Story games are easier. Their scores stay off the score board."));
     if (TB.net && TB.net.available()) lines.push("Other people play here too. Their tibbies walk in the Far Meadow: take the lane north of the great hall.");
     var at = 2;
     for (var i = 0; i < lines.length; i++) if (lines[i].indexOf("Find tibbies") === 0) { at = i; break; }
@@ -325,6 +341,7 @@
     kiko: "Somebody is watching the ping-pong table.",
     leo: "Somebody sits near Granny's house, looking down the road.",
     calpurnia: "Somebody comes and goes as she pleases.",
+    booda: "Somebody gentle sits by the lake, very still.",
   };
   // Put a line of dogs in order: a tap moves one a step nearer the front, and the first goes to the back.
   // get: the ids now, first to last. set: what to do with a new order.
@@ -429,6 +446,7 @@
         var d = entries[m.sel], kn = m.known(d);
         TB.text(ctx, "Pack Book", x + 9, y + 5, { font: "b" });
         var count = d.sticker ? "Stickers " + game.stickerCount() + " / " + game.STICKERS.length : d.friend ? "Friends " + friendCount() + " / " + friendIds.length : TB.packSize() + " / " + TB.TOTAL + " home";
+        if (TB.measure("Pack Book", "b") + TB.measure(count) + 6 > w - 35) count = count.replace(/^\D+|\D+$/g, "");   // (the narrowest phones: the numbers alone)
         TB.text(ctx, count, x + w - 26, y + 7, { align: "right", color: TB.COL.inkSoft });
         // rows a finger can hit; upright there is a gutter on the right for the scroll arrows
         var listW = wide ? 100 : w - 28, rowH = touch ? 16 : 12, pad = Math.floor((rowH - 12) / 2);
@@ -560,7 +578,7 @@
             if (d.powerName) para(move(d.power, d.powerName), TB.COL.blue);
             if (d.fact) para(d.fact, TB.COL.inkSoft);
           }
-          if (kn === 2 && d.id !== "francois") para(game.gold(d.id) ? "Gold heart: in the caves, that move starts at level 2." : "Five hearts make a gold heart. Say hello each day, or share a treat.", TB.COL.goldDark);
+          if (kn === 2 && d.id !== "francois") para(game.gold(d.id) ? "Gold heart: in the caves, that move starts at level 2." : "Five hearts make a gold heart. Say hello each day, or share a treat." + ((st.delve.deep20 || {})[d.twinOf || d.id] ? "" : " Or quiet floor 20 or deeper of the caves together: that is one whole heart."), TB.COL.goldDark);
           if (brave) para("Has a brave sticker from the bottom of the Dream Caves.", TB.COL.goldDark);
         }
         var btnH = touch ? 22 : 16;   // "Walk with me": a proper target for a thumb
@@ -882,6 +900,7 @@
       var name = set.named, was = TB.state && TB.state.name;
       TB.store.reset();
       var st = TB.state;
+      TB.mode.begin(st, set.mode);
       if (TB.net) TB.net.want = null;   // (a new game is a new player on the boards: net.js)
       st.coat = set.coat || "cream"; st.markings = set.markings || {}; st.as = set.as || null; st.tint = set.tint || null;
       st.name = name || "Pup";
@@ -898,7 +917,7 @@
   }
   function about(st) {
     var n = Object.keys(st.pack || {}).length, best = (st.delve && st.delve.best) || 0;
-    return "Pack of " + n + ". " + (best ? "Deepest floor " + best + ". " : "") + "Last played " + ago(st.lastSeen) + ".";
+    return (TB.mode.story(st) ? "Story game. " : "") + "Pack of " + n + ". " + (best ? "Deepest floor " + best + ". " : "") + "Last played " + ago(st.lastSeen) + ".";
   }
   function savedGames() {
     title.menuOpen = true;
@@ -938,13 +957,31 @@
   }
   function newGame() {
     title.menuOpen = true;
-    // (every tibbie has been brought home once: come back as anybody. The game you had is kept: see begin)
-    newLook(null, function () { title.menuOpen = false; });
+    if (TB.mode.ON) kindOfGame("normal");
+    else newLook(null, function () { title.menuOpen = false; }, "normal");
   }
-  function newLook(was, back) {
+  // The first card of a new game: Normal or Story. It is said here, once, and is that game's for good.
+  function kindOfGame(on) {
+    var S = TB.game.S;
+    function go(kind) {
+      // (every tibbie has been brought home once: come back as anybody. The game you had is kept: see begin)
+      return function () { newLook(null, function () { kindOfGame(kind); }, kind); };
+    }
+    var m = TB.menu({
+      title: S("mode.ask", "How do you want to play?"), width: 210,
+      sub: S("mode.keep", "You cannot change this later. To change it, start a new game."),
+      items: [
+        { label: "Normal", icon: "items/star", desc: S("mode.normal", "The full game. Your scores can go on the score board."), onPick: go("normal") },
+        { label: "Story", icon: "items/book", desc: S("mode.story", "A lot easier. For anyone who is here for the tibbies and the tale. Scores stay off the score board."), onPick: go("story") },
+      ],
+      onCancel: function () { title.menuOpen = false; },
+    });
+    if (on === "story") m.sel = 1;
+  }
+  function newLook(was, back, kind) {
     was = was || { coat: "cream", markings: { bib: true } };
     was.any = TB.won();
-    TB.look.design(was, function (r) { begin(r, function () { newLook(r, back); }); }, back);
+    TB.look.design(was, function (r) { r.mode = kind; begin(r, function () { newLook(r, back, kind); }); }, back);
   }
 
   title.exit = function () { ui.clear(); };

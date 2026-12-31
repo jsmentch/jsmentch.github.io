@@ -624,6 +624,8 @@ if __name__ == "__main__":
     # the previews and the checks, but they are not put on the game's sheet.
     every = sh.sprites
     sh.sprites = [s for s in every if not s[0].startswith("portrait")]
+    import shades
+    sh.meta["eyes"] = shades.small({n: im for n, im, _ in sh.sprites})   # where sunglasses go
     sh.save(scale=6)
     sh.sprites = every
     previews()

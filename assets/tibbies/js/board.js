@@ -13,7 +13,7 @@
     });
   };
 
-  // After a cave trip that went deeper, or a win at ping-pong: would they like it on the board, and under what name?
+  // After a cave trip that went deeper, or a win at ping-pong: would they like it on the board? (Always under the tibbie's own name.)
   // (asked for: from the board's own button, so without the question first. cb(answer), when there is one)
   board.offer = function (cb) {
     var kind = net.want, st = TB.state;
@@ -22,17 +22,15 @@
     var title = kind === "floor" ? "Put floor " + st.delve.best + " on the score board?" : kind === "given" ? "Put your biscuits given on the score board?" : "Put your ping-pong wins on the score board?";
     function go(yes) {
       if (!yes) { if (kind === "pong") net.noPong = true; else if (kind === "given") net.noGiven = true; return; }
-      function name() {
-        TB.askName("Name on the score board", net.myName(), function (v) {
-          net.approve(kind, v);
-          net.score(function (r) {
-            var n = r && r.ok && r.rank ? r.rank[kind] : 0;
-            TB.toast(r && r.ok ? "On the score board" + (n ? ", at number " + n : "") + "." : net.trouble(r && r.why), "items/star", 4);
-            if (cb) cb(r);
-          });
-        }, function () {});
+      function post() {
+        net.approve(kind);
+        net.score(function (r) {
+          var n = r && r.ok && r.rank ? r.rank[kind] : 0;
+          TB.toast(r && r.ok ? "On the score board" + (n ? ", at number " + n : "") + "." : net.trouble(r && r.why), "items/star", 4);
+          if (cb) cb(r);
+        });
       }
-      if (net.on()) name(); else TB.say(["Other people who play here would see your tibbie, the name you give next, and the score. Nothing else."], { onDone: name });
+      if (net.on()) post(); else TB.say(["Other people who play here will see your tibbie, your name, " + net.myName() + ", and the score. Nothing else."], { onDone: function () { TB.confirm("Put it on the board?", "Yes", "Not now", function (y) { if (y) post(); }); } });
     }
     if (cb) go(true); else TB.confirm(title, "Yes", "Not now", go);
   };
@@ -41,7 +39,7 @@
   function invite(then) {
     TB.say([
       "Other people play here too. You can join them, if you like.",
-      "They would see your tibbie and a name: " + net.myName() + ", unless you choose another. A score goes on the board only when you say so.",
+      "They would see your tibbie and your name, " + net.myName() + ". " + (TB.mode.story() ? "This is a Story game, so no scores go on the board." : "A score goes on the board only when you say so."),
       "In the Far Meadow there are set things to say, and barking. In the guest book you can write what you like.",
     ], { onDone: function () {
       TB.confirm("Join the others?", "Yes, join", "Not now", function (yes) {
@@ -76,7 +74,7 @@
   var FR_DOG = function () { return { coat: TB.FRANCOIS.coat, markings: TB.FRANCOIS.markings }; };
 
   board.show = function (tab) {
-    var data = null, why = null, mine = "", m, busy = false, st = TB.state, page = 2;
+    var data = null, why = null, mine = "", m, busy = false, st = TB.state, page = 2, story = TB.mode.story(st);
     TABS.forEach(function (t, i) { if (t.id === tab || i === tab) page = i; });
     if (tab === undefined) page = 0;
     function take(r) { if (r && r.ok && (r.board || r.floors)) { data = net.board(r.board || r); why = null; build(); return true; } return false; }
@@ -84,7 +82,7 @@
 
     // the rows of a tab: { key, id | cause, me, n, l, v (undefined: not known yet), r }
     var lists = [[], [], [], []];
-    function myRow(v) { return { key: "me", me: true, n: net.myName(), l: TB.look.shown(st), v: v }; }
+    function myRow(v) { return { key: "me", me: true, n: net.myName(), l: TB.look.of(st), v: v }; }
     function build() {
       TABS.forEach(function (t, p) {
         var got = data ? data[t.id] : [], seen = {}, out = [], own = null;
@@ -103,7 +101,7 @@
           net.CAUSES.forEach(function (c, i) { if (c) out.push({ key: "c" + i, cause: i, v: data ? (here[i] || 0) + ((st.owed || [])[i] || 0) : undefined }); });
           // everybody else on the boards can be given to as well
           if (data) data.floors.concat(data.pong).forEach(function (e) { if (seen[e.id] || (mine && e.id === mine)) return; seen[e.id] = 1; out.push({ key: e.id, id: e.id, n: e.n, l: e.l, v: 0 }); });
-          if (own) own.v += extra; else out.push(own = myRow(net.mine("given")));
+          if (own) own.v += extra; else if (!story) out.push(own = myRow(net.mine("given")));
           out.forEach(function (e, i) { e.i = i; });
           out.sort(function (a, b) { return (b.v || 0) - (a.v || 0) || a.i - b.i; });
         }
@@ -120,7 +118,7 @@
     var SUMS = [10, 50, 250];
     function most() { return Math.min(st.biscuits, 10000); }
     function give(e, n) {
-      if (busy || !e) return;
+      if (busy || !e || story) return;
       if (n < 1 || st.biscuits < n) { TB.sfx("nope"); return; }
       function done(r) { busy = false; take(r); build(); }
       function spent() { TB.game.gave(n); sparkle(e.key); }
@@ -156,7 +154,7 @@
       var had = signed();
       TB.askName("Write what you like. Anybody can read it.", had ? had.w : "", function (v) {
         busy = true;
-        net.call("/book", { key: net.me().key, name: net.myName(), look: TB.look.shown(st), note: v }, function (r) {
+        net.call("/book", { key: net.me().key, name: net.myName(), look: TB.look.of(st), note: v, story: net.tale() }, function (r) {
           busy = false;
           if (!r.ok) { TB.toast(net.trouble(r.why), "items/book", 4); return; }
           net.signed();
@@ -172,6 +170,7 @@
     function buttons() {
       var e = chosen(), out = [], kind = TABS[page].kind;
       if (page === BOOK) { if (data) out.push({ label: signed() ? "Change yours" : "Sign it", fn: sign }); }
+      else if (story) { if (e && e.r) out.push({ label: "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } }); }
       else if (e) {
         SUMS.forEach(function (n) { out.push({ label: String(n), off: st.biscuits < n, fn: function () { give(e, n); } }); });
         out.push({ label: "All", off: st.biscuits < 1, fn: function () { giveAll(e); } });
@@ -180,7 +179,7 @@
         if (net.unposted(kind)) out.push({ label: "Post it", fn: post });
         else if (page === 2) out.push({ label: "Give", fn: function () { pickRow("me"); m.reveal(); } });
       }
-      if (!e) out.push({ label: "Your look", fn: function () { TB.sfx("select"); TB.look.change(function () { build(); net.score(function (r) { if (r) take(r); }); }); } });
+      if (!e) out.push({ label: "Your look", fn: function () { TB.sfx("select"); TB.look.redesign(build, function (r) { if (r) take(r); }); } });
       return out;
     }
     function press(b) { if (b.off) TB.sfx("nope"); else b.fn(); }
@@ -198,11 +197,11 @@
     function drawBook(ctx, L, tops, x, w, top, lh) {
       var s = TB.clamp(m.slide, 0, Math.max(0, L.length - 1)), f = Math.floor(s), off = L.length ? tops[f] + (tops[f + 1] - tops[f]) * (s - f) : 0;
       L.forEach(function (e, j) {
-        var ry = Math.round(top + tops[j] - off), rh = tops[j + 1] - tops[j], d = TB.look.dog(e.l), big = d.as && TB.frame(TB.friendSpr(d.as, "sit_0")).h > 28;
+        var ry = Math.round(top + tops[j] - off), rh = tops[j + 1] - tops[j], d = TB.look.dog(e.l), tall = d.as ? TB.frame(TB.friendSpr(d.as, "sit_0")).h : 0, big = tall > 28;
         if (ry > top + lh || ry + rh < top) return;
         ctx.fillStyle = e.me ? "rgba(242,192,64,0.26)" : j % 2 ? "rgba(120,80,40,0.05)" : "rgba(120,80,40,0.11)"; ctx.fillRect(x + 7, ry, w - 14, rh - 1);
         ctx.save(); ctx.beginPath(); ctx.rect(x + 9, ry, 32, rh - 1); ctx.clip();
-        TB.look.draw(ctx, d, "sit", "down", m.t + j, x + 25, ry + (big ? 38 : 22), false, { shadow: false });
+        TB.look.draw(ctx, d, "sit", "down", m.t + j, x + 25, ry + (big ? Math.min(38, tall + 2) : 22), false, { shadow: false });
         ctx.restore();
         TB.text(ctx, TB.fit(net.nameOf(e.n), w - 65), x + 45, ry + 3, { color: TB.COL.goldDark });
         e.lines.forEach(function (t, q) { TB.text(ctx, t, x + 45, ry + 14 + q * 10); });
@@ -226,6 +225,7 @@
           if (e.v !== undefined) m.sums[e.key] = s === undefined || Math.abs(e.v - s) < 1 ? e.v : s + (e.v - s) * Math.min(1, dt * 6);
         });
         bits.forEach(function (b) { b.t += dt; }); bits = bits.filter(function (b) { return b.t < 0.9; });
+        if (!B.length) m.chip = -1;   // (a Story game has nothing to do with some rows)
         if (m.chip >= 0) {   // the keys are on the buttons along the bottom
           if (m.chip >= B.length) m.chip = B.length - 1;
           if (input.pressed("left")) { m.chip = Math.max(0, m.chip - 1); TB.sfx("move"); }
@@ -246,7 +246,7 @@
       close2: function () { TB.sfx("back"); ui.pop(m); },
       tapOutside: function () { m.close2(); },
       draw: function (ctx) {
-        var C = TB.COL, w = Math.min(view.w - 6, 268), h = Math.min(view.h - 6, 292), low = h < 210, L = list(), rowH = low ? 23 : 26, foot = low ? 34 : 42;
+        var C = TB.COL, w = Math.min(view.w - 6, 268), h = Math.min(view.h - 6, 292), low = h < 210, L = list(), rowH = low ? 23 : 26, slim = w < 170 && !low, foot = low ? 34 : slim ? 52 : 42;   // (slim: the smallest phone upright. The words go over the buttons there, not beside them)
         h -= (h - 41 - foot - 3) % rowH;   // (a whole number of rows, and no gap under them)
         var x = Math.round((view.w - w) / 2), y = Math.round((view.h - h) / 2), sel = chosen(), B = buttons(), i, k;
         TB.box(ctx, "ui/panel", x, y, w, h);
@@ -280,10 +280,10 @@
           else TB.text(ctx, e.v ? String(j + 1) : "-", x + 18, mid - 4, { align: "center", color: C.dim });
           if (e.cause > 0) TB.spr(ctx, net.CAUSE_ICONS[e.cause], x + 34, mid - 8, { tl: true });
           else {
-            var d = e.cause === 0 ? FR_DOG() : TB.look.dog(e.l), big = d.as && TB.frame(TB.friendSpr(d.as, "sit_0")).h > 28;
+            var d = e.cause === 0 ? FR_DOG() : TB.look.dog(e.l), tall = d.as ? TB.frame(TB.friendSpr(d.as, "sit_0")).h : 0, big = tall > 28;
             // (a mastiff is taller than a row: clipped to it, and nobody is shrunk)
             ctx.save(); ctx.beginPath(); ctx.rect(x + 26, ry, 32, rowH - 1); ctx.clip();
-            TB.look.draw(ctx, d, "sit", "down", m.t + j, x + 42, ry + (big ? 38 : rowH - 4), false, { shadow: false });
+            TB.look.draw(ctx, d, "sit", "down", m.t + j, x + 42, ry + (big ? Math.min(38, tall + 2) : rowH - 4), false, { shadow: false });
             ctx.restore();
           }
           var v = e.v === undefined ? "..." : String(Math.round(m.sums[e.key] === undefined ? e.v : m.sums[e.key])), vw = TB.measure(v, "b"), tx = x + 61, room = right - vw - 5 - tx;
@@ -308,7 +308,7 @@
           TB.button(ctx, b.label, bx, yy, bw, function () { press(b); }, { color: b.off || busy ? C.dim : C.ink });
           if (m.chip === q) { ctx.strokeStyle = C.red; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, yy - 0.5, bw + 1, 17); }
         }
-        if (sel) {
+        if (sel && !story) {
           var trip = B[4], tripW = trip ? TB.measure(trip.label) + 12 : 0, cw = (w - 19) / 4, ly = low ? fy + 1 : fy + 5;
           TB.text(ctx, TB.fit("Give to " + (sel.me ? "your own name" : name(sel)), w - 22 - tripW), x + 11, ly, {});
           if (trip) {   // (words, not a button box: there is no room for two rows of those on a phone held sideways)
@@ -317,14 +317,14 @@
           }
           for (k = 0; k < 4; k++) button(B[k], k, x + 11 + Math.round(k * cw), low ? by + 1 : by - 1, Math.floor(cw - 3));
         } else {
-          var kind = TABS[page].kind, me = net.mine(kind), at = find("me"), pile = B.length > 1 && w < 240 && !low, bws = B.map(function (b) { return TB.measure(b.label) + (pile ? 12 : 16); }), bw = pile ? Math.max.apply(null, bws) : bws.reduce(function (s, v) { return s + v + 3; }, -3), my = low ? fy + 3 : fy + 6;
-          var line = kind === "floor" ? (me ? "Best floor: " + me : "Try the Dream Caves") : kind === "pong" ? (me ? "Your wins: " + me : "Play ping-pong") : tops ? (signed() ? "You signed it" : "Leave a note") : "You gave " + me;
-          TB.text(ctx, TB.fit(line, w - 26 - bw), x + 11, my, {});
+          var kind = TABS[page].kind, me = net.mine(kind), at = find("me"), pile = B.length > 1 && w < 240 && !low && !slim, bws = B.map(function (b) { return TB.measure(b.label) + (pile ? 12 : 16); }), bw = pile ? Math.max.apply(null, bws) : bws.reduce(function (s, v) { return s + v + 3; }, -3), my = slim ? fy + 1 : low ? fy + 3 : fy + 6, room = slim ? w - 22 : w - 26 - bw;
+          var line = story && !tops ? (sel ? name(sel) : "Story game") : kind === "floor" ? (me ? "Best floor: " + me : "Try the Dream Caves") : kind === "pong" ? (me ? "Your wins: " + me : "Play ping-pong") : tops ? (signed() ? "You signed it" : "Leave a note") : "You gave " + me;
+          TB.text(ctx, TB.fit(line, room), x + 11, my, {});
           var hint = page === 2 || L.length ? "Tap a name to give" : "";
           if (!input.touch && hint) hint = "Pick a name to give";
-          if (tops) hint = "Say anything you like"; else if (net.unposted(kind) && kind !== "given") hint = "Not posted yet"; else if (at >= 0 && kind !== "given") hint = "You are number " + (at + 1) + ".";
-          TB.text(ctx, TB.fit(hint, w - 26 - bw), x + 11, my + 11, { color: C.inkSoft });
-          for (k = 0, i = x + w - 11 - bw; k < B.length; k++) { button(B[k], k, i, pile ? fy + 1 + k * 18 : low ? by - 2 : by - 6, pile ? bw : bws[k]); if (!pile) i += bws[k] + 3; }
+          if (tops) hint = "Say anything you like"; else if (story) hint = page === 2 ? "Biscuits stay home." : "Scores stay home."; else if (net.unposted(kind) && kind !== "given") hint = "Not posted yet"; else if (at >= 0 && kind !== "given") hint = "You are number " + (at + 1) + ".";
+          TB.text(ctx, TB.fit(hint, room), x + 11, my + 11, { color: C.inkSoft });
+          for (k = 0, i = x + w - 11 - bw; k < B.length; k++) { button(B[k], k, i, pile ? fy + 1 + k * 18 : slim ? by - 1 : low ? by - 2 : by - 6, pile ? bw : bws[k]); if (!pile) i += bws[k] + 3; }
         }
       },
     };
