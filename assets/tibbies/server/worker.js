@@ -10,8 +10,9 @@
  * free limits). Everything is in one Durable Object, the Hall, which sleeps when nobody is about and forgets
  * whatever is not in storage: so its storage is five values (day, scores, book, visits, causes), five rows to wake up. */
 
-// How long each list is in the game (js/net.js, js/look.js). A test checks that they agree.
-const LIMITS = { animals: 12, coats: 12, marks: 16, necks: 13, hats: 8, names: 64, titles: 24, says: 24, notes: 20, note: 80, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 16, kinds: 3, letter: 300 };
+// At least as long as each list in the game (js/net.js, js/look.js), with room for what is still to come: the game
+// checks what it draws against its own lists (net.good). A test checks that none is too short. Never lower one.
+const LIMITS = { animals: 16, coats: 12, marks: 16, necks: 16, hats: 16, eyes: 16, names: 64, titles: 24, says: 24, notes: 20, note: 80, floor: 120, pong: 2000, given: 999999, gift: 10000, causes: 3, who: 64, gear: 24, kinds: 3, letter: 300 };
 // a day's work for all; and for one address: calls, meadow messages, and people never seen before
 const BUDGET = { calls: 40000, talk: 600000, rows: 40000, fresh: 300, noise: 1000000 };   // noise: every message that arrives, listened to or not
 const EACH = { minute: 40, calls: 2000, talk: 60000, fresh: 8, letters: 6 };
@@ -29,7 +30,8 @@ const okName = (n) => typeof n === "string" ? n.length >= 1 && n.length <= 12 &&
 const okText = (w, most) => typeof w === "string" && w.length >= 1 && w.length <= most && w === w.trim() &&
   /^[ -~\u00a1-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u2190-\u2193\u2605\u2665\u266a]+$/.test(w);
 const okNote = (w) => whole(w, LIMITS.notes) || okText(w, LIMITS.note);
-const okLook = (l) => Array.isArray(l) && l.length === 5 && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
+// [animal, coat, marks, neck, hat], and what is worn on the eyes if there is anything (older games never say)
+const okLook = (l) => Array.isArray(l) && (l.length === 5 || (l.length === 6 && whole(l[5], LIMITS.eyes))) && whole(l[0], LIMITS.animals) && whole(l[1], LIMITS.coats) && whole(l[2], LIMITS.marks) && whole(l[3], LIMITS.necks) && whole(l[4], LIMITS.hats);
 // what went down on somebody's deepest trip: who they went as (a), the team (t), each [who, level of their move,
 // steps past Master]; cave gear (g: carried, its level, worn, its level; c: charm, its level, collar, its level); the general cards taken (u). Numbers only.
 const okMove = (m) => Array.isArray(m) && m.length === 3 && whole(m[0], LIMITS.who) && whole(m[1], 6) && whole(m[2], 500);
@@ -231,6 +233,14 @@ export class Hall {
     if (path === "/forget") { await this.forget(id); return answer({ ok: true }); }
     if (this.barred.has(id)) return answer({ ok: false }, 403);
     if (!okName(b.name) || !okLook(b.look)) return answer({ ok: false }, 400);
+    // A Story game (story: 1) may visit the meadow and sign the book, and that is all: it has no scores and gives
+    // nothing. The game itself does not ask; this is for one that does. Nothing about it is kept.
+    if (b.story !== undefined && !whole(b.story, 2)) return answer({ ok: false }, 400);
+    if (b.story && path === "/give") return answer({ ok: false, story: true });
+    if (b.story && path === "/score") {
+      await this.dress(id, b);   // (its line in the book still follows its name and look)
+      return answer({ ok: true, rank: this.ranks(id), board: this.board() });
+    }
     if (path === "/score") {
       if (!whole(b.floor, LIMITS.floor + 1) || !whole(b.pong, LIMITS.pong + 1)) return answer({ ok: false }, 400);
       const given = b.given === undefined ? 0 : b.given;   // (a game from before the offering bowl says nothing of it)
@@ -244,10 +254,8 @@ export class Hall {
       const r = b.run && b.floor >= was.f ? okRun(b.run) : b.floor > was.f ? null : was.r;
       if (r) v.r = r;
       if (JSON.stringify(v) !== JSON.stringify(had)) { this.scores.set(id, v); this.trimScores(); await this.keep("scores"); }
-      // a new name or look shows beside their line in the guest book too
-      const bk = this.book.get(id);
-      if (bk && JSON.stringify([bk.n, bk.l]) !== JSON.stringify([b.name, b.look])) { bk.n = b.name; bk.l = b.look; await this.keep("book"); }
-      return answer({ ok: true, rank: { floor: this.rank("f", id), pong: this.rank("p", id), given: this.rank("g", id) }, board: this.board() });
+      await this.dress(id, b);
+      return answer({ ok: true, rank: this.ranks(id), board: this.board() });
     }
     // Biscuits for somebody else: a cause (by number), or a player on the boards (by the first letters of their id).
     // They are added up here, for nobody else could; what a player gives in their own name comes with /score.
@@ -275,6 +283,12 @@ export class Hall {
     return answer({ ok: true, board: this.board() });
   }
 
+  // a new name or look shows beside their line in the guest book too
+  async dress(id, b) {
+    const bk = this.book.get(id);
+    if (bk && JSON.stringify([bk.n, bk.l]) !== JSON.stringify([b.name, b.look])) { bk.n = b.name; bk.l = b.look; await this.keep("book"); }
+  }
+
   // A bug or a thought, for the owner alone (admin: letters). No name, key or address is kept with it: only its
   // kind, the words, the version of the game, and whether it was a touch screen. Read from storage when needed, so waking costs no more.
   async letter(b, a) {
@@ -292,11 +306,13 @@ export class Hall {
   worth(v, k) { return k === "g" ? Math.min(LIMITS.given, (v.g || 0) + (v.x || 0)) : v[k]; }
   best(k) { return [...this.scores].filter((e) => this.worth(e[1], k) > 0).sort((a, b) => this.worth(b[1], k) - this.worth(a[1], k) || a[1][k + "t"] - b[1][k + "t"]); }
   rank(k, id) { return this.best(k).findIndex((e) => e[0] === id) + 1; }
+  ranks(id) { return { floor: this.rank("f", id), pong: this.rank("p", id), given: this.rank("g", id) }; }
   // nobody's id goes out whole: the first eight letters are enough for the game to mark your own row
+  // (eyes: 1 says that a look may have its sixth number)
   board() {
     const top = (k) => this.best(k).slice(0, 20).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, v: this.worth(e[1], k), ...(k === "f" && e[1].r ? { r: e[1].r } : {}) }));
     const book = [...this.book].sort((a, b) => b[1].t - a[1].t).slice(0, 60).map((e) => ({ id: e[0].slice(0, 8), n: e[1].n, l: e[1].l, w: e[1].w }));
-    return { ok: true, floors: top("f"), pong: top("p"), given: top("g"), causes: this.causes, book: book, here: this.people().length };
+    return { ok: true, floors: top("f"), pong: top("p"), given: top("g"), causes: this.causes, book: book, here: this.people().length, eyes: 1 };
   }
   trimScores() {
     if (this.scores.size <= KEEP.scores) return;
