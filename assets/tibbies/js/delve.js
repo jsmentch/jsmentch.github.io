@@ -3722,6 +3722,9 @@
     if (R.echoes && R.echoes[0]) { out.a = mv(R.echoes[0]); out.a[0] = Math.max(0, who.indexOf(R.asId || "")); }
     return out;
   }
+  // Is this the trip to keep? One that went deeper, or as deep, when nothing is known of the one that got there first
+  // (floors from before trips were kept: their row on the board had none to show until a deeper one)
+  function tripCounts() { var b = TB.state.delve.bestRun; return R.floor > R.bestBefore || (R.floor === R.bestBefore && !(b && b.f >= R.floor)); }
   // the general cards by name, for the score board's card
   delve.upNames = function () { var o = {}; for (var k in GENERIC) o[k] = GENERIC[k].title; return o; };
 
@@ -3808,7 +3811,7 @@
       R.committed = true;
       delete st.delve.held;
       st.delve.best = Math.max(st.delve.best || 0, R.floor);
-      if (R.floor > R.bestBefore) st.delve.bestRun = snapshot();   // for the score board, if they put it there
+      if (tripCounts()) st.delve.bestRun = snapshot();   // for the score board, if they put it there
       st.delve.runs = (st.delve.runs || 0) + 1;
       if (R.ease) st.delve.soft = R.floor > R.bestBefore ? 0 : Math.min(3, (st.delve.soft || 0) + (outcome === "faint" ? 1 : 0));   // (see begin)
       st.delve.banked = (st.delve.banked || 0) + kept;
@@ -3829,7 +3832,7 @@
   // the next time it opens (play.enter), and a dream that ends as it should strikes it out.
   function hold() {
     if (!R || R.phase !== "play" || R.committed) return;
-    TB.state.delve.held = { b: R.ease && R.ease.keep ? R.biscuits : Math.ceil(R.biscuits / 2), items: R.items.slice(), treats: R.treats, run: R.floor > R.bestBefore ? snapshot() : null };
+    TB.state.delve.held = { b: R.ease && R.ease.keep ? R.biscuits : Math.ceil(R.biscuits / 2), items: R.items.slice(), treats: R.treats, run: tripCounts() ? snapshot() : null };
     TB.store.write();
   }
   delve.hold = hold;

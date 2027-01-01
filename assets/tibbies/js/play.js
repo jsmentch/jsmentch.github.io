@@ -2197,7 +2197,10 @@
     return { kind: a.person ? "person" : "dog", ref: a, x: a.x, y: a.y - (a.markY || 20), label: a.cat ? (a.quest && a.id !== "sprinkles" && !game.friendIn(a.id) ? "Greet " : "Pet ") + a.name : a.friend ? "Greet " + a.name : a.person ? "Talk to " + a.name.replace(/^The /, "the ") : a.wild ? (TB.state.met[a.id] ? "Talk to " + a.name : "Say hello") : a.id === "francois" ? "Talk to François" : "Nuzzle " + a.name };
   }
   function findTarget() {
-    var pl = TB.player, best = null, bs = 1e9, eager = null, es = 1e9, i;
+    var pl = TB.player, best = null, bs = 1e9, eager = null, es = 1e9, i, dig = digHere();
+    // standing right on a place to dig: that comes before anybody sitting beside it. (Dug up, it is gone, and
+    // the button is for them again. Step off it, or tap them, and they are greeted first)
+    if (dig) return dig;
     var fx = pl.dir === "left" ? -1 : pl.dir === "right" ? 1 : 0, fy = pl.dir === "up" ? -1 : pl.dir === "down" ? 1 : 0;
     for (i = 0; i < TB.actors.length; i++) {
       var a = TB.actors[i];
@@ -2229,12 +2232,19 @@
     return other || best;
   }
 
-  function findThing() {
+  // the place to dig under your paws, if there is one
+  function digHere() {
     var pl = TB.player, i;
     for (i = 0; i < play.digSpots.length; i++) {
       var s = play.digSpots[i];
       if (TB.dist(pl.x, pl.y - 3, s.tx * T + 8, s.ty * T + 8) < 13) return { kind: "dig", ref: s, x: s.tx * T + 8, y: s.ty * T, label: "Dig" };
     }
+    return null;
+  }
+
+  function findThing() {
+    var pl = TB.player, dig = digHere();
+    if (dig) return dig;
     var act = world.actNear(pl.x, pl.y - 3, 24); // a thing on a solid tile is 22.6 away from the diagonal tile
     if (act) {
       if (act.type === "forage" && !game.forageReady(act)) return null;

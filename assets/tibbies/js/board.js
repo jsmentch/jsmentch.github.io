@@ -169,19 +169,21 @@
     }
 
     // ---- what the bottom can do just now, for fingers and keys alike
+    function tripOf(e) { return { label: e.me ? "Your trip" : "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } }; }
     function buttons() {
-      var e = chosen(), out = [], kind = TABS[page].kind;
+      var e = chosen(), out = [], kind = TABS[page].kind, own = e ? null : list()[find("me")];
       if (page === BOOK) { if (data) out.push({ label: signed() ? "Change yours" : "Sign it", fn: sign }); }
       else if (e && !giving()) {
         if (e.me && net.unposted(kind)) out.push({ label: "Post it", fn: post });
-        if (e.r) out.push({ label: "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } });
+        if (e.r) out.push(tripOf(e));
       }
       else if (e) {
         SUMS.forEach(function (n) { out.push({ label: String(n), off: st.biscuits < n, fn: function () { give(e, n); } }); });
         out.push({ label: "All", off: st.biscuits < 1, fn: function () { giveAll(e); } });
-        if (e.r) out.push({ label: "Their trip", trip: true, fn: function () { TB.sfx("select"); board.trip(e); } });
+        if (e.r) out.push(tripOf(e));
       } else {
         if (net.unposted(kind)) out.push({ label: "Post it", fn: post });
+        else if (own && own.r) out.push(tripOf(own));   // (your own, without having to pick your own name first. Never three buttons: a small phone has no room)
         else if (page === 2) out.push({ label: "Give", fn: function () { pickRow("me"); m.reveal(); } });
       }
       if (!e) out.push({ label: "Your look", fn: function () { TB.sfx("select"); TB.look.redesign(build, function (r) { if (r) take(r); }); } });
@@ -344,7 +346,7 @@
     var r = e.r, who = TB.look.everybody(), gs = net.gears(), GD = TB.data.gear || {}, names = TB.delve && TB.delve.upNames ? TB.delve.upNames() : {}, items = [];
     function lvl(m) { return !m[1] ? "" : m[1] >= 5 ? "Master" + (m[2] ? " +" + m[2] : "") : "Lv " + m[1]; }
     function def(i) { return who[i] && TB.game.dogDef ? TB.game.dogDef(who[i]) : null; }
-    if (r.a) { var ad = def(r.a[0]); items.push({ label: ad ? "Went as " + ad.name : "Their own move", right: lvl(r.a), desc: ad ? (ad.id === "francois" ? "The Tibbie Dance" : ad.powerName || "Bark") + "." : "", keep: true, icon: "items/paw" }); }
+    if (r.a) { var ad = def(r.a[0]); items.push({ label: ad ? "Went as " + ad.name : e.me ? "Your own move" : "Their own move", right: lvl(r.a), desc: ad ? (ad.id === "francois" ? "The Tibbie Dance" : ad.powerName || "Bark") + "." : "", keep: true, icon: "items/paw" }); }
     r.t.forEach(function (m) {
       var d = def(m[0]);
       if (d) items.push({ label: d.name, right: lvl(m), desc: m[1] ? (d.id === "francois" ? "The Tibbie Dance" : d.powerName || "Bark") + "." : "Came along.", keep: true, icon: "items/heart" });
