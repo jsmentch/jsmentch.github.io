@@ -1,39 +1,37 @@
 ---
 layout: null
-title: "Little Lions: a Tibetan spaniel game"
 permalink: /tibbies/
-description: "A cozy pixel-art game about Tibetan spaniels. Keep watch on the monastery wall, befriend twenty tibbies, grow green beans, bark at hot-air balloons. Made for François."
-image: /assets/tibbies/share.png
-sitemap: true
+sitemap: false
 ---
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#2b1d2a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>{{ page.title }}</title>
-{% seo title=false %}
-<link rel="icon" href="{{ '/assets/tibbies/favicon.png' | relative_url }}" type="image/png">
-<link rel="stylesheet" href="{{ '/assets/tibbies/tibbies.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Little Lions has moved to tibbies.party</title>
+<link rel="canonical" href="https://tibbies.party/">
+<style>html{background:#2b1d2a;color:#fff4dc;font:16px ui-monospace,Menlo,Consolas,monospace}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}a{color:#f2c040}</style>
 </head>
 <body>
-<main class="tb-stage">
-<canvas id="tb-canvas" data-base="{{ '/assets/tibbies/' | relative_url }}" data-v="{{ site.time | date: '%s' }}" aria-label="Little Lions, a pixel-art game about Tibetan spaniels" role="img" tabindex="0"></canvas>
-<p id="tb-loading" class="tb-loading">Fetching the pack…</p>
-<noscript><p class="tb-loading">Little Lions is a game and needs JavaScript. It is a tribute to François, a Tibetan spaniel.</p></noscript>
-</main>
-<a class="tb-home" href="{{ '/' | relative_url }}" aria-label="Back to jeffmentch.com">jeffmentch.com</a>
-<div class="tb-about">
-<h1>Little Lions: a Tibetan spaniel game</h1>
-<p>A cozy pixel-art game about Tibetan spaniels, the little lion dogs that kept watch from the walls of Himalayan monasteries. Arrive as a young tibbie, meet François the Head Lookout, befriend twenty tibbies across the valley, grow green beans, bark at hot-air balloons, and bring everyone home to the wall. Free, in the browser, on desktop and phone. Made by Jeff Mentch for François.</p>
-</div>
-{% assign v = site.time | date: '%s' %}
-{% assign scripts = "core,ui,data,data-roster,world,entities,look,sticks,wall,chase,game,deeds,play,screens,audio,tunes,pingpong,delve,net,board,meadow,main" | split: "," %}
-{% for s in scripts %}<script src="{{ '/assets/tibbies/js/' | append: s | append: '.js' | relative_url }}?v={{ v }}"></script>
-{% endfor %}
+<p>Little Lions lives at <a href="https://tibbies.party/?from=old">tibbies.party</a> now.<br>Your saved games come along.</p>
+<script>
+/* Keep this page for good. Saved games are kept by the browser for each address, so those of everybody who played here
+   before are still here, until they come by once. The new address (arrive.js there) sends the browser here with ?carry=<a word>,
+   and it goes straight back with the games after the #, which no server sees. Nothing here is changed or taken away.
+   It sends them to this one address and nowhere else. */
+(function () {
+  var NEW = "https://tibbies.party", KEYS = ["tibbies.save.v1", "tibbies.saves.v1", "tibbies.online.v2", "tibbies.online.v1", "tibbies.story.v1", "tibbies.won.v1"];
+  var m = /^\?carry=([0-9a-z]{1,40})$/.exec(location.search), b = {}, any = false;
+  if (!m) { location.replace(NEW + "/?from=old"); return; }
+  function back(kind, text) { location.replace(NEW + "/#carry=" + m[1] + "." + kind + text); }
+  function code(bytes) { var s = "", i; for (i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  try { KEYS.forEach(function (k) { var v = localStorage.getItem(k); if (v) { b[k] = v; any = true; } }); } catch (e) {}
+  if (!any) { back("n", ""); return; }
+  var plain = new TextEncoder().encode(JSON.stringify(b));
+  if (!window.CompressionStream) { back("p", code(plain)); return; }
+  new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer().then(function (z) { back("z", code(new Uint8Array(z))); }, function () { back("p", code(plain)); });
+})();
+</script>
 </body>
 </html>

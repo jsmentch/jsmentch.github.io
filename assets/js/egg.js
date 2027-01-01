@@ -1,9 +1,9 @@
 /* A small secret. A tibbie keeps watch at the bottom of the page; click him, or type his name. */
 (function () {
   "use strict";
-  var HOME = "/tibbies/";
+  var HOME = "https://tibbies.party/";
   var IMG = "/assets/tibbies/egg.png";
-  if (location.pathname.indexOf(HOME) === 0) return;
+  if (location.pathname.indexOf("/tibbies/") === 0) return;
 
   function css() {
     if (document.getElementById("tibbie-egg-css")) return;
