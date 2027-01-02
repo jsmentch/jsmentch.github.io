@@ -49,5 +49,6 @@ scripts. Pages set era1, era2, and era3 in front matter. Project stubs
 <p><small>{{ site.title | escape_once }} · {% unless w1_home %}<a href="{{ '/1.0/' | relative_url }}">Home</a> · {% endunless %}<a href="{{ '/1.0/resume/' | relative_url }}">Resume</a> · <a href="mailto:{{ site.email }}">Email</a></small></p>
 <p><small>The Web 1.0 version of this site is plain HTML and one stylesheet, with no scripts.</small></p>
 </footer>
+  {% include analytics.html %}
 </body>
 </html>
